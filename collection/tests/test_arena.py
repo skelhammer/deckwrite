@@ -1,8 +1,9 @@
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import reverse
 
-from collection import arena, ownership, rules
-from collection.models import ArenaCard, Deck, DeckSlot, FormatProfile
+from cards.models import Card
+from collection import arena, importing, ownership, rules
+from collection.models import ArenaCard, Deck, DeckSlot, FormatProfile, OwnedCopy
 
 from .test_decks import DeckTestBase
 
@@ -86,3 +87,41 @@ class ArenaTests(DeckTestBase):
         self.assertEqual(view.context["wildcards"]["need"], [("rare", 1)])
         detail = self.client.get(reverse("cards:detail", args=[self.bolt.pk]))
         self.assertContains(detail, "you have 4")
+
+
+class ArenaOnlyCardTests(DeckTestBase):
+    """Cards never printed on paper: found, collected and played on Arena, kept out of the paper collection."""
+
+    def setUp(self):
+        super().setUp()
+        self.thing = Card.objects.get(name="Arena Only Thing")
+
+    def test_arena_import_finds_them(self):
+        result = arena.import_collection(self.user, "Name,Count\nArena Only Thing,3\n")
+        self.assertEqual((result.cards, result.unmatched), (1, []))
+
+    def test_legal_in_an_arena_deck(self):
+        deck = Deck.objects.create(owner=self.user, name="Brawl", format=FormatProfile.objects.get(legality_key="brawl"), platform="arena")
+        DeckSlot.objects.create(deck=deck, card=self.thing)
+        keys = {p.key for p in rules.check_deck(deck, list(deck.slots.select_related("card"))).problems}
+        self.assertFalse(keys & {"not_legal", "not_on_arena"})
+
+    def test_search_shows_them_unless_paper_is_asked_for(self):
+        page = self.client.get(reverse("cards:search"), {"q": "Arena Only Thing"})
+        self.assertContains(page, "badge arena")
+        page = self.client.get(reverse("cards:search"), {"q": "Arena Only Thing", "paper": "1"})
+        self.assertNotIn(self.thing, list(page.context["page"]))
+
+    def test_cannot_join_the_paper_collection(self):
+        page = self.client.get(reverse("cards:detail", args=[self.thing.pk]))
+        self.assertEqual(page.status_code, 200)
+        self.assertIsNone(page.context["add_form"])
+        self.client.post(reverse("collection:copy_add", args=[self.thing.pk]), {
+            "printing": self.thing.default_printing_id, "quantity": 1, "condition": "NM", "finish": "nonfoil"})
+        self.client.post(reverse("collection:binder_add"), {"card": str(self.thing.pk), "quantity": 1, "location": "Box"})
+        self.assertFalse(OwnedCopy.objects.exists())
+
+    def test_paper_import_does_not_match_them(self):
+        row = importing.ImportRow(line=1, name="Arena Only Thing", scryfall_id=str(self.thing.default_printing_id))
+        importing.match_rows([row], self.user)
+        self.assertFalse(row.matched)

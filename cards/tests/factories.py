@@ -11,6 +11,7 @@ ORACLE_DFC = "11111111-0000-0000-0000-000000000003"
 ORACLE_DIGITAL = "11111111-0000-0000-0000-000000000004"
 ORACLE_LEGEND = "11111111-0000-0000-0000-000000000005"
 ORACLE_REVERSIBLE = "11111111-0000-0000-0000-000000000006"
+ORACLE_AVATAR = "11111111-0000-0000-0000-000000000007"
 
 TAG_RAMP = "22222222-0000-0000-0000-000000000001"
 TAG_ROCK = "22222222-0000-0000-0000-000000000002"
@@ -101,7 +102,8 @@ def oracle_cards():
                  "image_uris": _img("night")},
             ],
         },
-        card(ORACLE_DIGITAL, "Arena Only Thing", legalities=legal(commander="not_legal")),
+        card(ORACLE_DIGITAL, "Arena Only Thing", legalities=legal(commander="not_legal", brawl="legal")),
+        card(ORACLE_AVATAR, "Online Avatar", layout="vanguard"),
         card(
             ORACLE_LEGEND,
             "Testa, the Unifier",
@@ -137,10 +139,15 @@ def default_cards():
              set_name="Old Set", released_at="2009-05-01", rarity="uncommon",
              prices={"usd": "1.25", "usd_foil": None, "usd_etched": None})
     )
+    # Test Bolt's Arena reprint: not stored, since the card is on paper too.
+    rows.append(card(ORACLE_BOLT, "Test Bolt", id="33333333-0000-0000-0000-000000000002", set="ana", digital=True, games=["arena"]))
     for row in rows:
         if row["oracle_id"] == ORACLE_DIGITAL:
             row["digital"] = True
             row["games"] = ["arena"]
+        if row["oracle_id"] == ORACLE_AVATAR:
+            row["digital"] = True
+            row["games"] = ["mtgo"]
     return rows
 
 

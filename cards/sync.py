@@ -3,7 +3,7 @@
 Three files are used (https://scryfall.com/docs/api/bulk-data):
 
 * Oracle Cards  - one object per unique card            -> Card
-* Default Cards - every printing, English where possible -> Printing (paper only)
+* Default Cards - every printing, English where possible -> Printing (paper, and Arena for Arena-only cards)
 * Oracle Tags   - Scryfall Tagger tags and their links   -> OracleTag, CardTag
 
 Legality, prices and the Game Changer flag all come from these files, so none of
@@ -14,7 +14,7 @@ import logging
 import threading
 
 import httpx
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 
 from django.conf import settings
@@ -22,6 +22,7 @@ from django.db import connection, transaction
 from django.utils import timezone
 
 from .models import Card, CardTag, OracleTag, Printing, Ruling, Set, SyncLog, Token
+from . import backups
 from .scryfall import ScryfallClient, iter_jsonl
 
 log = logging.getLogger(__name__)
@@ -30,7 +31,8 @@ BULK_TYPES = ("oracle_cards", "default_cards", "oracle_tags")
 OPTIONAL_BULK_TYPES = ("rulings",)  # downloaded when Scryfall lists it; the sync works without it
 SOURCE = "scryfall"
 BATCH = 1000
-STALE_AFTER = timedelta(hours=2)
+START_GRACE = timedelta(seconds=60)  # between a sync being logged and it taking its lock
+SYNC_LOCK = (19930805, 1)  # PostgreSQL advisory lock held while a sync runs
 
 # Layouts that are not cards you put in a deck.
 SKIP_LAYOUTS = {"token", "double_faced_token", "emblem", "art_series"}
@@ -152,7 +154,9 @@ def _buy_links(data):
 
 def printing_from_json(data, as_of):
     """Build an unsaved Printing from a Scryfall card object, or None to skip it."""
-    if data.get("digital") or "paper" not in data.get("games", ["paper"]):
+    games = data.get("games", ["paper"])
+    digital = bool(data.get("digital")) or "paper" not in games
+    if digital and "arena" not in games:
         return None
     oracle_id = oracle_id_of(data)
     if not oracle_id or data.get("layout") in SKIP_LAYOUTS:
@@ -174,6 +178,7 @@ def printing_from_json(data, as_of):
         finishes=list(data.get("finishes", [])),
         artist=(data.get("artist") or "")[:200],
         promo=bool(data.get("promo")),
+        digital=digital,
         images=[{s: img[s] for s in IMAGE_SIZES if img.get(s)} for img in image_sets],
         price_retail=_decimal(prices.get("usd")),
         price_retail_foil=_decimal(prices.get("usd_foil")),
@@ -227,12 +232,17 @@ def import_oracle_cards(path, progress=None):
 
 
 def import_printings(path, as_of, progress=None):
+    """Upsert paper Printings, and Arena ones for the cards that have no paper printing."""
     known = {str(pk) for pk in Card.objects.values_list("oracle_id", flat=True)}
-    count, batch = 0, []
+    count, batch, on_paper, arena = 0, [], set(), []
     for data in iter_jsonl(path):
         printing = printing_from_json(data, as_of)
         if printing is None or str(printing.card_id) not in known:
             continue
+        if printing.digital:
+            arena.append(printing)
+            continue
+        on_paper.add(str(printing.card_id))
         batch.append(printing)
         if len(batch) >= BATCH:
             count += _flush(Printing, batch, ["scryfall_id"], PRINTING_FIELDS)
@@ -240,6 +250,10 @@ def import_printings(path, as_of, progress=None):
             if progress:
                 progress(f"Importing printings: {count:,}")
     count += _flush(Printing, batch, ["scryfall_id"], PRINTING_FIELDS)
+    # A card printed on paper since the last sync no longer needs its Arena printings.
+    Printing.objects.filter(digital=True, card_id__in=on_paper).delete()
+    arena = [p for p in arena if str(p.card_id) not in on_paper]
+    count += _flush(Printing, arena, ["scryfall_id"], PRINTING_FIELDS)
     return count
 
 
@@ -249,8 +263,8 @@ RARITY_ORDER = {"common": 0, "uncommon": 1, "rare": 2, "mythic": 3}
 def import_arena_rarities(path, progress=None):
     """Mark which cards are on MTG Arena and the lowest rarity they have there (what a wildcard costs).
 
-    Arena printings include digital-only ones (Arena reprint sets), which aren't stored as printings,
-    so this reads every printing in the file.
+    Arena printings include digital-only ones (Arena reprint sets), which aren't stored when the card
+    is also on paper, so this reads every printing in the file.
     """
     if progress:
         progress("Finding the cards on MTG Arena")
@@ -362,10 +376,10 @@ def import_sets(client, progress=None):
 
 
 def link_cards_to_printings(representative):
-    """Set each Card's first paper release date and its representative printing.
+    """Set each Card's first release date and its representative printing.
 
-    Cards with no paper printing at all (Arena-only digital cards) are removed,
-    unless a deck already uses one.
+    Cards with no printing on paper or Arena (Magic Online avatars, old video game cards)
+    are removed, unless a deck already uses one.
     """
     Card.objects.filter(printings__isnull=True, deck_slots__isnull=True).delete()
     with connection.cursor() as cur:
@@ -384,7 +398,7 @@ def link_cards_to_printings(representative):
     ]
     Card.objects.bulk_update(updates, ["default_printing"], batch_size=2000)
     # Cards whose representative printing was digital-only: fall back to the newest
-    # non-promo paper printing.
+    # non-promo printing we have.
     with connection.cursor() as cur:
         cur.execute(
             """
@@ -465,8 +479,10 @@ def _last_versions():
     return last.source_versions if last else {}
 
 
-def run_sync(sync_log, client=None, force=False):
-    """Run a full sync, recording progress and the result on ``sync_log``."""
+def run_sync(sync_log, client=None, force=False, auto=False):
+    """Run a full sync, recording progress and the result on ``sync_log``.
+
+    ``auto``: started by opening the app, so one backup a day is enough however often it's retried."""
 
     def progress(message):
         sync_log.message = message
@@ -475,7 +491,20 @@ def run_sync(sync_log, client=None, force=False):
 
     owns_client = client is None
     client = client or ScryfallClient()
+    locked = False
     try:
+        with connection.cursor() as cur:
+            cur.execute("SELECT pg_try_advisory_lock(%s, %s)", SYNC_LOCK)
+            locked = cur.fetchone()[0]
+        if not locked:
+            raise SyncAlreadyRunning("A sync is already running")
+        # Not for a test's stand-in Scryfall.
+        if owns_client and not (auto and backups.made_today("sync")):
+            progress("Backing up")
+            try:
+                backups.make("sync")
+            except backups.BackupError as exc:  # shown on the Settings page; the sync goes on
+                log.warning("Backup failed: %s", exc)
         progress("Checking Scryfall for new data")
         index = client.bulk_index()
         missing = [t for t in BULK_TYPES if t not in index]
@@ -507,7 +536,7 @@ def run_sync(sync_log, client=None, force=False):
         printings = import_printings(paths["default_cards"], as_of, progress)
         progress("Linking cards to printings")
         link_cards_to_printings(representative)
-        cards = Card.objects.count()  # after Arena-only cards are dropped
+        cards = Card.objects.count()  # after cards on neither paper nor Arena are dropped
         import_arena_rarities(paths["default_cards"], progress)
         import_tokens(paths["default_cards"], progress)
         try:
@@ -524,6 +553,12 @@ def run_sync(sync_log, client=None, force=False):
                 sync_precons(progress)
             except Exception as exc:
                 log.warning("Precon decks not updated: %s", exc)
+            try:  # combos, weekly too
+                from .combos import sync_combos
+
+                sync_combos(progress)
+            except Exception as exc:
+                log.warning("Combos not updated: %s", exc)
         try:  # new prices: note what everyone's collection and decks are worth now
             from collection.values import snapshot_everyone
 
@@ -552,20 +587,49 @@ def run_sync(sync_log, client=None, force=False):
     finally:
         sync_log.finished_at = timezone.now()
         sync_log.save()
+        if locked:
+            with connection.cursor() as cur:
+                cur.execute("SELECT pg_advisory_unlock(%s, %s)", SYNC_LOCK)
         if owns_client:
             client.close()
 
 
-def running_sync():
-    """The sync in progress, if any. Syncs stuck for hours are marked failed."""
-    cutoff = timezone.now() - STALE_AFTER
-    SyncLog.objects.filter(status=SyncLog.Status.RUNNING, started_at__lt=cutoff).update(
-        status=SyncLog.Status.FAILED, message="Interrupted", finished_at=timezone.now()
-    )
+def _sync_lock_held():
+    with connection.cursor() as cur:
+        cur.execute(
+            "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND granted AND classid = %s AND objid = %s"
+            " AND database = (SELECT oid FROM pg_database WHERE datname = current_database()))", SYNC_LOCK)
+        return cur.fetchone()[0]
+
+
+def running_sync(grace=START_GRACE):
+    """The sync in progress, if any. One whose app was closed (nothing holds its lock) is marked failed."""
+    if not _sync_lock_held():
+        SyncLog.objects.filter(status=SyncLog.Status.RUNNING, started_at__lt=timezone.now() - grace).update(
+            status=SyncLog.Status.FAILED, message="Interrupted", finished_at=timezone.now()
+        )
     return SyncLog.objects.filter(status=SyncLog.Status.RUNNING).first()
 
 
-def start_sync_in_background(force=False):
+def synced_today():
+    """Whether a sync has succeeded today, by this computer's clock."""
+    last = SyncLog.objects.filter(source=SOURCE, status=SyncLog.Status.SUCCESS).order_by("-finished_at").first()
+    return bool(last and last.finished_at and last.finished_at.astimezone().date() == datetime.now().date())
+
+
+def sync_on_start():
+    """Called when the app opens: sync in the background unless one already succeeded today."""
+    try:
+        if synced_today() or running_sync(grace=timedelta(0)):  # the app was closed: its own sync isn't running
+            return False
+        start_sync_in_background(auto=True)
+        return True
+    except Exception as exc:  # the app opens whatever happens here
+        log.warning("Card data not synced on start: %s", exc)
+        return False
+
+
+def start_sync_in_background(force=False, auto=False):
     """Start a sync on a background thread and return its SyncLog."""
     if not _sync_lock.acquire(blocking=False):
         raise SyncAlreadyRunning("A sync is already running")
@@ -576,7 +640,7 @@ def start_sync_in_background(force=False):
 
     def worker():
         try:
-            run_sync(sync_log, force=force)
+            run_sync(sync_log, force=force, auto=auto)
         except Exception:
             log.exception("Card sync failed")
         finally:

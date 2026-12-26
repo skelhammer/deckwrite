@@ -18,6 +18,7 @@ urlpatterns = [
     path("import/", views.import_upload, name="import"),
     path("import/<int:pk>/", views.import_preview, name="import_preview"),
     path("import/<int:pk>/cancel/", views.import_cancel, name="import_cancel"),
+    path("reset/", views.collection_reset, name="reset"),
     path("warnings/", views.ownership_warnings, name="warnings"),
     path("export.csv", export.export_collection, name="export"),
     path("value/", value_views.value_history, name="value"),

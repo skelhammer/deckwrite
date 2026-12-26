@@ -6,20 +6,23 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 
 ## Features so far
 
-- **Every card, offline.** A *Sync card data* button downloads Scryfall's daily bulk files (about 110 MB compressed) and loads roughly 35,000 cards, 105,000 paper printings and 230,000 community tags into PostgreSQL in about a minute.
+- **Every card, offline.** A *Sync card data* button downloads Scryfall's daily bulk files (about 110 MB compressed) and loads roughly 36,000 cards (Arena-only ones included), 105,000 paper printings and 230,000 community tags into PostgreSQL in about a minute.
 - **Saved searches.** Keep any card search under a name and run it again in one click.
 - **Card search** by name (typo-tolerant), rules text, type, color identity, mana value, format legality, Scryfall Tagger tags (e.g. `ramp`, `board-wipe`, including sub-tags), price and Game Changer status.
 - **Card pages** with Oracle text, legality, tags, official rulings and every paper printing with its TCGplayer price, Cardmarket (€) and MTGO (tix) prices, buy links, and the date of those prices.
 - **Image cache.** Card images are fetched once from Scryfall's CDN and served from disk after that.
 - **Collection import from ManaBox.** Upload a CSV export (whole collection or one binder) and see what will be added, changed or removed before anything is saved. Re-importing the same file never doubles anything; rows that don't match a card can be fixed by hand, and the fix is remembered.
-- **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them.
-- **Decks.** Create a deck, paste a list from MTG Arena / Moxfield / plain text, or build it card by card. Prices are saved at each card-data sync for the cards anyone owns, wants or plays, so card pages chart a price over time, Value history lists your cards' biggest gains and losses (day, week or month), and a wish-list card can carry a price alert that fires when it drops to your price. Card pages also list the precon decks the card came in. Added the wrong printing? Editing a collection card has a Change version button that opens every version as pictures to pick from, and a card's pop-up has a Versions button with the same pictures: opened from a deck or collection card, tapping one switches your copy to it. Share a deck from its Info tab: anyone with the link sees its cards, pictures, curve and price without logging in (never your collection), and the other players on your server find it under Explore → Players' decks and can copy it. Explore every precon deck ever sold (Commander decks, theme decks, Secret Lair drops and more, from MTGJSON): see how much of one you own, copy it to your decks, or add one you bought to your collection as a binder. Put decks in folders to group the deck list your way, and search the list by name, commander, format or folder.
+- **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them. Or pick one of your decks for a binder (or a single deck's file) to replace; the choice is remembered, and the old list stays in the deck's History.
+- **Start over.** Settings has a button that deletes your whole collection, and your decks if you tick them, after you type DELETE.
+- **Decks.** Create a deck, paste a list from MTG Arena / Moxfield / plain text, or build it card by card. Prices are saved at each card-data sync for the cards anyone owns, wants or plays, so card pages chart a price over time, Value history lists your cards' biggest gains and losses (day, week or month), and a wish-list card can carry a price alert that fires when it drops to your price. Card pages also list the precon decks the card came in. Added the wrong printing? Editing a collection card has a Change version button that opens every version as pictures to pick from, and a card's pop-up has a Versions button with the same pictures: opened from a deck or collection card, tapping one switches your copy to it. Share a deck from its Info tab: anyone with the link sees its cards, pictures, curve and price without logging in (never your collection), and the other players on your server find it under Explore → Players' decks and can copy it. Explore every precon deck ever sold (Commander decks, theme decks, Secret Lair drops and more, from MTGJSON): see how much of one you own, copy it to your decks, or add one you bought to your collection as a binder. Pick any card's art as a deck's cover, from the card's pop-up or the deck's settings. Put decks in folders to group the deck list your way, and search the list by name, commander, format or folder.
 - **Deck page.** Four tabs. **Cards:** list, grid, compact or stacked views; group by type, mana value, color, job or owned; sort by name, mana value or price; each group shows its count and price. Foil cards shine like foils. Tap a card, then flip through the deck with the arrows, arrow keys or a swipe. Unlock the deck with the lock button to add cards, change counts and remove cards right there (and from a card's pop-up); lock it again when you're done. Tag cards (combo, win con, cut first…) and group or highlight the deck by tag; keep cards you're considering on a maybeboard that counts for nothing; and use Select to tick several cards and move, tag or remove them together. Filters narrow the deck by type, rules text, mana value, color, rarity, price, set, artist, tag or ownership, all at once. Play a practice game from the Test tab: draw, play lands and spells, tap, counters, tokens, life, graveyard, exile and the command zone (with commander tax). **Stats:** mana value by color, colored mana in costs, mana sources, card types, subtypes, jobs, grade, rarity, the tokens the deck makes, and the mana base. Tapping any of them shows just those cards. **Test:** a sample hand and draw odds. **Info:** rules problems, bracket, value at TCGplayer, Cardmarket and MTGO, the cards still to buy (copy them for TCGplayer Mass Entry or a wish list), notes with [[Card]] links, and the list as text.
 - **MTG Arena too.** Import your Arena collection beside the paper one. Arena decks (Historic Brawl, Historic, Standard and more) show the wildcards left to craft by rarity.
 - **Value history.** What the collection and each paper deck were worth after every sync and import, as a chart with the change over 7 and 30 days.
 - **Export.** The collection (or one binder) as a ManaBox-style CSV that ManaBox and this app import, decks as text or CSV, and wish lists in the format stores' mass-entry boxes read.
 - **Sets.** Every set with the percent you've collected (that printing, or any version), its cards with the missing ones dimmed, and the missing ones one click from a wish list.
-- **Ask AI.** Ask Claude about a deck or your cards; it sees the list, the rule problems and what you own, and card names in the answer link to their pages. Uses Claude Code on your Claude plan, or the Anthropic API, whichever you've set up.
+- **Ask AI.** Ask Claude about a deck or your cards; it sees the list, the rule problems, what you own and what others play with your commander, with every card's rules text and price, and card names in the answer link to their pages. Uses Claude Code on your Claude plan, or the Anthropic API, whichever you've set up.
+- **Upgrade plan.** Set a budget and get swaps for a commander deck: what to add, what to take out for it, and why, keeping the deck's own theme or following what most decks do. See the deck's grade before and after, then put the buys on a wish list or make the swaps.
+- **Combos.** See the combos in a deck and the ones it's a single card away from, matched on your computer.
 - **Wish lists.** ManaBox wish lists import; any card or a deck's missing cards can go on one, with prices.
 - **Ownership warnings.** "Sol Ring: own 2, used in 3 decks (A, B, C)". Mark a slot as a proxy when you share a card between decks on purpose; cards you don't own at all are flagged.
 - **Use it from your phone.** `python manage.py serve` runs the app on your home network and prints the address to open on your phone.
@@ -66,11 +69,17 @@ Open http://localhost:8000 and log in.
 python manage.py serve
 ```
 
-This serves the app on your home network (with [waitress](https://docs.pylonsproject.org/projects/waitress/)) and prints the address to open on a phone connected to the same Wi-Fi. The computer's own network addresses are allowed automatically. On Windows, allow Python through the firewall for private networks when asked. Set `DJANGO_DEBUG=0` in `.env` for everyday use.
+This serves the app on your home network (with [waitress](https://docs.pylonsproject.org/projects/waitress/)) and prints the address to open on a phone connected to the same Wi-Fi. The computer's own network addresses are allowed automatically. On Windows, allow Python through the firewall for private networks when asked. Keep `DJANGO_DEBUG=0` in `.env` for everyday use. The connection isn't encrypted, so use it on Wi-Fi you trust; away from home use a private network such as Tailscale, or set `SERVE_HOST=127.0.0.1` to let only this computer in.
 
 ### Importing a ManaBox collection
 
 In ManaBox, open the Collection tab (or a binder), use the top-right menu and choose Export. Upload the CSV under **Import**. CSV files are gitignored, so an export dropped into the project folder is never committed.
+
+### Backups
+
+The app backs up its whole database each time you sync card data (and before you delete your collection) to `data/backups`, and keeps the newest 14. **Settings** lists them and has a **Back up now** button. To go back to one, press **Restore** next to it, or close the app and run `python manage.py restore_backup` (or double-click `restore.cmd` on Windows): it backs up what you have now, then swaps the old data in.
+
+These files are on the same drive as the app. To be safe if that drive fails, set `BACKUP_DIR` in `.env` to a folder on another one. A backup holds everything, logins included, so keep it private. Backups need PostgreSQL's `pg_dump` and `pg_restore`, which come with PostgreSQL.
 
 ## Running the tests
 
@@ -86,7 +95,7 @@ Tests use small made-up card data and a fake Scryfall, so they run offline.
 | --- | --- |
 | [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) | Cards, printings, legality, retail prices, images, Oracle tags |
 | [MTGJSON](https://mtgjson.com/) (planned) | Cash (buylist) prices |
-| [Commander Spellbook](https://commanderspellbook.com/) (planned) | Combos and bracket estimates |
+| [Commander Spellbook](https://commanderspellbook.com/) | Combos |
 
 Downloaded data stays on your machine: bulk files and cached images go in `data/`, which is gitignored, and this repository never contains Scryfall or MTGJSON data. The app identifies itself to Scryfall with a User-Agent, uses bulk files instead of thousands of API calls, and caches images locally, in line with [Scryfall's API guidelines](https://scryfall.com/docs/api). Scryfall prices are updated about once a day, so every price is shown with its sync date.
 

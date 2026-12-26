@@ -324,7 +324,8 @@ ul.plain { padding-left: 18px; margin: 4px 0; }
 .cardpeek { position: fixed; z-index: 70; width: 230px; pointer-events: none; border-radius: 12px; overflow: hidden; box-shadow: var(--sh3); }
 .cardpeek img { display: block; width: 100%; height: auto; }
 @media (hover: none) { .cardpeek { display: none !important; } }
-.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raise); padding: 10px 16px; border-radius: 12px; z-index: 80; box-shadow: var(--sh3); font-size: 13.5px; animation: pop .18s var(--ease); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--raise); padding: 10px 16px; border-radius: 12px; z-index: 80; box-shadow: var(--sh3); font-size: 13.5px; animation: toast-in .18s var(--ease); }
+@keyframes toast-in { from { transform: translate(-50%, 8px) scale(.98); opacity: 0; } }
 
 /* ---------- deck list ---------- */
 .decklist { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
@@ -363,7 +364,7 @@ ul.plain { padding-left: 18px; margin: 4px 0; }
 .lbl { display: block; font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px 2px; }
 .dviz { display: flex; gap: 22px; align-items: flex-end; flex-wrap: wrap; }
 .curve { display: flex; gap: 5px; align-items: flex-end; height: 100px; padding: 26px 0 16px; }
-.curve .cb { width: 22px; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 45%, transparent)); position: relative; min-height: 2px; }
+.curve .cb { width: 22px; min-width: 0; border-radius: 5px 5px 2px 2px; background: linear-gradient(180deg, var(--gold), color-mix(in srgb, var(--gold) 45%, transparent)); position: relative; min-height: 2px; }
 .curve .cb span { position: absolute; bottom: -17px; left: 0; right: 0; text-align: center; font-size: 10.5px; color: var(--faint); }
 .curve .cb em { position: absolute; top: -16px; left: 0; right: 0; text-align: center; font-size: 10.5px; color: var(--muted); font-style: normal; }
 .pie-wrap { display: flex; gap: 12px; align-items: center; }
@@ -616,33 +617,28 @@ form.cancel { text-align: right; margin-top: 6px; }
 }
 :is(.pimg, .cardgrid li > a, .mimg .tilt, .dc-pic).tilting::before { opacity: 1; }
 
-/* Foils: a holographic rainbow, a band of light and a fine glitter, laid over the picture.
-   The sheen drifts on its own and follows the pointer when the card tilts. Etched foils get a
-   silvery metal sheen instead. Any picture box with .foilfx gets it. */
-@property --fx { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
-@property --fy { syntax: "<percentage>"; inherits: false; initial-value: 50%; }
-@keyframes foil-drift { 0% { --fx: 0%; --fy: 15%; } 50% { --fx: 60%; --fy: 85%; } 100% { --fx: 100%; --fy: 40%; } }
+/* Foils: a soft rainbow and a band of light laid over the picture. Still at rest; the sheen follows
+   the pointer when the card tilts. Etched foils get a silvery metal sheen instead.
+   Any picture box with .foilfx gets it. */
+@property --fx { syntax: "<percentage>"; inherits: false; initial-value: 35%; }
+@property --fy { syntax: "<percentage>"; inherits: false; initial-value: 40%; }
 :where(.foilfx) { position: relative; isolation: isolate; }
 .foilfx::after {
   content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; pointer-events: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .8 0 0 0 0 .8 0 0 0 11 -6.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(118deg, transparent 30%, rgba(255,255,255,.5) 46%, rgba(255,255,255,.65) 50%, rgba(255,255,255,.5) 54%, transparent 70%),
-    repeating-linear-gradient(118deg, #ff5fa2 0%, #ffb35c 4%, #f7f06a 8%, #6cf2a4 12%, #5cc8ff 16%, #8f7bff 20%, #ff5fa2 24%);
-  background-size: 120px 120px, 300% 300%, 400% 400%;
-  background-position: 0 0, var(--fx) var(--fy), calc(100% - var(--fx)) var(--fy);
-  mix-blend-mode: color-dodge; opacity: .34;
-  animation: foil-drift 7s ease-in-out infinite alternate;
+  background-image: linear-gradient(118deg, transparent 32%, rgba(255,255,255,.55) 50%, transparent 68%),
+    repeating-linear-gradient(118deg, #ff3d8b 0%, #ff9a3d 7%, #f7ee4a 14%, #3fe88f 21%, #3fb4ff 28%, #8a63ff 35%, #ff3d8b 42%);
+  background-size: 250% 250%, 200% 200%;
+  background-position: var(--fx) var(--fy), calc(100% - var(--fx)) var(--fy);
+  mix-blend-mode: overlay; opacity: .5;
+  transition: --fx .25s ease-out, --fy .25s ease-out, opacity .25s;
 }
-.foilfx > img { filter: saturate(1.12) contrast(1.04); }
 .foilfx.etched::after {
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.6' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .8 0 0 0 0 .8 0 0 0 0 .8 0 0 0 11 -6.4'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E"),
-    linear-gradient(118deg, transparent 30%, rgba(255,255,255,.6) 48%, rgba(255,255,255,.6) 52%, transparent 70%),
-    repeating-linear-gradient(118deg, #e9e4da 0%, #9aa3ad 6%, #f7f3ea 11%, #b7ad9c 17%, #e9e4da 24%);
-  mix-blend-mode: overlay; opacity: .55;
+  background-image: linear-gradient(118deg, transparent 32%, rgba(255,255,255,.5) 50%, transparent 68%),
+    linear-gradient(118deg, #e9e4da 0%, #aab2ba 25%, #f3efe6 50%, #bdb4a5 75%, #e9e4da 100%);
+  opacity: .5;
 }
-.foilfx.tilting::after, .tilting > .foilfx::after { animation: none; --fx: var(--mx); --fy: var(--my); opacity: .48; }
-.foilfx.etched.tilting::after, .tilting > .foilfx.etched::after { opacity: .7; }
-@media (prefers-reduced-motion: reduce) { .foilfx::after { animation: none; } }
+.foilfx.tilting::after, .tilting > .foilfx::after { --fx: var(--mx); --fy: var(--my); opacity: .65; }
+@media (prefers-reduced-motion: reduce) { .foilfx::after { transition: none; } }
 
 /* art tiles: slow zoom on hover and a sweep of light */
 .deckcard, .binder { --rx: 0deg; --ry: 0deg; }
@@ -867,6 +863,7 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .cmp td.more { color: var(--gold); font-weight: 700; }
 .cmp tr.sect th { color: var(--text); font-size: 12px; text-transform: uppercase; letter-spacing: .08em; padding-top: 16px; background: var(--panel2); }
 .cmp .curve { height: 80px; }
+.dvside .dviz > div:has(> .curve) { width: 100%; min-width: 0; } /* so the bars can shrink beside a scrollbar */
 .cmpcards { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 20px; }
 .plain { list-style: none; padding: 0; margin: 0; columns: 1; font-size: 14px; }
 .plain li { padding: 3px 0; }
@@ -1270,7 +1267,9 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .lockfab svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .lockfab .lk-open, .editing .lockfab .lk-shut { display: none; }
 .editing .lockfab .lk-open { display: block; }
-.editing > .lockfab { background: linear-gradient(180deg, var(--gold), var(--gold2)); color: var(--on-gold); }
+.editing > .lockfab { display: flex; align-items: center; gap: 8px; width: auto; padding: 0 18px; font: 650 15px var(--sans); background: linear-gradient(180deg, var(--gold), var(--gold2)); color: var(--on-gold); }
+.editing .lockbtn { background: linear-gradient(180deg, var(--gold), var(--gold2)); color: var(--on-gold); }
+.lockbtn svg { width: 18px; height: 18px; }
 .dadd { display: none; }
 .editing .dadd { display: flex; margin: 16px 0 0; padding: 12px; border-radius: 14px; background: color-mix(in srgb, var(--gold) 8%, var(--bg2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 35%, transparent); }
 .dadd .linkbtn { align-self: center; font-size: 13px; }
@@ -1332,14 +1331,14 @@ main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: blo
 .xhead .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .xhead .actions form { margin: 0; }
 .cardgrid li.xmissing > a img { filter: grayscale(.55) brightness(.8); }
-.dc-art.foilfx::after { background-size: 70px 70px, 300% 300%, 400% 400%; opacity: .26; }
+.dc-art.foilfx::after { opacity: .4; }
 
 /* Tags on deck cards */
 .dc-tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
 .dc-tags i { padding: 1px 7px; border-radius: 999px; background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--gold); font: 600 11px/1.5 var(--sans); font-style: normal; }
 .dc-main .dc-tags { display: none; }
 .deck-mode-list .dc-main .dc-tags { display: inline-flex; margin-top: 2px; }
-.dc-edit .dc-tagform { display: none; }
+.dc-edit .dc-tagform, .dc-edit .dc-coverform { display: none; }
 .mdeck .dc-tagform { display: flex; flex: 1 1 100%; gap: 6px; }
 .mdeck .dc-tagform input { flex: 1; min-width: 0; }
 
@@ -1507,6 +1506,7 @@ main:has(.dlgroup):not(:has(.decklist > li:not(.findoff))) .dnone { display: blo
 /* Foil: an F chip beside the price, in foil colors */
 .fchip { display: inline-grid; place-items: center; flex: none; width: 21px; height: 21px; border-radius: 6px; font: 850 12px/1 var(--sans); font-style: normal; color: #241a3a;
   background: linear-gradient(135deg, #ff9ad5, #9eeaff 38%, #fff3a3 66%, #c8a8ff); box-shadow: 0 0 0 1px rgba(0, 0, 0, .35), 0 4px 12px -3px rgba(0, 0, 0, .7), inset 0 1px 0 rgba(255, 255, 255, .7); }
+.deck-mode-list .dc-price .fchip { margin-right: 6px; }
 .pprice .fchip { width: 19px; height: 19px; font-size: 11px; border-radius: 5px; }
 .ptag { --pt-ink: var(--text); --pt-edge: rgba(255, 255, 255, .16); display: inline-flex; align-items: baseline; gap: 1px; color: var(--pt-ink); font-variant-numeric: tabular-nums; }
 .ptag .cur { font-style: normal; font-weight: 600; font-size: .8em; opacity: .62; }
@@ -1575,3 +1575,42 @@ dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blu
 .kindchip { display: inline-block; margin-left: 6px; padding: 2px 9px; border-radius: 999px; font-size: 12px; font-weight: 650; letter-spacing: .02em; vertical-align: middle; color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--gold) 45%, transparent); }
 .wheredeck { display: inline-flex; align-items: center; gap: 4px; }
 .wheredeck svg { width: 13px; height: 13px; flex: none; }
+
+/* Settings: space between the boxes, and the restore form in the backups table */
+.setpage > section + section { margin-top: 24px; }
+.setpage .card-panel .tablewrap { margin-top: 18px; }
+.setpage .card-panel > :last-child { margin-bottom: 0; }
+.setpage td.when { white-space: nowrap; }
+.restore summary { cursor: pointer; color: var(--gold); font-weight: 600; }
+.restore form { max-width: 300px; margin: 10px 0 4px; }
+
+/* ---------- upgrade plan and combos ---------- */
+.planform { display: flex; flex-wrap: wrap; gap: 12px 16px; align-items: end; margin-bottom: 14px; }
+.planform label { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.planform input, .planform select { width: 150px; }
+.plansum { margin-bottom: 14px; }
+.plangrade { margin: 0 0 10px; }
+.planjobs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-variant-numeric: tabular-nums; }
+.planjobs span, .planjobs small { color: var(--muted); }
+.planbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
+.planbar > span { font-weight: 650; margin-right: auto; font-variant-numeric: tabular-nums; }
+.swaps.plan .swap { grid-template-areas: "pick pick pick" "out arrow in" "why why why" "acts acts acts"; align-content: start; }
+.swaps.plan .swapcard { align-self: start; } .swaps.plan .swapcard b { overflow-wrap: anywhere; }
+.swaps.plan .swap:has(input[name=swap]:not(:checked)) { opacity: .55; }
+.swaps.plan .planpick { grid-area: pick; display: flex; flex-direction: row; align-items: center; margin: 0; gap: 8px; font-weight: 600; cursor: pointer; }
+.planpick .grow { flex: 1; }
+.planpick input { margin: 0; flex: none; }
+.planwhy { grid-area: why; font-size: 13px; color: var(--muted); }
+.planwhy p { margin: 0 0 4px; } .planwhy b { color: var(--text); }
+.planacts { grid-area: acts; display: flex; flex-wrap: wrap; gap: 8px; align-self: end; }
+.planacts form, .planmarks form { margin: 0; }
+.planmarks { margin-top: 18px; } .planmarks p { margin: 0 0 8px; } .planmarks .poprow + p { margin-top: 14px; }
+.planmarks .popchip { border: 0; cursor: pointer; font: inherit; font-size: 13px; }
+.combos { list-style: none; padding: 0; margin: 0 0 18px; display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(min(420px, 100%), 1fr)); }
+.combo { display: flex; flex-wrap: wrap; gap: 14px; padding: 12px; border-radius: var(--r); background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.combocards { display: flex; flex-wrap: wrap; gap: 6px; align-content: start; }
+.combocards img { width: 78px; height: auto; border-radius: 5px; display: block; }
+.combocards .lacks img { outline: 2px dashed var(--gold); outline-offset: 2px; }
+.combotext { flex: 1 1 200px; min-width: 0; font-size: 14px; } .combotext p { margin: 4px 0; }
+.combotext details { font-size: 13px; color: var(--muted); } .combotext summary { cursor: pointer; }
+.combogroup h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 8px; font-size: 16px; }

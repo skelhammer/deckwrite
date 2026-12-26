@@ -20,6 +20,8 @@ urlpatterns = [
     path("sets/<str:code>/icon.svg", set_views.set_icon, name="set_icon"),
     path("sets/<str:code>/missing/", set_views.set_missing_to_wishlist, name="set_missing"),
     path("settings/", views.data_settings, name="settings"),
+    path("settings/backup/", views.backup_now, name="backup"),
+    path("settings/backup/restore/", views.backup_restore, name="backup_restore"),
     path("settings/sync/", views.start_sync, name="sync"),
     path("settings/sync/status/", views.sync_status, name="sync_status"),
 ]

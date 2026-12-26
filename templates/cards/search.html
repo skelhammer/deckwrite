@@ -2,7 +2,7 @@
 {% load mtg %}
 {% block title %}Cards{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Cards</h1><div class="actions">{% if newest_owned %}<a class="btn" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest" title="Cards first printed since the newest printing you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}<a class="btn" href="{% url 'cards:sets' %}">Sets</a><a class="btn" href="{% url 'cards:banned' %}">Ban list</a><a class="btn" href="{% url 'cards:banned' %}?show=gc">Game Changers</a></div></div>
+<div class="pagehead"><h1>Cards</h1><div class="actions">{% if newest_owned %}<a class="btn" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest&paper=1" title="Cards first printed since the newest printing you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}<a class="btn" href="{% url 'cards:sets' %}">Sets</a><a class="btn" href="{% url 'cards:banned' %}">Ban list</a><a class="btn" href="{% url 'cards:banned' %}?show=gc">Game Changers</a></div></div>
 <form method="get" class="searchform" role="search">
   <div class="row main">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">
@@ -39,6 +39,7 @@
       <label class="check">{{ form.game_changer }} {{ form.game_changer.label }}</label>
       <label class="check">{{ form.owned }} {{ form.owned.label }}</label>
       <label class="check">{{ form.arena }} {{ form.arena.label }}</label>
+      <label class="check">{{ form.paper }} {{ form.paper.label }}</label>
       <label>Sort by{{ form.sort }}</label>
     </div>
   </details>
@@ -64,7 +65,7 @@
   <tbody>
   {% for card in page %}
     <tr>
-      <td>{% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ card.name }}"{% if card.default_printing.images %} data-img="{% card_img card.default_printing 'normal' 0 %}"{% endif %}>{{ card.name }}</a>{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}</td>
+      <td>{% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ card.name }}"{% if card.default_printing.images %} data-img="{% card_img card.default_printing 'normal' 0 %}"{% endif %}>{{ card.name }}</a>{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}</td>
       <td class="cost">{{ card.mana_cost|mana }}</td>
       <td class="hide-sm">{{ card.type_line }}</td>
       <td class="num">{{ card.cheapest|usd }}</td>
@@ -82,7 +83,7 @@
     </a>
     {% if card.cheapest is not None %}<span class="pprice">{{ card.cheapest|price_tag }}</span>{% endif %}
     {% with n=owned|get_item:card.pk %}{% if n %}<b class="pown" title="You own {{ n }}">{{ n }}</b>{% endif %}{% endwith %}
-    <span class="cap">{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}</span>
+    <span class="cap">{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}</span>
   </li>
   {% endfor %}
 </ul>

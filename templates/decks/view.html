@@ -23,8 +23,9 @@
     <button class="lockfab" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here" aria-label="Unlock to edit the deck here">
       <svg class="lk-shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       <svg class="lk-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
+      <span class="lk-open">Lock deck</span>
     </button>
-    {% with groups.Commander|first as cmd %}{% if cmd and cmd.printing.images %}<div class="dhead-art" aria-hidden="true">{% card_img cmd.printing "art_crop" 0 as art %}<img src="{{ art }}" alt=""></div>{% endif %}{% endwith %}
+    {% if cover %}<div class="dhead-art" aria-hidden="true">{% card_img cover "art_crop" 0 as art %}<img src="{{ art }}" alt=""></div>{% endif %}
     <div class="dhead">
       <div>
         <h1>{{ deck.name }}</h1>
@@ -48,13 +49,16 @@
         </div>
       </div>
       <div class="actions">
+        <button class="btn lockbtn" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-lock-text>Unlock</span></button>
         <a class="btn" href="{% url 'decks:edit' deck.pk %}">Edit</a>
         {% if deck.format.has_commander and groups.Commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}" title="What other players run with this commander (EDHREC)">Popular cards</a>{% endif %}
-        <a class="btn" href="{% url 'decks:upgrades' deck.pk %}" title="Owned cards that do the same jobs better">Better options</a>
-        <a class="btn" href="{% url 'decks:ask' deck.pk %}" title="Ask Claude about this deck">Ask AI</a>
+        {% if deck.format.has_commander and groups.Commander %}<a class="btn" href="{% url 'decks:plan' deck.pk %}" title="What to buy and what to cut, within a budget">Plan upgrades</a>{% endif %}
+        <a class="btn" href="{% url 'decks:combos' deck.pk %}" title="Combos in this deck, and ones a card away">Combos</a>
+        {% if user.is_staff %}<a class="btn" href="{% url 'decks:ask' deck.pk %}" title="Ask Claude about this deck">Ask AI</a>{% endif %}
         <details class="more">
           <summary class="btn" aria-label="More">More</summary>
           <div class="morelist">
+            <a href="{% url 'decks:upgrades' deck.pk %}">Better options you own</a>
             <a href="{% url 'decks:history' deck.pk %}">History</a>
             <a href="{% url 'decks:compare' %}?a={{ deck.pk }}">Compare with another deck</a>
             <a href="{% url 'decks:settings' deck.pk %}">Settings</a>
@@ -72,7 +76,7 @@
 
     {% if commander_choices %}
     <section class="notice pickcmd">
-      <p><b>Who's the commander?</b> Tap a card to put it in the command zone.</p>
+      {% if commander_names %}<p><b>Add a second commander?</b> {{ commander_names }} can share the command zone. Tap a card to add it.</p>{% else %}<p><b>Who's the commander?</b> Tap a card to put it in the command zone. You can add a partner after that.</p>{% endif %}
       <div class="cmdpick">
         {% for slot in commander_choices %}
         <form method="post" action="{% url 'decks:set_commander' deck.pk %}">{% csrf_token %}<input type="hidden" name="slot" value="{{ slot.pk }}">
@@ -102,6 +106,7 @@
         <label>Board{{ add_form.board }}</label>
         <button class="btn primary" type="submit">Add</button>
         <button class="btn" type="button" data-select title="Tick several cards, then move, tag or remove them together">Select</button>
+        <button class="btn" type="button" data-lock aria-pressed="false" title="Lock the deck (done editing)">Lock deck</button>
         <a class="linkbtn" href="{% url 'decks:edit' deck.pk %}" title="Boards, proxies and house rules">Full editor</a>
       </form>
       <datalist id="tagNames">{% for t in tag_names %}<option value="{{ t }}">{% endfor %}</datalist>

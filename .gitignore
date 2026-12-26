@@ -20,6 +20,7 @@ AllPrices*.json
 AllPrintings*.json
 AllIdentifiers*.json
 *.sqlite3
+*.dump
 
 # Collection exports (e.g. ManaBox CSVs) are personal data
 *.csv

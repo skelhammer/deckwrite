@@ -53,6 +53,6 @@ def arena_import(request):
     note = f"Arena collection updated: {result.cards:,} different cards, {result.copies:,} copies."
     if result.unmatched:
         shown = ", ".join(result.unmatched[:8]) + (" and more" if len(result.unmatched) > 8 else "")
-        note += f" {len(result.unmatched)} name{'s' if len(result.unmatched) != 1 else ''} not found (Arena-only cards aren't in the card data): {shown}."
+        note += f" {len(result.unmatched)} name{'s' if len(result.unmatched) != 1 else ''} not found: {shown}."
     messages.success(request, note)
     return redirect("collection:arena")

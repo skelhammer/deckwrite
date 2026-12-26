@@ -16,10 +16,13 @@ CURVE_LABELS = ["0", "1", "2", "3", "4", "5", "6", "7+"]
 
 
 def unit_price(slot):
-    """Price of one copy as the deck plays it (foil if the copies in the binder are foil)."""
+    """Price of one copy as the deck plays it (foil or etched if the copies in the binder are),
+    or of another finish when that one has no price."""
     if not slot.printing:
         return None
-    return slot.printing.price_for("foil" if getattr(slot, "foil", False) else "nonfoil")
+    finish = getattr(slot, "foil", "") or "nonfoil"
+    prices = (slot.printing.price_for(f) for f in (finish, "foil", "etched", "nonfoil"))
+    return next((p for p in prices if p is not None), None)
 
 
 def color_key(card):

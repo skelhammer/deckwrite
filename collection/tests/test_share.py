@@ -46,7 +46,7 @@ class ShareTests(DeckTestBase):
         copy = Deck.objects.get(owner=self.other, name="Lendable")
         self.assertRedirects(r, reverse("decks:view", args=[copy.pk]), fetch_redirect_response=False)
         self.assertEqual(copy.card_count(), 2)
-        self.assertTrue(DeckSlot.all_objects.filter(deck=copy, board="maybe").exists())
+        self.assertFalse(DeckSlot.all_objects.filter(deck=copy, board="maybe").exists())  # the maybeboard stays private
         self.assertIsNone(copy.share_token)
 
     def test_own_shared_decks_are_not_on_your_explore(self):

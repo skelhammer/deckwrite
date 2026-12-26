@@ -1,5 +1,7 @@
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_not_required
+from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db.models import Case, F, Max, Q, Sum, Value, When
 from django.db.models.functions import Least
@@ -13,7 +15,7 @@ from collection.arena import owned_on_arena
 from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
-from . import images
+from . import backups, images
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
@@ -186,7 +188,7 @@ def card_context(request, card):
 def detail(request, oracle_id):
     card = get_object_or_404(Card.objects.select_related("default_printing"), pk=oracle_id)
     context = card_context(request, card)
-    context["add_form"] = AddCopyForm(card=card) if context["printings"] else None
+    context["add_form"] = AddCopyForm(card=card) if any(not p.digital for p in context["printings"]) else None
     context.update(price_history(card, context["owned"]))
     context["precons"] = list(
         Precon.objects.filter(cards__card=card).distinct().order_by("-released_at")[:40]
@@ -314,15 +316,53 @@ def data_settings(request):
         {
             "running": running_sync(),
             "logs": SyncLog.objects.all()[:10],
-            "card_count": Card.objects.count(),
-            "printing_count": Printing.objects.count(),
-            "tagging_count": CardTag.objects.count(),
+            "card_count": f"{Card.objects.count():,}",
+            "printing_count": f"{Printing.objects.count():,}",
+            "tagging_count": f"{CardTag.objects.count():,}",
+            "backups": backups.backups() if request.user.is_staff else [],
+            "backup_dir": settings.BACKUP_DIR,
+            "backup_error": backups.last_error,
         },
     )
 
 
 @require_POST
+def backup_now(request):
+    if not request.user.is_staff:
+        raise PermissionDenied
+    try:
+        made = backups.make()
+        messages.success(request, f"Backed up everything ({made.size / 1e6:.0f} MB).")
+    except backups.BackupError as e:
+        messages.error(request, f"The backup didn't work: {e}")
+    return redirect("cards:settings")
+
+
+@require_POST
+def backup_restore(request):
+    """Put the whole app back to a backup in the list."""
+    if not request.user.is_staff:
+        raise PermissionDenied
+    picked = next((b for b in backups.backups() if b.path.name == request.POST.get("backup")), None)
+    if picked is None:
+        messages.error(request, "That backup isn't there anymore.")
+    elif request.POST.get("confirm", "").strip().upper() != "RESTORE":
+        messages.error(request, "Nothing was changed. Type RESTORE to confirm.")
+    elif running_sync():
+        messages.error(request, "Card data is syncing. Try again when it's done.")
+    else:
+        try:
+            backups.restore(picked)
+            messages.success(request, f"The app is back to {picked.made_at:%b %d, %Y %H:%M}. What you had before is in the list too.")
+        except backups.BackupError as e:
+            messages.error(request, f"The restore didn't work: {e}")
+    return redirect("cards:settings")
+
+
+@require_POST
 def start_sync(request):
+    if not request.user.is_staff:
+        raise PermissionDenied
     try:
         start_sync_in_background(force=bool(request.POST.get("force")))
         messages.info(request, "Sync started. This page updates as it runs.")

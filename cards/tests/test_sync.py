@@ -72,16 +72,30 @@ class RunSyncTests(SyncTestBase):
         names = set(Card.objects.values_list("name", flat=True))
         self.assertEqual(
             names,
-            {"Test Bolt", "Test Rock", "Day Side // Night Side", "Testa, the Unifier", "Two Sided Reprint"},
+            {"Test Bolt", "Test Rock", "Day Side // Night Side", "Testa, the Unifier", "Two Sided Reprint", "Arena Only Thing"},
         )
-        self.assertIn("5 cards", log.message)
+        self.assertIn("6 cards", log.message)
         self.assertEqual(log.source_versions["oracle_cards"], "2026-01-01T00:00:00+00:00")
 
-    def test_tokens_and_arena_only_cards_are_skipped(self):
+    def test_tokens_and_magic_online_only_cards_are_skipped(self):
         self.sync()
-        self.assertFalse(Card.objects.filter(name="Some Token").exists())
-        self.assertFalse(Card.objects.filter(name="Arena Only Thing").exists())
-        self.assertFalse(Printing.objects.filter(card__name="Arena Only Thing").exists())
+        self.assertFalse(Card.objects.filter(name__in=["Some Token", "Online Avatar"]).exists())
+
+    def test_arena_only_cards_keep_their_arena_printing(self):
+        self.sync()
+        card = Card.objects.get(name="Arena Only Thing")
+        self.assertTrue(card.default_printing.digital)
+        self.assertTrue(card.arena_only)
+        self.assertEqual(card.arena_rarity, "common")
+        self.assertFalse(Card.objects.get(name="Test Bolt").printings.filter(digital=True).exists())
+
+    def test_arena_printing_goes_when_the_card_is_printed_on_paper(self):
+        self.sync()
+        rock = Card.objects.get(name="Test Rock")
+        old = Printing.objects.create(scryfall_id="33333333-0000-0000-0000-000000000009", card=rock, digital=True)
+        self.sync(force=True)
+        self.assertFalse(Printing.objects.filter(pk=old.pk).exists())
+        self.assertTrue(Card.objects.get(name="Arena Only Thing").default_printing.digital)
 
     def test_card_fields(self):
         self.sync()
@@ -140,8 +154,8 @@ class RunSyncTests(SyncTestBase):
     def test_force_reimports_and_is_idempotent(self):
         self.sync()
         self.sync(force=True)
-        self.assertEqual(Card.objects.count(), 5)
-        self.assertEqual(Printing.objects.count(), 6)
+        self.assertEqual(Card.objects.count(), 6)
+        self.assertEqual(Printing.objects.count(), 7)
         self.assertEqual(CardTag.objects.count(), 3)
 
     def test_new_file_version_triggers_import(self):

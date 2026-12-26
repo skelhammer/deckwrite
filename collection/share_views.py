@@ -42,7 +42,7 @@ def shared_deck(request, token):
     shown = deck_page.regroup(groups, "type", "mv")
     candidates = groups.get("Commander") or [s for g in groups.values() for s in g if not s.is_land]
     best = max((s for s in candidates if s.printing), key=lambda s: s.price or 0, default=None)
-    cover = best.printing if best else None
+    cover = deck.cover_printing() or (best.printing if best else None)
     return render(request, "decks/shared.html", {
         "deck": deck, "shown": shown, "cover": cover, "identity": deck_identity(deck),
         "charts": deck_charts(groups), "prices": deck_page.deck_prices(groups), "text": deck_text(groups),
@@ -67,8 +67,8 @@ def shared_copy(request, token):
         )
         DeckSlot.objects.bulk_create([
             DeckSlot(deck=copy, card_id=s.card_id, board=s.board, quantity=s.quantity, finish=s.finish,
-                     preferred_printing_id=s.preferred_printing_id, tags=list(s.tags))
-            for s in DeckSlot.all_objects.filter(deck=deck)
+                     preferred_printing_id=s.preferred_printing_id)
+            for s in deck.slots.all()  # what the shared page shows: no maybeboard, no private tags
         ])
     messages.success(request, f"Copied {deck.name} to your decks.")
     return redirect("decks:view", pk=copy.pk)
@@ -79,6 +79,7 @@ def players_decks(user, q=""):
     decks = (
         Deck.objects.filter(share_token__isnull=False).exclude(owner=user).select_related("owner", "format")
         .annotate(cards=Sum("slots__quantity", filter=~Q(slots__board=DeckSlot.Board.MAYBE)))
+        .prefetch_related("slots__card__default_printing", "slots__preferred_printing")
         .order_by("-updated_at")
     )
     if q:
@@ -90,4 +91,5 @@ def players_decks(user, q=""):
         cmd.setdefault(s.deck_id, []).append(s.card)
     for d in decks:
         d.commanders = cmd.get(d.pk, [])
+        d.cover = d.cover_printing()
     return decks

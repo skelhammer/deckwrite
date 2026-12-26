@@ -54,6 +54,7 @@ class CardSearchForm(forms.Form):
     since = forms.DateField(label="Printed since", required=False, widget=forms.DateInput(attrs={"type": "date"}))
     owned = forms.BooleanField(label="Only cards I own", required=False)
     arena = forms.BooleanField(label="On MTG Arena", required=False)
+    paper = forms.BooleanField(label="Printed on paper", required=False)
     not_in = forms.TypedChoiceField(label="Not in deck", required=False, coerce=int, empty_value=None)
     sort = forms.ChoiceField(choices=SORT_CHOICES, required=False)
 
@@ -258,6 +259,8 @@ def search_cards(data, owner=None):
         qs = qs.filter(Exists(OwnedCopy.objects.filter(owner=owner, printing__card=OuterRef("pk"))))
     if data.get("arena"):
         qs = qs.exclude(arena_rarity="")
+    if data.get("paper"):
+        qs = qs.filter(Exists(Printing.objects.filter(card=OuterRef("pk"), digital=False)))
     if data.get("not_in") and owner is not None:
         qs = qs.exclude(Exists(DeckSlot.objects.filter(deck_id=data["not_in"], deck__owner=owner, card=OuterRef("pk"))))
 

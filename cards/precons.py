@@ -34,7 +34,8 @@ def due():
     return last is None or last < timezone.now() - REFRESH_EVERY
 
 
-def download(dest, progress=None, url=FILES_URL):
+def download(dest, progress=None, url=FILES_URL, packed=False):
+    """Save ``url`` to ``dest``. ``packed`` keeps a gzipped response as it was sent instead of unpacking it."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
     headers = {"User-Agent": settings.SCRYFALL_USER_AGENT}
@@ -42,7 +43,7 @@ def download(dest, progress=None, url=FILES_URL):
         r.raise_for_status()
         total, done = int(r.headers.get("Content-Length") or 0), 0
         with open(part, "wb") as f:
-            for chunk in r.iter_bytes(1 << 20):
+            for chunk in (r.iter_raw if packed else r.iter_bytes)(1 << 20):
                 f.write(chunk)
                 done += len(chunk)
                 if progress and done % (20 << 20) < (1 << 20):

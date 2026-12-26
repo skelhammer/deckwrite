@@ -107,10 +107,14 @@ DATABASES = {
         "HOST": env("DATABASE_HOST", "localhost"),
         "PORT": env("DATABASE_PORT", "5432"),
         "CONN_MAX_AGE": 60,
+        "CONN_HEALTH_CHECKS": True,  # a restore closes open connections; pages then open new ones
     }
 }
 
 AUTH_USER_MODEL = "accounts.User"
+# This many wrong passwords from one address pause its logins for this many seconds.
+LOGIN_MAX_FAILURES = 8
+LOGIN_LOCKOUT = 600
 LOGIN_URL = "login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "login"
@@ -135,12 +139,19 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 WHITENOISE_USE_FINDERS = True
 WHITENOISE_AUTOREFRESH = DEBUG
 
+# Who can reach `manage.py serve`: 0.0.0.0 is every device on the network, 127.0.0.1 only this computer.
+SERVE_HOST = env("SERVE_HOST", "0.0.0.0")
+
 # Uploaded CSVs are read in memory; ManaBox exports of big collections stay well under this.
 DATA_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 FILE_UPLOAD_MAX_MEMORY_SIZE = 25 * 1024 * 1024
 
 # Downloaded bulk files and cached card images live here (gitignored).
 DATA_DIR = Path(env("MTG_DATA_DIR", str(BASE_DIR / "data")))
+
+# Backups of the whole database (a copy of everything, logins included: keep the folder private).
+BACKUP_DIR = Path(env("BACKUP_DIR", str(DATA_DIR / "backups")))
+BACKUP_KEEP = int(env("BACKUP_KEEP", "14"))  # backups from syncs kept; the same number of the others
 
 # Scryfall asks every client to identify itself. Keep this generic: app name,
 # version and the public repository, never a personal email address.

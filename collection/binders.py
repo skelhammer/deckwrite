@@ -11,6 +11,7 @@ added to the deck, cards moved out or removed are taken out of the deck.
 from collections import Counter
 
 from django.db import transaction
+from django.db.models import Sum
 
 from .models import Deck, DeckSlot, OwnedCopy
 
@@ -66,7 +67,9 @@ def deck_adjust(owner, location, deltas, printings=None):
     """Add or take out cards of the deck linked to ``location``.
 
     ``deltas`` maps card id -> change in copies. Additions go to the main deck;
-    removals come out of the main deck first, then the commander slot.
+    removals come out of the main deck first, then the commander slot. Copies the binder holds beyond
+    what the deck plays go first, so removing a spare leaves the deck alone (call this before the
+    copies themselves change).
     ``printings`` maps card id -> printing id to show for newly added cards.
     """
     deck = linked_deck(owner, location)
@@ -92,7 +95,9 @@ def deck_adjust(owner, location, deltas, printings=None):
                     preferred_printing_id=printings.get(card_id),
                 )
         elif delta < 0:
-            left = -delta
+            held = OwnedCopy.objects.filter(owner=owner, location=location, printing__card_id=card_id).aggregate(n=Sum("quantity"))["n"] or 0
+            played = sum(s.quantity for board, s in slots.get(card_id, {}).items() if board in (DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER))
+            left = min(-delta, max(0, played - max(0, held + delta)))
             for board in (DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER):
                 slot = slots.get(card_id, {}).get(board)
                 if not slot or not left:
@@ -199,6 +204,8 @@ def update_copy(copy, *, printing_id, quantity, condition, finish, language, loc
 
 @transaction.atomic
 def add_copies(owner, printing, quantity, location, condition="NM", finish="nonfoil", language="en"):
+    if printing.digital:
+        raise BinderError(f"{printing.card.name} is only on MTG Arena, so it can't go in a paper collection.")
     location = clean_name(location)
     deck_adjust(owner, location, {str(printing.card_id): quantity}, {str(printing.card_id): str(printing.pk)})
     return _put(owner, printing.pk, condition, finish, language, location, quantity)

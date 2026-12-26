@@ -1,6 +1,7 @@
 """Ask the AI helper about a deck, or about the whole collection."""
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import escape
@@ -16,7 +17,15 @@ def _deck(request, pk):
     return get_object_or_404(Deck.objects.select_related("format"), pk=pk, owner=request.user) if pk else None
 
 
+def _staff_only(request):
+    """Questions run on the Claude account of whoever set the app up, so other players can't ask."""
+    if not request.user.is_staff:
+        raise PermissionDenied
+
+
 def ask_page(request, pk=None):
+    _staff_only(request)
+    ai.fail_stopped()
     deck = _deck(request, pk)
     questions = list(AiQuestion.objects.filter(owner=request.user, deck=deck)[:SHOWN])
     names = decklist.card_name_index()
@@ -53,6 +62,8 @@ SUGGESTIONS_COLLECTION = [
 
 @require_POST
 def ask_post(request, pk=None):
+    _staff_only(request)
+    ai.fail_stopped()
     deck = _deck(request, pk)
     back = redirect("decks:ask", pk=deck.pk) if deck else redirect("collection:ask")
     text = request.POST.get("question", "").strip()[:2000]

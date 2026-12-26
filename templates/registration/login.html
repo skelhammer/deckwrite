@@ -6,7 +6,7 @@
   <h1>Deck Builder</h1>
   <form method="post">
     {% csrf_token %}
-    {% if form.errors %}<p class="error">That username and password didn't match.</p>{% endif %}
+    {% if locked %}<p class="error">Too many wrong passwords. Try again in {{ lockout_minutes }} minutes.</p>{% elif form.errors %}<p class="error">That username and password didn't match.</p>{% endif %}
     <label>Username {{ form.username }}</label>
     <label>Password {{ form.password }}</label>
     <input type="hidden" name="next" value="{{ next }}">

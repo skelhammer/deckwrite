@@ -5,13 +5,18 @@ from unittest import mock
 from django.test import override_settings
 from django.urls import reverse
 
-from collection import ai
-from collection.models import AiQuestion
+from collection import ai, edhrec
+from collection.models import AiQuestion, DeckSlot
 
 from .test_decks import DeckTestBase
 
 
 class AiTests(DeckTestBase):
+    def setUp(self):
+        super().setUp()
+        self.user.is_staff = True  # asking spends the owner's Claude plan
+        self.user.save()
+
     def test_deck_context_lists_cards_problems_and_owned_options(self):
         deck = self.deck("Ask me", self.bolt)
         self.own(self.rock)
@@ -20,6 +25,43 @@ class AiTests(DeckTestBase):
         self.assertIn("[not owned]", text)
         self.assertIn("Problem:", text)
         self.assertIn("Test Rock", text.split("could play")[1])
+
+    def popular_deck(self):
+        self.legend.legalities["commander"] = "legal"
+        self.legend.color_identity = ["R"]
+        self.legend.save()
+        deck = self.deck("Popular", self.legend, board=DeckSlot.Board.COMMANDER)
+        page = {"container": {"json_dict": {"cardlists": [{"header": "Top", "cardviews": [
+            {"name": n, "num_decks": d, "potential_decks": 100, "synergy": 0.2}
+            for n, d in (("Test Bolt", 80), ("Test Rock", 60), ("Day Side", 50), ("Arena Only Thing", 40), ("Not Real", 90))]}]}}}
+        return deck, page
+
+    def test_context_has_rules_text_prices_and_popular_cards(self):
+        deck, page = self.popular_deck()
+        self.own(self.rock)
+        with mock.patch.object(edhrec, "fetch", return_value=(page, 0)):
+            text = ai.deck_context(deck)
+        popular = text.split("Cards other players run")[1]
+        self.assertIn("1 Test Bolt {R} — Instant — $0.50 [in 80% of decks, synergy +20%] | Deal 3 damage to any target.", popular)
+        self.assertRegex(popular, r"Test Rock.*\[owned, free to use\]")
+        # Outside the commander's colors, not legal in the format, or not a card we know.
+        for name in ("Day Side", "Arena Only Thing", "Not Real"):
+            self.assertNotIn(name, popular)
+
+    def test_context_without_edhrec_still_works(self):
+        deck, _ = self.popular_deck()
+        with mock.patch.object(edhrec, "fetch", side_effect=edhrec.LookupFailed("offline")):
+            self.assertIn("EDHREC couldn't be reached", ai.deck_context(deck))
+
+    def test_arena_deck_gets_wildcards_instead_of_prices(self):
+        deck = self.deck("Online", self.bolt)
+        deck.platform = "arena"
+        deck.save()
+        self.bolt.arena_rarity = "common"
+        self.bolt.save()
+        text = ai.deck_context(deck)
+        self.assertIn("common wildcard", text)
+        self.assertNotIn("$", text)
 
     def test_cli_runs_without_tools_or_api_keys(self):
         done = subprocess.CompletedProcess([], 0, stdout=json.dumps({"result": "Play more [[Test Rock]].", "is_error": False}), stderr="")

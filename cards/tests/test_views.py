@@ -43,7 +43,7 @@ class SearchTests(LoadedTestCase):
         self.assertContains(response, '<option value="" selected>Best match</option>', html=True)
 
     def test_color_identity_within(self):
-        self.assertEqual(set(self.names(colors=["R"])), {"Test Bolt", "Test Rock"})  # colorless fits anywhere
+        self.assertEqual(set(self.names(colors=["R"])), {"Test Bolt", "Test Rock", "Arena Only Thing"})  # colorless fits anywhere
 
     def test_format_and_tag_filters(self):
         self.assertNotIn("Testa, the Unifier", self.names(format="commander"))
@@ -119,6 +119,8 @@ class PageTests(LoadedTestCase):
         self.assertContains(response, "Commander")  # legality row from the seeded format profiles
 
     def test_settings_page_and_sync_button(self):
+        self.user.is_staff = True
+        self.user.save()
         self.assertContains(self.client.get(reverse("cards:settings")), "Sync card data")
         with mock.patch("cards.views.start_sync_in_background") as start:
             response = self.client.post(reverse("cards:sync"), {"force": "1"})

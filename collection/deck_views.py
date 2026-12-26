@@ -23,6 +23,7 @@ from . import ai, arena, deck_page
 from . import binders as binder_ops
 from .forms import AddSlotForm, DeckForm, PasteDeckForm, SlotForm
 from .models import Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
+from .params import MAX_COPIES, as_int, as_uuid
 
 TYPE_ORDER = ["Commander", "Creature", "Planeswalker", "Battle", "Instant", "Sorcery", "Artifact", "Enchantment", "Land", "Other"]
 
@@ -175,7 +176,7 @@ def deck_list(request):
         Deck.objects.filter(owner=request.user)
         .select_related("format")
         .annotate(cards=Sum("slots__quantity", filter=PLAYED), slot_count=Count("slots", filter=PLAYED))
-        .prefetch_related("slots__card__default_printing")
+        .prefetch_related("slots__card__default_printing", "slots__preferred_printing")
         .order_by("format__name", "name")
     )
     short = ownership.overcommitted(request.user)
@@ -195,6 +196,7 @@ def deck_list(request):
                 "check": check,
                 "deck": d,
                 "commanders": commanders,
+                "cover": d.cover_printing(),
                 "identity": [c for c in COLORS if c in colors],
                 "warnings": short_by_deck.get(d.pk, 0),
             }
@@ -239,13 +241,18 @@ def deck_delete(request, pk):
 
 def deck_foils(deck):
     """Card id -> "foil" or "etched" for deck cards to show as foils: the deck's binder holds a foil
-    copy, or (a deck without a binder) every copy you own is one."""
+    copy, or (a deck without a binder) every copy you own is one. When you own the version the deck
+    shows, only copies of that version count: a foil of another version doesn't change its look."""
+    shown = dict(deck.slots.filter(preferred_printing__isnull=False).values_list("card_id", "preferred_printing_id"))
     copies = OwnedCopy.objects.filter(owner=deck.owner, printing__card_id__in=deck.slots.values("card_id"))
     if deck.source_binder:
         copies = copies.filter(location=deck.source_binder)
-    finishes = {}
-    for card_id, finish in copies.values_list("printing__card_id", "finish"):
+    finishes, of_shown = {}, {}
+    for card_id, printing_id, finish in copies.values_list("printing__card_id", "printing_id", "finish"):
         finishes.setdefault(card_id, set()).add(finish)
+        if shown.get(card_id) == printing_id:
+            of_shown.setdefault(card_id, set()).add(finish)
+    finishes.update(of_shown)
     out = {}
     for card_id, found in finishes.items():
         if Finish.NONFOIL in found and not deck.source_binder:
@@ -258,10 +265,19 @@ def deck_foils(deck):
 
 
 def commander_choices(deck, groups):
-    """Main-deck slots that could be the commander, while a commander deck has none."""
-    if not deck.format.has_commander or "Commander" in groups:
+    """Main-deck slots that could be the commander, while a commander deck has none, or that could be
+    the second one beside a commander that can have a partner."""
+    if not deck.format.has_commander:
         return []
-    return [s for slots in groups.values() for s in slots if s.board == DeckSlot.Board.MAIN and s.card.can_be_commander]
+    slots = [s for group in groups.values() for s in group]
+    commanders = [s.card for s in slots if s.board == DeckSlot.Board.COMMANDER]
+    main = [s for s in slots if s.board == DeckSlot.Board.MAIN]
+    if not commanders:
+        return [s for s in main if s.card.can_be_commander]
+    if len(commanders) > 1:
+        return []
+    partners = {c.pk for c in rules.partner_options(commanders[0], [s.card for s in main])}
+    return [s for s in main if s.card_id in partners]
 
 
 def find_query(deck):
@@ -383,6 +399,8 @@ def deck_view(request, pk):
             "text": deck_text(groups),
             "sidebar": deck_sidebar(request.user),
             "commander_choices": commander_choices(deck, groups),
+            "cover": deck.cover_printing(),
+            "commander_names": " and ".join(c.name for c in deck.commanders()),
             "rarities": ["common", "uncommon", "rare", "mythic"],
             "filter_types": ["Creature", "Planeswalker", "Instant", "Sorcery", "Artifact", "Enchantment", "Land", "Battle", "Legendary"],
             **checks,
@@ -448,10 +466,21 @@ def slot_tags(request, pk, slot_pk):
 
 
 @require_POST
+def set_cover(request, pk, slot_pk):
+    """Front the deck with this card's art."""
+    deck = _get_deck(request, pk)
+    slot = get_object_or_404(DeckSlot.objects.select_related("card"), pk=slot_pk, deck=deck)
+    deck.cover_card = slot.card
+    deck.save(update_fields=["cover_card"])
+    messages.success(request, f"{slot.card.name} is the cover.")
+    return _back(request, deck)
+
+
+@require_POST
 def slots_bulk(request, pk):
     """Select mode: move, tag or remove several deck cards at once."""
     deck = _get_deck(request, pk)
-    slots = list(DeckSlot.all_objects.filter(deck=deck, pk__in=request.POST.getlist("slot")).select_related("card"))
+    slots = list(DeckSlot.all_objects.filter(deck=deck, pk__in=[as_int(i) for i in request.POST.getlist("slot")]).select_related("card"))
     action = request.POST.get("action", "")
     if not slots:
         messages.error(request, "Select some cards first.")
@@ -518,7 +547,7 @@ def deck_from_binder(request):
         messages.error(request, "That binder has no cards in your collection.")
         return redirect("collection:list")
     existing = Deck.objects.filter(owner=request.user, source_binder=binder).first()
-    profile = FormatProfile.objects.filter(pk=request.POST.get("format") or 0).first() or importing.default_format()
+    profile = FormatProfile.objects.filter(pk=as_int(request.POST.get("format"))).first() or importing.default_format()
     with transaction.atomic():
         deck = importing.sync_deck_from_binder(request.user, binder, cards, profile, keep_proxies=True)
     if existing:
@@ -530,10 +559,39 @@ def deck_from_binder(request):
 
 @require_POST
 def set_commander(request, pk):
-    """Move one copy of a main-deck card to the commander board."""
+    """Move a main-deck card to the commander board, with its partner when the deck's colors need both.
+
+    In one-copy formats a commander's spare copies (a foil display commander, say) leave the deck list."""
     deck = _get_deck(request, pk)
+    slot = get_object_or_404(DeckSlot, pk=as_int(request.POST.get("slot")), deck=deck, board=DeckSlot.Board.MAIN)
+    current = deck.commanders()
+    if len(current) > 1:
+        messages.error(request, "This deck already has two commanders. Move one to the main deck first.")
+        return redirect("decks:view", pk=deck.pk)
     history.before_change(deck)
-    slot = get_object_or_404(DeckSlot, pk=request.POST.get("slot") or 0, deck=deck, board=DeckSlot.Board.MAIN)
+    with transaction.atomic():
+        _to_command_zone(deck, slot)
+        if not current:
+            main = {s.card: s for s in deck.slots.select_related("card").filter(board=DeckSlot.Board.MAIN)}
+            partner = rules.needed_partner(slot.card, [slot.card, *main])
+            if partner:
+                _to_command_zone(deck, main[partner])
+        spares = 0
+        if deck.format.copy_limit == 1:
+            in_zone = deck.slots.filter(board=DeckSlot.Board.COMMANDER).values_list("card_id", flat=True)
+            extra = deck.slots.filter(board=DeckSlot.Board.MAIN, card_id__in=list(in_zone))
+            spares = sum(s.quantity for s in extra)
+            extra.delete()
+    names = [s.card.name for s in deck.slots.select_related("card").filter(board=DeckSlot.Board.COMMANDER)]
+    note = f"{names[0]} is the commander." if len(names) == 1 else f"{' and '.join(names)} are the commanders."
+    if spares:
+        note += f" {spares} spare cop{'ies' if spares > 1 else 'y'} left the deck list; your collection is unchanged."
+    messages.success(request, note)
+    return redirect("decks:view", pk=deck.pk)
+
+
+def _to_command_zone(deck, slot):
+    """Move one copy of a main-deck slot to the commander board."""
     with transaction.atomic():
         if slot.quantity > 1:
             slot.quantity -= 1
@@ -544,10 +602,9 @@ def set_commander(request, pk):
             deck=deck,
             card=slot.card,
             board=DeckSlot.Board.COMMANDER,
-            defaults={"quantity": 1, "is_proxy": slot.is_proxy, "preferred_printing": slot.preferred_printing},
+            defaults={"quantity": 1, "is_proxy": slot.is_proxy, "preferred_printing": slot.preferred_printing,
+                      "finish": slot.finish, "tags": list(slot.tags), "house_rule": slot.house_rule},
         )
-    messages.success(request, f"{slot.card.name} is the commander.")
-    return redirect("decks:view", pk=deck.pk)
 
 
 def deck_edit(request, pk):
@@ -600,7 +657,7 @@ def slot_version(request, pk, slot_pk):
     """Switch a deck card to another version (printing) of the same card."""
     deck = _get_deck(request, pk)
     slot = get_object_or_404(DeckSlot.all_objects.select_related("card"), pk=slot_pk, deck=deck)
-    printing = get_object_or_404(Printing, pk=request.POST.get("printing"), card=slot.card)
+    printing = get_object_or_404(Printing, pk=as_uuid(request.POST.get("printing")), card=slot.card)
     slot.preferred_printing = printing
     slot.finish = fit_finish(request.POST.get("finish") or slot.finish, printing)
     slot.save(update_fields=["preferred_printing", "finish"])
@@ -627,7 +684,7 @@ def slot_add(request, pk):
         deck=deck, card_id=item.card_id, board=item.board, defaults={"quantity": item.quantity}
     )
     if not created:
-        slot.quantity += item.quantity
+        slot.quantity = min(MAX_COPIES, slot.quantity + item.quantity)
         slot.save(update_fields=["quantity"])
     preferred = decklist.preferred_printings(request.user, [item]).get(item.card_id)
     if preferred and not slot.preferred_printing_id:
@@ -643,15 +700,12 @@ def slot_step(request, pk, slot_pk):
     deck = _get_deck(request, pk)
     history.before_change(deck)
     slot = get_object_or_404(DeckSlot.all_objects.select_related("card"), pk=slot_pk, deck=deck)
-    try:
-        delta = int(request.POST.get("delta", 0))
-    except ValueError:
-        delta = 0
+    delta = as_int(request.POST.get("delta"))
     if slot.quantity + delta <= 0:
         slot.delete()
         messages.success(request, f"Removed {slot.card.name}.")
     else:
-        slot.quantity += delta
+        slot.quantity = min(MAX_COPIES, slot.quantity + delta)
         slot.save(update_fields=["quantity"])
     return _back(request, deck)
 
@@ -665,7 +719,7 @@ def slot_update(request, pk, slot_pk):
     if form.is_valid():
         clash = DeckSlot.all_objects.filter(deck=deck, card=slot.card, board=form.cleaned_data["board"]).exclude(pk=slot.pk).first()
         if clash:
-            clash.quantity += form.cleaned_data["quantity"]
+            clash.quantity = min(MAX_COPIES, clash.quantity + form.cleaned_data["quantity"])
             clash.save(update_fields=["quantity"])
             slot.delete()
         else:
@@ -744,8 +798,7 @@ def deck_value(groups):
         if name == "Sideboard":
             continue
         for slot in slots:
-            price = slot.printing.price_for("foil" if getattr(slot, "foil", False) else "nonfoil") if slot.printing else None
-            total += (price or 0) * slot.quantity
+            total += (deck_page.unit_price(slot) or 0) * slot.quantity
     return total
 
 
@@ -753,6 +806,9 @@ def deck_summary(deck):
     """Everything the compare screen shows for one deck."""
     groups = grouped_slots(deck, ownership.slot_statuses(deck))
     slots = [s for g in groups.values() for s in g]
+    foils = deck_foils(deck)
+    for s in slots:
+        s.foil = foils.get(s.card_id, "")
     checks = deck_check(deck, groups)
     return {
         "deck": deck,

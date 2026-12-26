@@ -1,0 +1,138 @@
+"""The upgrade planner and combo pages of a deck."""
+
+from django import forms
+from django.contrib import messages
+from django.db import transaction
+from django.shortcuts import redirect, render
+from django.views.decorators.http import require_POST
+
+from cards.models import Card, Combo
+
+from . import combos, ownership, planner, wishlists
+from .deck_views import _get_deck, annotate_slot, deck_check, deck_identity
+from .grade import grade
+from .mana import mana_check
+from .models import Deck
+from .params import as_uuid
+
+NEAR_LIMIT = 60
+
+
+class PlanForm(forms.ModelForm):
+    class Meta:
+        model = Deck
+        fields = ["upgrade_budget", "per_card_cap", "target_bracket"]
+        labels = {"upgrade_budget": "Budget ($)", "per_card_cap": "Most for one card ($)", "target_bracket": "Bracket"}
+        widgets = {
+            "upgrade_budget": forms.NumberInput(attrs={"min": 0, "step": "0.01", "placeholder": planner.DEFAULT_BUDGET}),
+            "per_card_cap": forms.NumberInput(attrs={"min": 0, "step": "0.01", "placeholder": "any"}),
+            "target_bracket": forms.Select(choices=[("", "Not set"), *((n, n) for n in range(1, 6))]),
+        }
+
+    def clean(self):
+        data = super().clean()
+        for name in ("upgrade_budget", "per_card_cap"):
+            if data.get(name) is not None and data[name] < 0:
+                self.add_error(name, "Use 0 or more.")
+        return data
+
+
+def _summary(deck, slots):
+    for s in slots:
+        annotate_slot(s)
+    checks = deck_check(deck, {"all": slots})
+    mana = mana_check(deck, slots, deck_identity(deck))
+    return {"jobs": checks["jobs"], "mana": mana,
+            "grade": grade(deck, checks["check"], checks["jobs"], checks["answers"], mana)}
+
+
+def deck_plan(request, pk):
+    deck = _get_deck(request, pk)
+    if not (deck.format.has_commander and deck.commanders()):
+        return render(request, "decks/plan.html", {"deck": deck, "no_commander": True})
+    if request.method == "POST":
+        form = PlanForm(request.POST, instance=deck)
+        if form.is_valid():
+            form.save()
+            return redirect("decks:plan", pk=deck.pk)
+        messages.error(request, "Budget and price must be 0 or more, up to 999999.99.")
+        return redirect("decks:plan", pk=deck.pk)
+    popular = request.GET.get("style") == "popular"
+    plan = planner.Planner(deck, deck.upgrade_budget, deck.per_card_cap, own_theme=not popular).run()
+    before, after = _summary(deck, plan.slots), _summary(deck, plan.slots_after())
+    kept = Card.objects.in_bulk([as_uuid(c) for c in deck.plan_keep + deck.plan_skip])
+    return render(request, "decks/plan.html", {
+        "deck": deck, "plan": plan, "popular_style": popular, "form": PlanForm(instance=deck), "before": before, "after": after,
+        "jobs": [(b, a) for b, a in zip(before["jobs"], after["jobs"])],
+        "buys": [s for s in plan.swaps if s.buy],
+        "keep": [kept[as_uuid(c)] for c in deck.plan_keep if as_uuid(c) in kept],
+        "skip": [kept[as_uuid(c)] for c in deck.plan_skip if as_uuid(c) in kept],
+    })
+
+
+@require_POST
+def plan_mark(request, pk):
+    """Keep a card in the deck, or stop suggesting one; doing it again undoes it."""
+    deck = _get_deck(request, pk)
+    card = str(as_uuid(request.POST.get("card")))
+    name = "plan_skip" if request.POST.get("what") == "skip" else "plan_keep"
+    marked = list(getattr(deck, name))
+    marked.remove(card) if card in marked else marked.append(card)
+    setattr(deck, name, marked[-300:])
+    deck.save(update_fields=[name])
+    return redirect("decks:plan", pk=deck.pk)
+
+
+@require_POST
+@transaction.atomic
+def plan_apply(request, pk):
+    """The ticked swaps: put the cards to buy on a wish list, or change the deck."""
+    deck = _get_deck(request, pk)
+    pairs = []
+    for value in request.POST.getlist("swap")[:200]:
+        out, _, into = value.partition("|")
+        pairs.append((as_uuid(out) if out else None, as_uuid(into) if into else None))
+    if not pairs:
+        messages.error(request, "Tick at least one swap first.")
+        return redirect("decks:plan", pk=deck.pk)
+    if request.POST.get("do") == "swap":
+        added, cut = planner.apply(deck, pairs)
+        messages.success(request, f"Added {added} and took out {cut}. The old list is in the deck's History.")
+        return redirect("decks:view", pk=deck.pk)
+    wanted = [str(a) for _, a in pairs if a]
+    used = ownership.usage(deck.owner, wanted)
+    free = {cid for cid, n in ownership.owned_counts(deck.owner, wanted).items() if n > (used[cid].used if cid in used else 0)}
+    wishlist = wishlists.get_list(deck.owner, f"{deck.name[:80]}: upgrades")
+    on_list = set(wishlist.items.values_list("card_id", flat=True))
+    cards = [c for c in Card.objects.filter(pk__in=[a for _, a in pairs if a])
+             if not c.is_basic_land and str(c.pk) not in free and c.pk not in on_list]
+    for card in cards:
+        wishlists.add(wishlist, card)
+    if cards:
+        messages.success(request, f"Added {len(cards)} card{'' if len(cards) == 1 else 's'} to “{wishlist.name}”.")
+    else:
+        messages.info(request, "Nothing new to buy: you own those cards or they're already on the list.")
+    return redirect("collection:wishlist", pk=wishlist.pk)
+
+
+def deck_combos(request, pk):
+    deck = _get_deck(request, pk)
+    slots = list(deck.slots.select_related("card"))
+    have, close = combos.find(deck, slots, limit=NEAR_LIMIT)
+    texts = dict((c.pk, c) for c in Combo.objects.filter(pk__in=[f.combo.pk for f in have + close]))
+    for f in have + close:
+        f.combo = texts[f.combo.pk]
+    near = combos.by_missing(close)
+    price = {} if deck.on_arena else wishlists.cheapest([c.pk for c in near])
+    owned = {str(c) for c in _arena_ids(deck)} if deck.on_arena else ownership.owned_counts(deck.owner, [str(c.pk) for c in near])
+    return render(request, "decks/combos.html", {
+        "deck": deck, "have": have, "loaded": Combo.objects.exists(), "limit": NEAR_LIMIT, "capped": len(close) >= NEAR_LIMIT,
+        "near": [{"card": c, "found": found, "price": price.get(c.pk), "owned": str(c.pk) in owned} for c, found in near.items()],
+        "low_bracket": bool(deck.target_bracket and deck.target_bracket <= 2),
+    })
+
+
+def _arena_ids(deck):
+    from .arena import counts
+
+    return counts(deck.owner)

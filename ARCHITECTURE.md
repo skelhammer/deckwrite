@@ -21,7 +21,7 @@ Out of scope: hosting on a public server, competitive play. Paid services are op
 | Stack | Python 3.15, Django 6.1, PostgreSQL 18. Plain Django templates and one responsive stylesheet; no front-end framework. |
 | Cost | $0 to run. Only free data downloads; the deck tools are rule-based. The optional AI helper uses either the Claude Code tool on your Claude plan (no extra cost) or the Anthropic API (billed per question), whichever is set up. |
 | Card data refresh | Manual: a **Sync card data** button (or `manage.py sync_cards`), pressed after a set release or before pricing decisions. |
-| Offline | Everything works offline except sync, first-time image loads, Commander Spellbook lookups (cached per deck), and a commander's popular cards from EDHREC (cached a week; only the commander's name is sent), and Ask AI. |
+| Offline | Everything works offline except sync, first-time image loads, and a commander's popular cards from EDHREC (cached a week; only the commander's name is sent), and Ask AI. |
 | Users | Login required on every page from day one. Collection and deck rows carry an `owner`, so a second player can get an account without a schema change. |
 | Formats | Rules live in `FormatProfile` rows, so Standard is a profile, not a rewrite. |
 | Hard-coding | Never hard-code legality, ban lists, or the Game Changer list: read them from synced data. Bracket limits are settings, not code. |
@@ -47,7 +47,7 @@ data/         (gitignored) downloaded bulk files and cached images
 | --- | --- | --- |
 | [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) | Oracle Cards (one per card), Default Cards (every printing), Oracle Tags (Tagger tags with hierarchy) | Downloaded on sync as gzipped JSON Lines and upserted into Postgres. Supplies text, types, mana value, color identity, legalities, the `game_changer` flag, rarity, images and daily retail prices. |
 | [MTGJSON](https://mtgjson.com/downloads/all-files/) | Buylist (cash) and retail prices per provider | Phase 4: downloaded on sync for cash prices. Expect gaps for cheap cards. |
-| [Commander Spellbook](https://commanderspellbook.com/) | Combos present and one card away; bracket estimate | Phase 5: called during deck analysis, results cached per deck. |
+| [Commander Spellbook](https://commanderspellbook.com/) | Every known combo | Bulk file, downloaded on sync at most weekly and matched locally. |
 
 Rules for these sources:
 
@@ -62,14 +62,15 @@ flowchart LR
     idx[Scryfall bulk-data index] -->|updated_at unchanged| skip[Already up to date]
     idx -->|changed or --force| dl[Download 3 files to data/scryfall]
     dl --> oc[Oracle Cards -> Card upsert]
-    oc --> dc[Default Cards -> Printing upsert, paper only]
-    dc --> link[Drop cards with no paper printing; set first release date and default printing]
+    oc --> dc[Default Cards -> Printing upsert, paper plus Arena-only cards]
+    dc --> link[Drop cards on neither paper nor Arena; set first release date and default printing]
     link --> tags[Oracle Tags -> replace OracleTag, parents, CardTag in one transaction]
 ```
 
-- `cards/sync.py` runs the pipeline; the Settings button starts it on a background thread and the page polls `/cards/settings/sync/status/`. A process lock plus a `running` `SyncLog` row prevent two syncs at once; a sync stuck for two hours is marked failed.
+- `cards/sync.py` runs the pipeline; the Settings button starts it on a background thread and the page polls `/cards/settings/sync/status/`. A process lock plus a `running` `SyncLog` row prevent two syncs at once; a running sync also holds a PostgreSQL advisory lock, which goes away with the process, so one cut off by closing the app is marked failed and doesn't block the next. Only staff can start one by hand; `serve` starts one in the background if none has succeeded that day.
+- `cards/backups.py` makes `pg_dump` files in `BACKUP_DIR`: at the start of each sync, by hand from Settings, and before a collection reset. Restoring loads the file into a second database, then swaps names (the replaced one stays as `<name>_old` until the next restore).
 - Each `SyncLog` stores the `updated_at` of the three files used, so an unchanged sync costs one API call.
-- Tokens, emblems and art cards are skipped. Arena-only cards are removed after printings load, unless a deck uses one.
+- Tokens, emblems and art cards are skipped. Cards that exist only on MTG Arena are kept, with their Arena printings marked `digital`; those never match a paper import and can't be added to the paper collection. Cards on neither paper nor Arena (Magic Online avatars, old video game cards) are removed after printings load, unless a deck uses one.
 - `Card.arena_rarity` is the card's lowest rarity on MTG Arena (what a wildcard costs), read from every printing's `games`, digital ones included; empty means not on Arena.
 - Double-faced, split and adventure cards keep per-face text in `card_faces`; top-level fields join the faces (`{2}{G} // ...`, text separated by `//`).
 - Upserts use `bulk_create(update_conflicts=True)` in batches of 1,000. A full sync takes about a minute.
@@ -79,7 +80,7 @@ flowchart LR
 | Model | Key fields | Notes |
 | --- | --- | --- |
 | `Card` | `oracle_id` (PK), name, type_line, oracle_text, mana_value, color_identity, legalities (JSON), is_game_changer, edhrec_rank, first_released_at, default_printing | One row per unique card. Trigram index on name; GIN on color identity and legalities. |
-| `Printing` | `scryfall_id` (PK), card, set_code, collector_number, rarity, released_at, images, price_retail(_foil/_etched), price_buylist(_foil), prices_as_of | Paper printings only. Prices are per printing. |
+| `Printing` | `scryfall_id` (PK), card, set_code, collector_number, rarity, released_at, images, price_retail(_foil/_etched), price_buylist(_foil), prices_as_of | Paper printings, plus `digital` ones for Arena-only cards. Prices are per printing. |
 | `OracleTag`, `CardTag` | slug, aliases, parents; card, tag, weight | A tag search includes all sub-tags (`ramp` includes `mana-rock`). Names are matched ignoring spaces and dashes, so `board-wipe` finds `sweeper` through its alias. |
 | `SyncLog` | source, status, started_at, finished_at, rows_changed, message, source_versions | Drives the Settings page and the price-age footer. |
 | `FormatProfile` | slug, deck_size, deck_size_exact, copy_limit, has_commander, uses_color_identity, sideboard_size, legality_key | Commander and Standard are seeded by a migration. |
@@ -152,7 +153,7 @@ Also checked: the commander can be one (a legendary creature, or its text says s
 
 ## Analysis and suggestions (phases 5–6)
 
-All local and rule-based, from synced data; only Commander Spellbook needs the network.
+All local and rule-based, from synced data; only a commander's popular cards (EDHREC) need the network.
 
 **Deck jobs (done):** the deck page counts lands, ramp, card draw, removal, board wipes, protection and tutors from Scryfall's oracle tags, including every tag below them in the tag tree (`collection/roles.py`), against a usual range for 100-card decks (`COMMANDER_DECK_TARGETS` in settings), plus a count per card type. Each count lights up its cards.
 
@@ -171,20 +172,24 @@ All local and rule-based, from synced data; only Commander Spellbook needs the n
 - **Value history:** `ValueSnapshot` rows (collection, or one paper deck) are taken after each sync and each import, one per day per owner and deck, at retail prices (`collection/values.py`).
 - **Rulings:** the sync downloads Scryfall's rulings file too when it's listed (it's optional; a sync without it still works) and replaces every card's rulings.
 - **Sets:** the sync also stores Scryfall's set list (`Set`: type, release date, icon). Sets pages count stored printings per set against the printings owned; set symbols are fetched once and kept on disk, served with a no-script policy.
-- **Ask AI:** a question about a deck (or the whole collection) goes to Claude with the deck's list, its rule problems and jobs, and the owned cards that could go in; card names in the answer link to their pages. Two ways in, chosen per question when both are set up: the Claude Code command on this computer (`claude -p` with its tools turned off, run from an empty folder, API keys removed from its environment so it uses the Claude plan) or the Anthropic API through the official SDK (`ant auth login` or `ANTHROPIC_API_KEY`). Answers run on a background thread and are kept per deck (`collection/ai.py`). The deck list and question are sent to Anthropic; nothing else leaves the computer.
+- **Ask AI:** a question about a deck (or the whole collection) goes to Claude with the deck's list, its rule problems and jobs, the owned cards that could go in, and up to 100 cards others run with the commander (EDHREC, cached a week); every card comes with its rules text and its price, or its wildcard on Arena; card names in the answer link to their pages. Two ways in, chosen per question when both are set up: the Claude Code command on this computer (`claude -p` with its tools turned off, run from an empty folder, API keys removed from its environment so it uses the Claude plan) or the Anthropic API through the official SDK (`ant auth login` or `ANTHROPIC_API_KEY`). Answers run on a background thread and are kept per deck (`collection/ai.py`). The deck list, those cards and the question are sent to Anthropic, and the commander's name to EDHREC; nothing else leaves the computer.
 - **Wish lists:** cards wanted but not owned. ManaBox wish-list binders import into them, a deck can put what it's missing on its own list, and a bought card moves into a binder (`collection/wishlists.py`).
 - **Players:** everyone with a login keeps their own collection and decks; the Players page and card pages share counts only. Staff accounts add players.
 
 **Deck stats:** mana curve and average mana value; land count and color sources against color requirements; counts of ramp, card draw, targeted removal and board wipes from tags; combos present and one card away; estimated bracket from the Game Changer count plus Commander Spellbook's estimate.
 
-**Suggestions:**
+**Combos (done):** a card data sync downloads Commander Spellbook's bulk file at most once a week (36 MB packed) and stores each finished combo and its cards (`cards/combos.py`, or `manage.py sync_combos`). Decks are matched against it here, so no decklist is sent anywhere. The Combos page lists the ones in the deck and the ones a single legal card away (`collection/combos.py`); Ask AI is told about the deck's combos.
 
-1. Detect the deck's themes from tags its cards share (tokens, sacrifice, mill...).
-2. Find cards with those tags inside the commander's color identity that are Commander legal.
-3. Filter by the deck's per-card cap and total upgrade budget.
-4. Stay inside the deck's target bracket.
-5. Rank by fit and label each suggestion: **in my collection** (free; shows if another deck uses it), **new since** (printed after the collection's newest card), or **buy for about $X**.
-6. For each suggestion, propose a cut: the weakest card in the same role. "Fit" and "weakest" are defined when this phase is built, against real decks.
+**Upgrade planner (done, `collection/planner.py`):** picks swaps, a card in and a card out, within a budget and a most-per-card price.
+
+1. Themes: a creature type at least 30% of the deck's creatures share, and Scryfall tags on 5 or more of its cards and 6 times as common as usual.
+2. Candidates: the commander's popular cards (EDHREC), spare owned cards, and much-played cards for the jobs the deck is short of and for its themes. All must be legal, in the commander's colors, and inside the target bracket (3 when none is set).
+3. Fit: the share of the commander's decks that run the card, its synergy, its general popularity and its themes, less a little for a high mana value.
+4. A swap is worth the difference in fit plus what it does for the deck's jobs, less a share for its price. The best one is taken, the counts updated, and so on, up to 15.
+5. Lands come first, up to the mana check's target inside the usual range, using at most 35% of the budget; basics fill the rest.
+6. Combo pieces and cards marked "keep" are never cut. Each swap says why, and the page shows the jobs and grade before and after. Swaps can go on a wish list or straight into the deck (the old list is saved in History first).
+
+Without EDHREC it goes by general popularity and says so. The weights are constants at the top of the file, set by trying real decks.
 
 **Matchup balance:** compare two decks' brackets and stats so games stay even, and optionally build a deck for a second player from spare cards.
 

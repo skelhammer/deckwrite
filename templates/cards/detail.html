@@ -36,7 +36,7 @@
       </form>
     </details>
     {% endif %}
-    <details class="addcopy">
+    {% if not card.arena_only %}<details class="addcopy">
       <summary>+ Add to a wish list</summary>
       <form method="post" action="{% url 'collection:wishlist_add_any' %}" class="grid-fields">{% csrf_token %}
         <input type="hidden" name="card" value="{{ card.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
@@ -46,7 +46,7 @@
         <label class="check"><input type="checkbox" name="foil"> Foil</label>
         <button class="btn primary" type="submit">Add</button>
       </form>
-    </details>
+    </details>{% endif %}
   </section>
   <section class="panel">
     <h2>Tags</h2>
@@ -54,7 +54,7 @@
     {% else %}<p class="muted">No tags.</p>{% endif %}
   </section>
 </div>
-{% if price_printing %}
+{% if price_printing and not card.arena_only %}
 <section class="panel pricehist">
   <h2>Price history <span class="muted small">{{ price_printing.set_code|upper }} #{{ price_printing.collector_number }}{% if price_finish != "nonfoil" %} · {{ price_finish }}{% endif %}</span>
   {% if price_change %}<span class="delta small {% if price_change.amount > 0 %}up{% elif price_change.amount < 0 %}down{% endif %}">{% if price_change.amount > 0 %}▲ +{% elif price_change.amount < 0 %}▼ −{% endif %}{{ price_change.amount|absval|usd }}{% if price_change.pct is not None %} ({{ price_change.pct|floatformat:1 }}%){% endif %} since {{ price_change.since|date:"M j" }}</span>{% endif %}</h2>

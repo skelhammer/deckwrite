@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}{{ deck.name }}: combos{% endblock %}
+{% block content %}
+<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>
+<div class="pagehead"><div><h1>Combos</h1>
+<p class="note">From <a href="https://commanderspellbook.com/" rel="noopener" target="_blank">Commander Spellbook</a>, matched on this computer, so your list isn't sent anywhere.</p></div></div>
+{% if not loaded %}
+<p class="muted">No combos loaded yet. They come with the next card data sync.</p>
+{% else %}
+<h2 class="fmt-title">In this deck · {{ have|length }}</h2>
+{% if have %}<ul class="combos">{% for f in have %}{% include "decks/_combo.html" %}{% endfor %}</ul>{% else %}<p class="muted">No complete combos in this deck.</p>{% endif %}
+<h2 class="fmt-title">One card away · {{ near|length }} card{{ near|length|pluralize }}</h2>
+{% if capped %}<p class="note">Showing the {{ limit }} most played.</p>{% endif %}
+{% for n in near %}
+<section class="combogroup">
+  <h3>Add {{ n.card.name }} {% if n.owned %}<span class="chip ok">you own it</span>{% elif n.price %}<span class="chip">${{ n.price }}</span>{% endif %}</h3>
+  <ul class="combos">{% for f in n.found %}{% include "decks/_combo.html" %}{% endfor %}</ul>
+</section>
+{% empty %}<p class="muted">None.</p>
+{% endfor %}
+{% endif %}
+{% endblock %}

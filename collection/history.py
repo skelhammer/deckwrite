@@ -19,7 +19,7 @@ def rows(deck):
     return sorted(
         (
             {"c": str(s.card_id), "b": s.board, "q": s.quantity, "p": str(s.preferred_printing_id) if s.preferred_printing_id else None,
-             "x": s.is_proxy, "h": s.house_rule}
+             "x": s.is_proxy, "h": s.house_rule, "f": s.finish, "t": list(s.tags)}
             for s in deck.slots.all()
         ),
         key=lambda r: (r["c"], r["b"]),
@@ -27,7 +27,7 @@ def rows(deck):
 
 
 def _key(cards):
-    return sorted((r["c"], r["b"], r["q"]) for r in cards)
+    return sorted((r["c"], r["b"], r["q"], r.get("f", "nonfoil"), r.get("t", [])) for r in cards)
 
 
 def snapshot(deck, label=""):
@@ -71,10 +71,14 @@ def diff(old_cards, new_cards):
 def restore(deck, version):
     """Put the deck back to a version's cards; the cards it had are saved first so this can be undone too."""
     snapshot(deck, "Before going back")
+    # Versions saved before finishes and tags were kept: use what the deck has now.
+    now = {(str(s.card_id), s.board): s for s in deck.slots.all()}
+    was = lambda r, key, field, default: r[key] if key in r else getattr(now.get((r["c"], r["b"])), field, default)
     deck.slots.all().delete()
     DeckSlot.objects.bulk_create(
         DeckSlot(deck=deck, card_id=r["c"], board=r["b"], quantity=r["q"], preferred_printing_id=r.get("p"),
-                 is_proxy=r.get("x", False), house_rule=r.get("h", False))
+                 is_proxy=r.get("x", False), house_rule=r.get("h", False),
+                 finish=was(r, "f", "finish", "nonfoil"), tags=list(was(r, "t", "tags", [])))
         for r in version.cards
     )
     when = timezone.localtime(version.created_at)

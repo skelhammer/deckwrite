@@ -21,13 +21,15 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("--port", type=int, default=8000)
-        parser.add_argument("--host", default="0.0.0.0", help="Use 127.0.0.1 to allow only this computer.")
+        parser.add_argument("--host", default=settings.SERVE_HOST, help="Use 127.0.0.1 to allow only this computer (or set SERVE_HOST in .env).")
         parser.add_argument("--threads", type=int, default=8)
 
     def handle(self, *args, port, host, threads, **options):
         from waitress import serve
 
         from config.wsgi import application
+
+        from cards.sync import sync_on_start
 
         self.stdout.write(self.style.SUCCESS(f"Serving on http://localhost:{port}"))
         ip = lan_ipv4()
@@ -40,5 +42,7 @@ class Command(BaseCommand):
             self.stdout.write(
                 self.style.WARNING("DEBUG is on: error pages show internals. Set DJANGO_DEBUG=0 in .env for everyday use.")
             )
+        if sync_on_start():
+            self.stdout.write("Syncing card data in the background (once a day). You can use the app meanwhile.")
         self.stdout.write("Press Ctrl+C to stop.")
         serve(application, host=host, port=port, threads=threads, ident="mtg-deck-builder")

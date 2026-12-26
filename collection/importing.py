@@ -29,6 +29,7 @@ from django.utils import timezone
 from cards.models import Card, Printing
 
 from . import binders as binder_ops
+from . import rules
 from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, ImportAlias, ImportBatch, OwnedCopy
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
@@ -263,15 +264,15 @@ def card_name_index():
 
 
 def match_rows(rows, owner):
-    """Resolve each row to a printing. Unmatched rows get up to five candidates."""
+    """Resolve each row to a paper printing. Unmatched rows get up to five candidates."""
     ids = {r.scryfall_id for r in rows if _UUID.match(r.scryfall_id)}
-    by_id = {str(p.scryfall_id): p for p in Printing.objects.filter(scryfall_id__in=ids).only("scryfall_id", "card_id")}
+    by_id = {str(p.scryfall_id): p for p in Printing.objects.filter(scryfall_id__in=ids, digital=False).only("scryfall_id", "card_id")}
 
     sets = {r.set_code for r in rows if r.set_code}
     set_names = {r.set_name.lower() for r in rows if r.set_name and not r.set_code}
     by_set_number, by_set_card = {}, {}
     set_code_for_name = {}
-    printing_qs = Printing.objects.filter(Q(set_code__in=sets) | Q(set_name__in=[s for s in {r.set_name for r in rows} if s]))
+    printing_qs = Printing.objects.filter(digital=False).filter(Q(set_code__in=sets) | Q(set_name__in=[s for s in {r.set_name for r in rows} if s]))
     for p in printing_qs.only("scryfall_id", "card_id", "set_code", "set_name", "collector_number"):
         pid, cid = str(p.scryfall_id), str(p.card_id)
         by_set_number[(p.set_code, p.collector_number.lower())] = (pid, cid)
@@ -284,7 +285,7 @@ def match_rows(rows, owner):
         for a in ImportAlias.objects.filter(owner=owner).select_related("printing")
     }
     names = card_name_index()
-    default_printing = dict(Card.objects.filter(default_printing__isnull=False).values_list("oracle_id", "default_printing_id"))
+    default_printing = dict(Card.objects.filter(default_printing__digital=False).values_list("oracle_id", "default_printing_id"))
     default_printing = {str(k): str(v) for k, v in default_printing.items()}
 
     for row in rows:
@@ -321,7 +322,7 @@ def _add_candidates(rows):
         if not row.name:
             continue
         cards = (
-            Card.objects.filter(default_printing__isnull=False)
+            Card.objects.filter(default_printing__digital=False)
             .annotate(sim=TrigramSimilarity("name", row.name))
             .filter(sim__gt=0.25)
             .order_by("-sim")
@@ -404,6 +405,8 @@ class Plan:
     cutoff: object = None  # for SCOPE_NEW: rows scanned after this are new
     older: int = 0  # for SCOPE_NEW: rows skipped because they were imported before
     lines: frozenset = frozenset()  # line numbers of the rows the plan uses
+    targets: dict = field(default_factory=dict)  # binder in the file -> the existing Deck it replaces
+    places: dict = field(default_factory=dict)  # binder in the file -> that deck's place in the collection
 
     @property
     def has_changes(self):
@@ -414,14 +417,53 @@ def _key_of(copy):
     return (str(copy.printing_id), copy.condition, copy.finish, copy.language, copy.location)
 
 
-def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
+def target_place(deck, binder=""):
+    """Where the cards of a deck being replaced go: its own place in the collection, or for a deck
+    without one, a place with its name that isn't some other binder's."""
+    if deck.source_binder:
+        return deck.source_binder
+    base = " ".join(deck.name.split())[:90]
+    name, n = base, 2
+    while name != binder and (
+        OwnedCopy.objects.filter(owner=deck.owner, location=name).exists()
+        or Deck.objects.filter(owner=deck.owner, source_binder=name).exists()
+    ):
+        name, n = f"{base} ({n})", n + 1
+    if binder_ops.linked_deck(deck.owner, name):  # the file's binder has the same name but is another deck's
+        return target_place(deck)
+    return name
+
+
+def remembered_targets(batch):
+    """{binder: Deck} chosen to be replaced the last time a file had these binders."""
+    wanted = {r.get("binder", "") for r in batch.rows if r.get("binder")}
+    decks = {d.pk: d for d in Deck.objects.filter(owner=batch.owner, platform=Deck.Platform.PAPER)}
+    found, seen = {}, set()
+    past = ImportBatch.objects.filter(owner=batch.owner, status=ImportBatch.Status.APPLIED).order_by("-applied_at")
+    for summary in past.values_list("summary", flat=True)[:50]:
+        targets = summary.get("targets") or {}
+        for binder in summary.get("deck_binders") or []:
+            if binder not in wanted or binder in seen:
+                continue
+            seen.add(binder)  # the latest choice counts, even if it was "not a replacement"
+            deck = decks.get(targets.get(binder))
+            if deck and deck not in found.values():
+                found[binder] = deck
+    return found
+
+
+def build_plan(batch: ImportBatch, scope=None, fixups=None, location="", targets=None):
     """Compare the file with the owner's collection. Nothing is written.
 
     ``fixups`` maps row line numbers to a chosen printing id (or "" to skip).
     ``location`` names the binder for files without a binder column.
+    ``targets`` maps a binder in the file ("" for a file without binders) to the existing deck it
+    replaces: all its rows count, whatever the scope, and the deck's other cards are removed.
     """
     rows = rows_from_json(batch.rows)
     fixups = fixups or {}
+    targets = targets or {}
+    places = {binder: target_place(deck, binder) for binder, deck in targets.items()}
     cutoff = scan_cutoff(batch.owner) if newest_scan(rows) else None
     if scope == SCOPE_NEW and cutoff is None:
         scope = None
@@ -434,7 +476,7 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
     binders = Counter()
     lines = set()
     for row in rows:
-        if scope == SCOPE_NEW:
+        if scope == SCOPE_NEW and row.binder not in targets:
             added = parse_added(row.added)
             if added is None or added <= cutoff:
                 older += 1
@@ -449,7 +491,7 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
         if not printing_id:
             unmatched.append(row)
             continue
-        where = row.binder or location
+        where = places.get(row.binder) or row.binder or location
         binders[where] += row.quantity
         lines.add(row.line)
         wanted[(printing_id, row.condition, row.finish, row.language, where)] += row.quantity
@@ -460,9 +502,10 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
     existing = {_key_of(c): c.quantity for c in existing_qs}
 
     added, changed, removed, unchanged = [], [], [], 0
-    if scope == SCOPE_NEW:  # new scans add to what's there; nothing is lowered or removed
-        wanted = Counter({key: existing.get(key, 0) + qty for key, qty in wanted.items()})
-        existing = {key: qty for key, qty in existing.items() if key in wanted}
+    if scope == SCOPE_NEW:  # new scans add to what's there; nothing is lowered or removed, except in replaced decks
+        replaced = set(places.values()) & set(binders)
+        wanted = Counter({key: qty if key[4] in replaced else existing.get(key, 0) + qty for key, qty in wanted.items()})
+        existing = {key: qty for key, qty in existing.items() if key in wanted or key[4] in replaced}
     for key, qty in wanted.items():
         if key not in existing:
             added.append(PlanItem(key, key[0], 0, qty))
@@ -493,6 +536,8 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location=""):
         cutoff=cutoff if scope == SCOPE_NEW else None,
         older=older,
         lines=frozenset(lines),
+        targets=targets,
+        places=places,
     )
 
 
@@ -564,10 +609,11 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
 
     ``cards`` maps card id -> (real copies, proxy copies, printing id). A card
     present only as proxies gets a proxy slot, and each slot shows the printing
-    the binder holds most of. Cards already marked as commander stay commanders
+    the binder holds most of, unless it already shows another one the binder has. Cards already marked as commander stay commanders
     if still present; everything else goes in the main deck. A new commander
     deck whose binder holds exactly one card that can be a commander gets that
-    card as its commander. ``keep_proxies`` leaves existing proxy slots alone
+    card as its commander, and a partner joins its commander when the deck's colors
+    need both. ``keep_proxies`` leaves existing proxy slots alone
     (the collection has no proxies to sync from).
     """
     deck = Deck.objects.filter(owner=owner, source_binder=binder).first()
@@ -581,11 +627,18 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
 
         history.before_change(deck)
     slots = {(str(s.card_id), s.board): s for s in deck.slots.all()}
-    commanders = {cid for (cid, board) in slots if board == DeckSlot.Board.COMMANDER}
-    if not commanders and deck.format.has_commander:
-        eligible = [str(c.pk) for c in Card.objects.filter(pk__in=list(cards)).only("type_line", "oracle_text") if c.can_be_commander]
-        if len(eligible) == 1:
-            commanders = set(eligible)
+    held = {str(pid) for pid in OwnedCopy.objects.filter(owner=owner, location=binder).values_list("printing_id", flat=True)}
+    commanders = {cid for (cid, board) in slots if board == DeckSlot.Board.COMMANDER and cid in cards}
+    if len(commanders) < 2 and deck.format.has_commander:
+        found = {str(c.pk): c for c in Card.objects.filter(pk__in=list(cards))}
+        if not commanders:
+            eligible = [cid for cid, c in found.items() if c.can_be_commander]
+            if len(eligible) == 1:
+                commanders = set(eligible)
+        if len(commanders) == 1:
+            partner = rules.needed_partner(found[next(iter(commanders))], list(found.values()))
+            if partner:
+                commanders.add(str(partner.pk))
     keep = set()
     for card_id, (real, proxies, printing_id) in cards.items():
         qty = real + proxies
@@ -595,7 +648,8 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
             qty = 1
         slot = slots.get((card_id, board))
         if slot:
-            printing_id = printing_id or slot.preferred_printing_id
+            if not printing_id or str(slot.preferred_printing_id) in held:  # the version already picked, while it's still there
+                printing_id = slot.preferred_printing_id or printing_id
             if (slot.quantity, slot.is_proxy, str(slot.preferred_printing_id or "")) != (qty, is_proxy, str(printing_id or "")):
                 slot.quantity, slot.is_proxy, slot.preferred_printing_id = qty, is_proxy, printing_id
                 slot.save(update_fields=["quantity", "is_proxy", "preferred_printing"])
@@ -612,9 +666,9 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
 
 
 @transaction.atomic
-def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
+def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None, location=""):
     """Write the plan. ``deck_binders`` maps binder name -> FormatProfile for binders that are decks."""
-    from . import wishlists
+    from . import history, wishlists
 
     owner = batch.owner
     wish_rows = [r for r in rows_from_json(batch.rows) if not r.owned]
@@ -651,15 +705,26 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
 
     decks = []
     for binder, profile in (deck_binders or {}).items():
+        if binder in plan.targets:
+            deck, place = plan.targets[binder], plan.places[binder]
+            cards = deck_cards_from_rows(batch, binder, fixups)
+            if not cards:
+                continue
+            history.snapshot(deck, "Before import")  # always kept, so a replacement can be undone
+            if deck.source_binder != place:
+                deck.source_binder = place
+                deck.save(update_fields=["source_binder"])
+            decks.append(sync_deck_from_binder(owner, place, cards, profile).name)
+            continue
         if plan.scope == SCOPE_NEW:
             # New scans go into the deck already made from the binder; a binder
             # with no deck yet becomes one from its (all new) cards.
             cards = deck_cards_from_rows(batch, binder, fixups, lines=plan.lines)
             if not cards:
                 continue
-            if binder_ops.linked_deck(owner, binder):
+            if binder_ops.linked_deck(owner, binder or location):
                 deck = binder_ops.deck_adjust(
-                    owner, binder, {cid: real for cid, (real, _p, _pr) in cards.items() if real},
+                    owner, binder or location, {cid: real for cid, (real, _p, _pr) in cards.items() if real},
                     {cid: pr for cid, (_r, _p, pr) in cards.items() if pr},
                 )
                 decks.append(deck.name)
@@ -667,7 +732,7 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
         else:
             cards = deck_cards_from_rows(batch, binder, fixups)
         if cards:
-            decks.append(sync_deck_from_binder(owner, binder, cards, profile).name)
+            decks.append(sync_deck_from_binder(owner, binder or location, cards, profile).name)
 
     batch.status = ImportBatch.Status.APPLIED
     batch.applied_at = timezone.now()
@@ -678,6 +743,8 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None):
         "removed": removed,
         "unmatched": len(plan.unmatched),
         "decks": decks,
+        "deck_binders": list(deck_binders or {}),
+        "targets": {binder: deck.pk for binder, deck in plan.targets.items()},
     }
     batch.save(update_fields=["status", "applied_at", "scanned_through", "summary"])
     return batch.summary
@@ -696,7 +763,11 @@ class BinderInfo:
 
 
 def binder_summary(batch):
-    """One BinderInfo per binder in the file, for the "this binder is a deck" checkboxes."""
+    """One BinderInfo per binder in the file, for the "this binder is a deck" checkboxes.
+
+    A file without binders is one unnamed binder, so a single deck's export can be a deck too."""
+    if not batch.has_binders:
+        return [BinderInfo("", sum(r.quantity for r in rows_from_json(batch.rows) if r.owned), None, False)]
     counts, deck_type = defaultdict(int), set()
     for row in rows_from_json(batch.rows):
         if row.owned and row.binder:

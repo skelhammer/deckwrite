@@ -90,10 +90,15 @@ class Deck(models.Model):
     )
     upgrade_budget = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
     per_card_cap = models.DecimalField(max_digits=8, decimal_places=2, null=True, blank=True)
+    # Card ids the upgrade planner must not cut, and ones it must not suggest.
+    plan_keep = models.JSONField(default=list, blank=True)
+    plan_skip = models.JSONField(default=list, blank=True)
     notes = models.TextField(blank=True)
     # The ManaBox binder this deck is imported from, if any. Re-importing that
     # binder updates the deck's cards.
     source_binder = models.CharField(max_length=100, blank=True)
+    # The card whose art fronts the deck; empty: its commander.
+    cover_card = models.ForeignKey("cards.Card", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     # Set while the deck is shared: anyone with /s/<token>/ can see it, and it shows on
     # other players' Explore page. Turning sharing off clears it, so old links stop working.
     share_token = models.UUIDField(null=True, blank=True, unique=True)
@@ -114,6 +119,17 @@ class Deck(models.Model):
 
     def commanders(self):
         return [s.card for s in self.slots.all() if s.board == DeckSlot.Board.COMMANDER]
+
+    def cover_printing(self):
+        """The version whose art fronts the deck: the chosen card's while it's in the deck, else a commander's."""
+        slots = list(self.slots.all())
+        chosen = [s for s in slots if self.cover_card_id and s.card_id == self.cover_card_id]
+        commanders = [s for s in slots if s.board == DeckSlot.Board.COMMANDER]
+        for s in chosen + sorted(commanders, key=lambda s: (s.card.mana_value, s.card.name)):
+            printing = s.preferred_printing or s.card.default_printing
+            if printing and printing.images:
+                return printing
+        return None
 
     @property
     def on_arena(self):

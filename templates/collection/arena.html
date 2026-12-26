@@ -7,7 +7,7 @@
   <div><h1>MTG Arena</h1>
   <p class="note">{% if totals.cards %}{{ totals.cards }} different cards · {{ totals.copies }} copies{% if updated %} · imported {{ updated|date:"M j, Y" }}{% endif %}{% else %}Your digital cards, kept apart from the paper ones. One copy on Arena serves every deck, so Arena decks only show what's left to craft.{% endif %}</p></div>
   <div class="actions">
-    <details class="popform"{% if not totals.cards %} open{% endif %}><summary class="btn primary">Import Arena collection</summary>
+    <details class="popform"{% if not totals.cards %} open data-stay{% endif %}><summary class="btn primary">Import Arena collection</summary>
       <form method="post" action="{% url 'collection:arena_import' %}" enctype="multipart/form-data" class="popbody">{% csrf_token %}
         <input type="file" name="file" accept=".csv,text/csv" required aria-label="Arena collection CSV">
         <button class="btn primary" type="submit">Import</button>

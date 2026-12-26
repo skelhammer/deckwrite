@@ -6,17 +6,20 @@ from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Case, DecimalField, ExpressionWrapper, F, Sum, When
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from cards import backups
 from cards.models import Card, Printing
 
 from . import binders as binder_ops
 from . import decklist, importing, values
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
+from .params import MAX_COPIES, as_int, as_uuid, local_next
 from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, ImportBatch, OwnedCopy
 
 PAGE_SIZE = 100
@@ -199,7 +202,7 @@ def copy_version(request, pk):
     from .deck_views import fit_finish
 
     copy = get_object_or_404(OwnedCopy.objects.select_related("printing__card"), pk=pk, owner=request.user)
-    printing = get_object_or_404(Printing, pk=request.POST.get("printing"), card=copy.printing.card)
+    printing = get_object_or_404(Printing, pk=as_uuid(request.POST.get("printing")), card=copy.printing.card)
     try:
         binder_ops.update_copy(
             copy, printing_id=printing.pk, quantity=copy.quantity, condition=copy.condition,
@@ -214,10 +217,7 @@ def copy_version(request, pk):
 
 def _back(request, fallback=None):
     """Return to the page the form came from (a local path), else ``fallback`` or the collection."""
-    nxt = request.POST.get("next") or request.GET.get("next") or ""
-    if nxt.startswith("/") and not nxt.startswith("//"):
-        return redirect(nxt)
-    return redirect(fallback or "collection:list")
+    return redirect(local_next(request) or fallback or "collection:list")
 
 
 def binder_url(name):
@@ -312,12 +312,9 @@ def copies_bulk(request):
 @require_POST
 def copy_step(request, pk):
     copy = get_object_or_404(OwnedCopy.objects.select_related("printing__card"), pk=pk, owner=request.user)
-    try:
-        delta = int(request.POST.get("delta", 0))
-    except ValueError:
-        delta = 0
+    delta = as_int(request.POST.get("delta"))
     name = copy.printing.card.name
-    if binder_ops.set_quantity(copy, copy.quantity + delta) is None:
+    if binder_ops.set_quantity(copy, min(MAX_COPIES, copy.quantity + delta)) is None:
         messages.success(request, f"Removed {name}.")
     return _back(request)
 
@@ -373,19 +370,10 @@ def copy_add(request, oracle_id):
     form = AddCopyForm(request.POST, card=card)
     if form.is_valid():
         data = form.cleaned_data
-        copy, created = OwnedCopy.objects.get_or_create(
-            owner=request.user,
-            printing=data["printing"],
-            condition=data["condition"],
-            finish=data["finish"],
-            language="en",
-            location=data["location"].strip(),
-            defaults={"quantity": data["quantity"]},
-        )
-        if not created:
-            copy.quantity += data["quantity"]
-            copy.save(update_fields=["quantity", "updated_at"])
-        messages.success(request, f"Added {data['quantity']}× {card.name} to your collection.")
+        location = binder_ops.clean_name(data["location"])
+        binder_ops.add_copies(request.user, data["printing"], data["quantity"], location, condition=data["condition"], finish=data["finish"])
+        deck = binder_ops.linked_deck(request.user, location)
+        messages.success(request, f"Added {data['quantity']}× {card.name} to your collection{f' and to {deck.name}' if deck else ''}.")
     else:
         messages.error(request, "Couldn't add that card: " + "; ".join(e for errs in form.errors.values() for e in errs))
     return redirect("cards:detail", oracle_id=card.pk)
@@ -429,17 +417,26 @@ def _preview_choices(request, batch, binders):
             except ValueError:
                 pass
     formats = {str(f.pk): f for f in FormatProfile.objects.all()}
-    deck_binders = {}
+    decks = {str(d.pk): d for d in _replaceable_decks(request.user)}
+    deck_binders, targets = {}, {}
     for index, info in enumerate(binders):
-        if data.get(f"deck_{index}"):
+        target = decks.get(data.get(f"into_{index}", ""))
+        if target:
+            targets[info.name] = target
+        if target or data.get(f"deck_{index}"):
             deck_binders[info.name] = formats.get(data.get(f"format_{index}")) or importing.default_format()
     return {
         "scope": data.get("scope") or None,
         "location": data.get("location", "").strip(),
         "remove": bool(data.get("remove")),
         "deck_binders": deck_binders,
+        "targets": targets,
         "fixups": fixups,
     }
+
+
+def _replaceable_decks(owner):
+    return Deck.objects.filter(owner=owner, platform=Deck.Platform.PAPER).order_by("name")
 
 
 def import_preview(request, pk):
@@ -461,17 +458,28 @@ def import_preview(request, pk):
                 for b in binders
                 if b.deck or b.looks_like_deck
             },
+            "targets": importing.remembered_targets(batch),
             "fixups": {},
         }
-    plan = importing.build_plan(batch, scope=choices["scope"], fixups=choices["fixups"], location=choices["location"])
+        for name, deck in choices["targets"].items():
+            choices["deck_binders"][name] = deck.format
+    plan = importing.build_plan(
+        batch, scope=choices["scope"], fixups=choices["fixups"], location=choices["location"], targets=choices["targets"]
+    )
+    picked = list(choices["targets"].values())
+    twice = sorted({d.name for d in picked if picked.count(d) > 1})
 
     if request.method == "POST" and request.POST.get("action") == "apply":
-        if not batch.has_binders and not choices["location"] and plan.scope != importing.SCOPE_FULL:
-            messages.error(request, "Name the binder or box these cards are in, or choose 'whole collection'.")
+        unnamed = not batch.has_binders and not choices["location"] and not choices["targets"]
+        if twice:
+            messages.error(request, f"Two binders can't both replace {twice[0]}. Pick a different deck for one of them.")
+        elif unnamed and (plan.scope != importing.SCOPE_FULL or choices["deck_binders"]):
+            messages.error(request, "Name the binder or box these cards are in, pick a deck to replace, or choose 'whole collection'.")
         else:
             importing.save_fixups(batch, {k: v for k, v in choices["fixups"].items() if v})
             summary = importing.apply_plan(
-                batch, plan, remove=choices["remove"], deck_binders=choices["deck_binders"], fixups=choices["fixups"]
+                batch, plan, remove=choices["remove"], deck_binders=choices["deck_binders"], fixups=choices["fixups"],
+                location=choices["location"],
             )
             values.snapshot(request.user)
             parts = [f"{summary['added']} added", f"{summary['changed']} changed", f"{summary['removed']} removed"]
@@ -487,6 +495,7 @@ def import_preview(request, pk):
         {
             "index": i,
             "info": info,
+            "target": choices["targets"].get(info.name),
             "checked": info.name in choices["deck_binders"],
             "format": choices["deck_binders"].get(info.name) or (info.deck.format if info.deck else importing.default_format()),
         }
@@ -501,6 +510,7 @@ def import_preview(request, pk):
             "choices": choices,
             "binder_rows": binder_rows,
             "formats": formats,
+            "decks": list(_replaceable_decks(request.user)),
             "limit": PREVIEW_LIMIT,
             "added": plan.added[:PREVIEW_LIMIT],
             "changed": plan.changed[:PREVIEW_LIMIT],
@@ -522,6 +532,45 @@ def import_cancel(request, pk):
     batch.save(update_fields=["status"])
     messages.info(request, "Import cancelled. Nothing was changed.")
     return redirect("collection:import")
+
+
+def collection_reset(request):
+    """Delete every card in the player's collection, and if ticked their decks, wish lists and Arena cards."""
+    owner = request.user
+    counts = {
+        "cards": OwnedCopy.objects.filter(owner=owner).aggregate(n=Sum("quantity"))["n"] or 0,
+        "decks": Deck.objects.filter(owner=owner).count(),
+        "wishlists": owner.wishlists.count(),
+        "arena": owner.arena_cards.count(),
+    }
+    if request.method == "POST":
+        if request.POST.get("confirm", "").strip().upper() != "DELETE":
+            messages.error(request, "Nothing was deleted. Type DELETE in the box to confirm.")
+            return redirect("collection:reset")
+        if not request.POST.get("no_backup"):
+            try:
+                backups.make("before-delete")
+            except backups.BackupError as e:
+                messages.error(request, f"Nothing was deleted, because the backup before it didn't work: {e}")
+                return render(request, "collection/reset.html", {"counts": counts, "backup_failed": True})
+        done = [f"{counts['cards']:,} cards"]
+        with transaction.atomic():
+            OwnedCopy.objects.filter(owner=owner).delete()
+            # Without this the next import would skip everything scanned before the last one.
+            ImportBatch.objects.filter(owner=owner).delete()
+            if request.POST.get("decks"):
+                Deck.objects.filter(owner=owner).delete()
+                done.append(f"{counts['decks']} decks")
+            if request.POST.get("wishlists"):
+                owner.wishlists.all().delete()
+                done.append(f"{counts['wishlists']} wish lists")
+            if request.POST.get("arena"):
+                owner.arena_cards.all().delete()
+                done.append("your Arena cards")
+        values.snapshot(owner)
+        messages.success(request, f"Deleted {', '.join(done)}. You can import again from scratch.")
+        return redirect("collection:list")
+    return render(request, "collection/reset.html", {"counts": counts})
 
 
 def ownership_warnings(request):

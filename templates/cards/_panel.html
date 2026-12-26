@@ -15,6 +15,7 @@
       {% if cheapest is not None %}<span class="chip" title="Cheapest retail price of any printing">from {{ cheapest|usd }}</span>{% endif %}
       {% if printings|length > 1 %}<button type="button" class="chip vbtn" data-versions="{% url 'cards:versions' card.pk %}" data-shown="{{ printing.pk }}" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="11" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/></svg>{{ printings|length }} versions</button>{% endif %}
       {% if card.is_game_changer %}<span class="badge gc" title="On the Commander Game Changers list">Game Changer</span>{% endif %}
+      {% if card.arena_only %}<span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}
       {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
     </div>
     {% for face in faces %}

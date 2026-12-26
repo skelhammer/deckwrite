@@ -36,7 +36,7 @@ class Card(models.Model):
     tokens = models.JSONField(default=list, blank=True)
     # Per-face text and costs for double-faced, split and adventure cards.
     card_faces = models.JSONField(default=list, blank=True)
-    # Earliest paper printing; used for "new since I stopped" suggestions.
+    # Earliest paper printing (Arena printing for Arena-only cards); used for "new since I stopped" suggestions.
     first_released_at = models.DateField(null=True, blank=True)
     # The printing Scryfall picked as representative, for images in search results.
     default_printing = models.ForeignKey(
@@ -66,6 +66,11 @@ class Card(models.Model):
         return legendary_creature or "can be your commander" in (self.oracle_text or "").lower()
 
     @property
+    def arena_only(self):
+        """Never printed on paper: its only printings are Arena ones."""
+        return bool(self.default_printing and self.default_printing.digital)
+
+    @property
     def is_basic_land(self):
         return self.type_line.startswith("Basic ") or "— Basic" in self.type_line
 
@@ -75,7 +80,8 @@ class Card(models.Model):
 
 
 class Printing(models.Model):
-    """One row per paper printing. Prices are per printing."""
+    """One row per paper printing, plus the Arena printings of cards that only exist on MTG Arena
+    (``digital``), which can't be owned on paper. Prices are per printing."""
 
     class Rarity(models.TextChoices):
         COMMON = "common"
@@ -96,6 +102,7 @@ class Printing(models.Model):
     finishes = ArrayField(models.CharField(max_length=10), default=list, blank=True)
     artist = models.CharField(max_length=200, blank=True)
     promo = models.BooleanField(default=False)
+    digital = models.BooleanField(default=False)
     # Image URLs per face: [{"small": ..., "normal": ..., "large": ...}, ...]
     images = models.JSONField(default=list, blank=True)
     price_retail = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -311,3 +318,36 @@ class PricePoint(models.Model):
 
     def price(self, finish="nonfoil"):
         return {"foil": self.usd_foil, "etched": self.usd_etched}.get(finish, self.usd)
+
+
+class Combo(models.Model):
+    """A combo from Commander Spellbook (https://commanderspellbook.com), downloaded at sync time."""
+
+    id = models.CharField(primary_key=True, max_length=250)  # Commander Spellbook's id
+    identity = ArrayField(models.CharField(max_length=1), default=list)
+    size = models.PositiveSmallIntegerField()  # how many different named cards it uses
+    produces = ArrayField(models.CharField(max_length=300), default=list)
+    needs = ArrayField(models.CharField(max_length=300), default=list)  # "any sacrifice outlet" and the like
+    prerequisites = models.TextField(blank=True)
+    mana_needed = models.CharField(max_length=300, blank=True)
+    description = models.TextField(blank=True)
+    popularity = models.PositiveIntegerField(default=0)  # decks on EDHREC that have it
+    loaded_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self):
+        return self.id
+
+    @property
+    def url(self):
+        return f"https://commanderspellbook.com/combo/{self.id}/"
+
+    @property
+    def two_card_infinite(self):
+        """What brackets 1 and 2 leave out: two cards that win or go infinite by themselves."""
+        return self.size <= 2 and not self.needs and any("infinite" in p.lower() or "wins the game" in p.lower() or "win the game" in p.lower() for p in self.produces)
+
+
+class ComboCard(models.Model):
+    combo = models.ForeignKey(Combo, on_delete=models.CASCADE, related_name="cards")
+    card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="+")
+    must_be_commander = models.BooleanField(default=False)

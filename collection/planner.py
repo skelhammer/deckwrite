@@ -1,0 +1,455 @@
+"""The upgrade planner: what to put in a commander deck and what to take out for it, within a budget.
+
+Each card gets a "fit" score: how many decks with this commander run it and how much more than other decks do
+(EDHREC), how much it is played overall, and whether it shares the deck's own themes (a creature type or Scryfall
+tags that many of its cards have), less a little for costing a lot of mana. A swap is worth the difference in fit, plus what it does for
+the deck's jobs: filling a job that is short counts for much, piling onto one that is full counts against.
+Swaps are picked one at a time, best first, each weighed against its price. Lands are settled first, against
+the mana check's target. Pieces of combos the deck already has, and cards marked "keep", are never cut.
+"""
+
+from collections import Counter, defaultdict
+from dataclasses import dataclass, field
+from decimal import Decimal
+
+from django.conf import settings
+from django.db.models import Count, Q, prefetch_related_objects
+
+from cards.models import Card, CardTag, OracleTag
+
+from . import ai, combos, history, ownership, wishlists
+from .mana import enters_tapped, mana_check, produces
+from .models import DeckSlot
+from .roles import BY_KEY, SHOWN, card_roles, is_land, role_tags
+
+DEFAULT_BUDGET = Decimal(50)
+MAX_SWAPS = 15
+MIN_GAIN = 15
+SHORT, OVER = 14, 4  # points for each card a job is short of, or over, its usual range
+PRICE_WEIGHT = 40  # points lost by a card that takes the whole budget
+LAND_BUDGET = Decimal("0.35")  # at most this much of the budget goes to lands
+THEME_CARDS, THEME_LIFT = 5, 6  # a theme: a tag on at least 5 cards, 6 times as common as usual
+TRIBE_CARDS = 8
+THEME_MAX = 30
+PER_THEME = 60  # popular cards looked at for each theme
+# Tags about how a card is worded or templated, not what a deck does.
+NOT_THEMES = {"alliteration", "namesake-spell", "single-english-word-name", "french-vanilla", "full-refund", "refund", "exile-self", "type-change"}
+PER_JOB = 40  # popular cards looked at for each job that is short
+WILDCARD_COST = {"common": 1, "uncommon": 2, "rare": 6, "mythic": 9}
+BASICS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
+
+
+@dataclass
+class Swap:
+    add: Card | None
+    cut: Card | None
+    price: Decimal = Decimal(0)
+    owned: str = ""  # "spare", "basic", or the decks using it
+    is_land: bool = False
+    why_add: list = field(default_factory=list)
+    why_cut: list = field(default_factory=list)
+
+    @property
+    def buy(self):
+        return bool(self.add) and self.owned not in ("spare", "basic")
+
+    @property
+    def key(self):
+        return f"{self.cut.pk if self.cut else ''}|{self.add.pk if self.add else ''}"
+
+
+def _front(card):
+    return card.name.split(" // ")[0].lower()
+
+
+def creature_types(card):
+    """The creature types on a card's front face."""
+    front = card.type_line.split(" // ")[0]
+    return set(front.partition("—")[2].split()) if "Creature" in front else set()
+
+
+@dataclass
+class Theme:
+    name: str
+    points: float  # what a card of this theme gains in fit
+    tag: int | None = None
+    tribe: str = ""
+
+
+def deck_themes(cards):
+    """What the deck is about: a creature type many of its creatures share, and Scryfall tags its cards share
+    far more often than cards in general do. ``cards`` are the deck's cards without its lands."""
+    themes = []
+    creatures = [c for c in cards if "Creature" in c.type_line.split(" // ")[0]]
+    tribes = Counter(t for c in creatures for t in creature_types(c))
+    every = Card.objects.filter(type_line__contains="Creature").count()
+    for tribe, n in tribes.most_common(2):
+        share = n / len(creatures)
+        usual = Card.objects.filter(type_line__contains="Creature").filter(type_line__contains=tribe).count() / every
+        if n >= TRIBE_CARDS and share >= 0.3 and share >= 4 * usual:
+            themes.append(Theme(f"{tribe} cards", min(30, 50 * share), tribe=tribe))
+    counts = Counter(CardTag.objects.filter(card__in=[c.pk for c in cards]).values_list("tag_id", flat=True))
+    jobs = set().union(*(wanted for wanted, _ in role_tags().values()))
+    often = [t for t, n in counts.items() if n >= THEME_CARDS and t not in jobs]
+    everywhere = dict(CardTag.objects.filter(tag__in=often).values_list("tag_id").annotate(n=Count("pk")))
+    slugs = dict(OracleTag.objects.filter(pk__in=often).values_list("pk", "slug"))
+    total = Card.objects.count()
+    same_tribe = {f"typal-{t.tribe.lower()}" for t in themes}  # already counted as the creature type
+    for tag in sorted(often, key=lambda t: -counts[t]):
+        if counts[tag] / len(cards) >= THEME_LIFT * everywhere[tag] / total and slugs[tag] not in NOT_THEMES | same_tribe:
+            name = slugs[tag].removeprefix("synergy-").removeprefix("typal-").replace("-", " ")
+            themes.append(Theme(name, min(25, 100 * counts[tag] / len(cards)), tag=tag))
+    return themes
+
+
+class Planner:
+    def __init__(self, deck, budget=None, cap=None, own_theme=True):
+        self.deck, self.own_theme = deck, own_theme
+        self.budget = DEFAULT_BUDGET if budget is None else Decimal(budget)
+        self.cap = cap
+        self.left = self.budget
+        self.bracket = deck.target_bracket or 3
+        self.slots = list(deck.slots.select_related("card", "card__default_printing"))
+        self.played = [s for s in self.slots if s.board != DeckSlot.Board.SIDEBOARD]
+        self.commanders = [s.card for s in self.played if s.board == DeckSlot.Board.COMMANDER]
+        self.identity = sorted(set().union(*(c.color_identity for c in self.commanders)))
+        self.key = deck.format.legality_key
+        self.rows = ai.popular_rows(deck)
+        self.offline = self.rows is None
+        self.targets = settings.COMMANDER_DECK_TARGETS if deck.format.deck_size >= 100 else {}
+        self.swaps = []
+
+    # ---------------------------------------------------------------- gathering
+
+    def _legal(self, card):
+        return (card.legality(self.key) in ("legal", "restricted") and set(card.color_identity) <= set(self.identity)
+                and (not self.deck.on_arena or bool(card.arena_rarity)))
+
+    def _gather(self):
+        in_deck = {s.card_id for s in self.slots}
+        options = {c.pk: c for c, _, _ in ai.popular_options(self.deck, in_deck, self.rows)} if self.rows else {}
+        spare, _ = ai._spare_cards(self.deck, self.deck.owner)
+        self.spare = {c.pk for c, _ in spare}
+        options.update({c.pk: c for c, _ in spare})
+        # Popular cards for each job the deck is short of, whether or not EDHREC lists them.
+        pool = Card.objects.filter(color_identity__contained_by=self.identity, edhrec_rank__isnull=False).order_by("edhrec_rank")
+        wanted_jobs = [k for k in SHOWN if k in self.targets and self.count[k] < self.targets[k][0]]
+        for job in wanted_jobs:
+            tags = role_tags()[job][0]
+            for c in pool.filter(pk__in=CardTag.objects.filter(tag__in=tags).values("card"))[:PER_JOB]:
+                options.setdefault(c.pk, c)
+        for theme in self.themes:
+            if theme.tribe:
+                cards = pool.filter(Q(type_line__contains=theme.tribe) | Q(oracle_text__contains=theme.tribe))
+            else:
+                cards = pool.filter(pk__in=CardTag.objects.filter(tag=theme.tag).values("card"))
+            for c in cards[:PER_THEME]:
+                options.setdefault(c.pk, c)
+        if not self.rows:
+            for c in pool[:400]:
+                options.setdefault(c.pk, c)
+
+        have, close = combos.find(self.deck, self.slots)
+        self.protected = {c.pk for f in have for c in f.cards}
+        self.near = combos.by_missing(close)
+        if self.bracket >= 4:
+            for c in self.near:
+                options.setdefault(c.pk, c)
+
+        skip = set(self.deck.plan_skip)
+        limit = settings.COMMANDER_BRACKET_GAME_CHANGERS.get(self.bracket) if self.key == "commander" else None
+        self.changers_left = None if limit is None else limit - len({s.card_id for s in self.played if s.card.is_game_changer})
+        options = {pk: c for pk, c in options.items()
+                   if pk not in in_deck and str(pk) not in skip and not c.is_basic_land and self._legal(c)}
+        if self.bracket <= 2:  # these brackets leave out two-card infinite combos
+            for c, found in self.near.items():
+                if any(f.combo.two_card_infinite for f in found):
+                    options.pop(c.pk, None)
+        self.roles.update(card_roles(options.values()))
+        if self.key == "commander" and self.bracket <= settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL:
+            options = {pk: c for pk, c in options.items() if "land-denial" not in self.roles.get(pk, ())}
+
+        prices = {} if self.deck.on_arena else wishlists.cheapest(list(options))
+        used = {} if self.deck.on_arena else ownership.usage(self.deck.owner, [str(pk) for pk in options])
+        owned = {} if self.deck.on_arena else ownership.owned_counts(self.deck.owner, [str(pk) for pk in options])
+        self.price, self.where = {}, {}
+        for pk in list(options):
+            if pk in self.spare:
+                self.price[pk], self.where[pk] = Decimal(0), "spare"
+            elif self.deck.on_arena:
+                self.price[pk] = Decimal(0)
+            elif pk in prices and (self.cap is None or prices[pk] <= self.cap):
+                self.price[pk] = prices[pk]
+                if owned.get(str(pk)) and str(pk) in used:
+                    self.where[pk] = ", ".join(name for _, name, _ in used[str(pk)].decks)
+            else:
+                del options[pk]
+        self.options = options
+
+    def _score(self, cards):
+        """Fill self.fit, self.share and self.theme for these cards."""
+        mine = defaultdict(set)
+        if self.themes:
+            tags = [t.tag for t in self.themes if t.tag]
+            for card_id, tag in CardTag.objects.filter(card__in=[c.pk for c in cards], tag__in=tags).values_list("card_id", "tag_id"):
+                mine[card_id].add(tag)
+        for c in cards:
+            row = (self.rows or {}).get(_front(c))
+            rank = c.edhrec_rank or 99999
+            share, synergy = (row["share"] or 0, row["synergy"]) if row else (0, 0)
+            if not self.rows:
+                share = max(0, 50 - rank // 100)
+            themes = [t for t in self.themes if (t.tag in mine[c.pk] if t.tag else
+                      t.tribe in creature_types(c) or t.tribe in (c.oracle_text or ""))]
+            self.row[c.pk], self.theme[c.pk] = row, [t.name for t in themes]
+            self.fit[c.pk] = (share + max(0, synergy) * 0.5 + max(0, 15 - rank / 500) + min(THEME_MAX, sum(t.points for t in themes))
+                              - 1.5 * max(0, float(c.mana_value) - 4))
+
+    # ---------------------------------------------------------------- choosing
+
+    def _job_change(self, adds, cuts):
+        """What adding and cutting cards with these jobs does for the deck's balance."""
+        total = 0
+        for job in (adds | cuts) & set(self.targets):
+            low, high = self.targets[job]
+            n = self.count[job]
+            m = n + (job in adds) - (job in cuts)
+            total += SHORT * (max(0, low - n) - max(0, low - m)) + OVER * (max(0, n - high) - max(0, m - high))
+        return total
+
+    def _cost(self, pk):
+        if pk in self.spare:
+            return 0
+        if self.deck.on_arena:
+            return WILDCARD_COST.get(self.options[pk].arena_rarity, 6)
+        return PRICE_WEIGHT * float(self.price[pk] / self.budget) if self.budget else 0
+
+    def _best(self, adds, cuts):
+        """The best (gain, add, cut); ``adds`` or ``cuts`` may be [None] to only fill or only trim."""
+        best = (float("-inf"), None, None)
+        none, memo = frozenset(), {}
+        jobs = {c.pk: frozenset(self.roles.get(c.pk, ())) for c in [*adds, *cuts] if c}
+        for a in adds:
+            if a and (self.price[a.pk] > self.left or (a.is_game_changer and self.changers_left is not None and self.changers_left <= 0)):
+                continue
+            up = self.fit[a.pk] - self._cost(a.pk) if a else 0
+            ja = jobs[a.pk] if a else none
+            for c in cuts:
+                jc = jobs[c.pk] if c else none
+                if (ja, jc) not in memo:
+                    memo[ja, jc] = self._job_change(ja, jc)
+                gain = up - (self.fit[c.pk] if c else 0) + memo[ja, jc]
+                if gain > best[0]:
+                    best = (gain, a, c)
+        return best
+
+    def _cuttable(self):
+        return [c for c in self.spells.values() if c.pk not in self.protected]
+
+    def _take(self, add, cut, land=False):
+        swap = Swap(add, cut, is_land=land)
+        ja, jc = (self.roles.get(c.pk, set()) if c else set() for c in (add, cut))
+        if add:
+            basic = add.is_basic_land
+            swap.price = Decimal(0) if basic else self.price[add.pk]
+            swap.owned = "basic" if basic else self.where.get(add.pk, "")
+            swap.why_add = self._why_add(add, land, ja)
+            self.left -= swap.price
+            self.options.pop(add.pk, None)
+            if add.is_game_changer and self.changers_left is not None:
+                self.changers_left -= 1
+            self.protected |= {c.pk for f in self.near.get(add, []) for c in f.others}
+        if cut:
+            swap.why_cut = self._why_cut(cut, jc)
+            self.spells.pop(cut.pk, None)
+        self.count.update(ja)
+        self.count.subtract(jc)
+        self.swaps.append(swap)
+
+    def _why_add(self, card, land, jobs):
+        why, row = [], self.row.get(card.pk)
+        if land:
+            why.append(f"lands: {self.lands} of about {self.land_target}")
+        if row and row["share"]:
+            extra = f", {row['synergy']}% more than other decks" if row["synergy"] >= 10 else ""
+            why.append(f"in {row['share']}% of decks with this commander{extra}")
+        for job in SHOWN:
+            if job in jobs and job in self.targets and self.count[job] < self.targets[job][0]:
+                why.append(f"{BY_KEY[job].label.lower()} is short: {self.count[job]} of {self.targets[job][0]}")
+        if self.theme.get(card.pk):
+            why.append(f"fits the deck's theme ({', '.join(self.theme[card.pk][:2])})")
+        if not why and card.edhrec_rank:
+            why.append(f"widely played (rank {card.edhrec_rank:,})")
+        return why
+
+    def _why_cut(self, card, jobs):
+        why, row = [], self.row.get(card.pk)
+        if is_land(card):
+            return [f"lands: {self.lands}, more than the {self.land_target} it needs"]
+        if row and row["share"]:
+            why.append(f"in {row['share']}% of decks with this commander")
+        elif self.rows:
+            why.append("not among this commander's popular cards")
+        elif card.edhrec_rank:
+            why.append(f"less played (rank {card.edhrec_rank:,})")
+        for job in SHOWN:
+            if job in jobs and job in self.targets and self.count[job] > self.targets[job][1]:
+                why.append(f"plenty of {BY_KEY[job].label.lower()}: {self.count[job]}")
+        if not jobs & set(SHOWN):
+            why.append("none of the usual jobs")
+        if card.mana_value >= 6:
+            why.append(f"costs {int(card.mana_value)} mana")
+        return why
+
+    def _land_steps(self, open_slots, over):
+        """Bring the land count to the mana check's target. Returns the open slots and extra cards left."""
+        short = self.land_target - self.lands
+        # Of two equal choices the basic wins: it is free and never enters tapped.
+        need = {r["color"]: r["need"] for r in self.mana["colors"]}
+        have = {r["color"]: r["lands"] for r in self.mana["colors"]}
+        allowance = self.left - self.budget * LAND_BUDGET
+
+        def weakest():
+            return min((c for c in self.identity if c in BASICS), key=lambda c: have.get(c, 0) / (need.get(c) or 1), default=None)
+
+        for _ in range(max(0, short) if short > 1 else 0):
+            best, value = None, 30
+            for c in self.options.values():
+                if is_land(c) and self.left - self.price[c.pk] >= allowance and self.price[c.pk] <= self.left:
+                    v = (self.fit[c.pk] + 6 * len(produces(c, self.identity)) - self._cost(c.pk)
+                         - (12 if enters_tapped(c) else 0))
+                    if v > value and not (c.is_game_changer and self.changers_left is not None and self.changers_left <= 0):
+                        best, value = c, v
+            add = best or self.basics.get(weakest())
+            cuts = [None] if open_slots > 0 else self._cuttable()
+            if add is None or not cuts:
+                break
+            cut = None if open_slots > 0 else self._best([None], cuts)[2]
+            open_slots -= open_slots > 0
+            self._take(add, cut, land=True)
+            self.lands += 1
+            for c in produces(add, self.identity):
+                have[c] = have.get(c, 0) + 1
+        for _ in range(min(5, max(0, -short - 2))):  # too many: basics of the best-covered color go first
+            held = [(have.get(col, 0) / (need.get(col) or 1), self.deck_basics[name]) for col, name in BASICS.items()
+                    if self.deck_basics.get(name) and self.deck_basics[name][1] > 1]
+            if not held:
+                break
+            entry = max(held, key=lambda h: h[0])[1]
+            gain, add, _ = (0, None, None) if over > 0 else self._best([c for c in self.options.values() if not is_land(c)], [None])
+            if add is None and over <= 0:
+                break
+            over -= over > 0
+            self._take(add, entry[0])
+            entry[1] -= 1
+            self.lands -= 1
+        return open_slots, over
+
+    def run(self):
+        self.row, self.theme, self.fit = {}, {}, {}
+        cards = [s.card for s in self.played]
+        self.roles = dict(card_roles(cards))
+        self.count = Counter()
+        for s in self.played:
+            for job in self.roles.get(s.card_id, ()):
+                self.count[job] += s.quantity
+        self.themes = deck_themes([c for c in cards if not is_land(c)]) if self.own_theme else []
+        self._gather()
+        self._score([*cards, *self.options.values()])
+        keep = set(self.deck.plan_keep)
+        self.spells = {s.card_id: s.card for s in self.played
+                       if s.board == DeckSlot.Board.MAIN and not is_land(s.card) and str(s.card_id) not in keep}
+        self.mana = mana_check(self.deck, self.slots, self.identity)
+        # The mana check's number moves with the curve, which the swaps lower: stay inside the usual range.
+        low, high = self.targets.get("lands", (0, 999))
+        self.lands, self.land_target = self.mana["lands"], max(low, min(high, self.mana["target"]))
+        names = {c.name: c for c in Card.objects.filter(name__in=BASICS.values(), type_line__startswith="Basic Land").select_related("default_printing")}
+        self.basics = {col: names[name] for col, name in BASICS.items() if name in names}
+        self.deck_basics = {s.card.name: [s.card, s.quantity] for s in self.played if s.card.is_basic_land and str(s.card_id) not in keep}
+
+        size = sum(s.quantity for s in self.played)
+        open_slots = max(0, self.deck.format.deck_size - size)
+        over = max(0, size - self.deck.format.deck_size) if self.deck.format.deck_size_exact else 0
+        open_slots, over = self._land_steps(open_slots, over)
+        spells = lambda: [c for c in self.options.values() if not is_land(c)]  # noqa: E731
+        for _ in range(over):
+            _, _, cut = self._best([None], self._cuttable())
+            if cut is None:
+                break
+            self._take(None, cut)
+        for _ in range(open_slots):
+            _, add, _ = self._best(spells(), [None])
+            if add is None:
+                break
+            self._take(add, None)
+        for _ in range(MAX_SWAPS):
+            gain, add, cut = self._best(spells(), self._cuttable())
+            if add is None or cut is None or gain < MIN_GAIN:
+                break
+            self._take(add, cut)
+        self._note_combos()
+        prefetch_related_objects([c for s in self.swaps for c in (s.add, s.cut) if c], "default_printing")
+        return self
+
+    def _note_combos(self):
+        gone = {s.cut.pk for s in self.swaps if s.cut}
+        for s in self.swaps:
+            for f in self.near.get(s.add, []) if s.add else []:
+                if not any(c.pk in gone for c in f.others):
+                    s.why_add.append(f"completes a combo with {' and '.join(c.name for c in f.others)}")
+                    break
+
+    # ---------------------------------------------------------------- results
+
+    @property
+    def spent(self):
+        return sum((s.price for s in self.swaps), Decimal(0))
+
+    def slots_after(self):
+        """The deck's cards once every swap is made, as unsaved slots."""
+        left = Counter({s.card_id: s.quantity for s in self.slots if s.board == DeckSlot.Board.MAIN})
+        cards = {s.card_id: s.card for s in self.slots}
+        for s in self.swaps:
+            if s.cut:
+                left[s.cut.pk] -= 1
+            if s.add:
+                left[s.add.pk] += 1
+                cards.setdefault(s.add.pk, s.add)
+        rest = [DeckSlot(deck=self.deck, card=s.card, board=s.board, quantity=s.quantity, house_rule=s.house_rule)
+                for s in self.slots if s.board != DeckSlot.Board.MAIN]
+        allowed = {s.card_id for s in self.slots if s.house_rule}
+        return rest + [DeckSlot(deck=self.deck, card=cards[pk], board=DeckSlot.Board.MAIN, quantity=n, house_rule=pk in allowed)
+                       for pk, n in left.items() if n > 0]
+
+
+def apply(deck, pairs):
+    """Make swaps in the deck: ``pairs`` is [(cut card id or None, add card id or None)]. The old list stays in History."""
+    history.snapshot(deck, "Before the upgrade plan")
+    slots = {s.card_id: s for s in deck.slots.filter(board=DeckSlot.Board.MAIN)}
+    elsewhere = set(deck.slots.exclude(board=DeckSlot.Board.MAIN).values_list("card_id", flat=True))
+    cards = Card.objects.in_bulk([a for _, a in pairs if a])
+    added = cut = 0
+    for out, into in pairs:
+        slot = slots.get(out)
+        card = cards.get(into)
+        if out and slot is None:  # already gone: leave this swap alone
+            continue
+        if card and not card.is_basic_land and (card.pk in slots or card.pk in elsewhere):
+            continue
+        if slot:
+            if slot.quantity > 1:
+                slot.quantity -= 1
+                slot.save(update_fields=["quantity"])
+            else:
+                slot.delete()
+                del slots[out]
+            cut += 1
+        if card:
+            if card.pk in slots:
+                slots[card.pk].quantity += 1
+                slots[card.pk].save(update_fields=["quantity"])
+            else:
+                slots[card.pk] = DeckSlot.objects.create(deck=deck, card=card, board=DeckSlot.Board.MAIN)
+            DeckSlot.all_objects.filter(deck=deck, card=card, board=DeckSlot.Board.MAYBE).delete()
+            added += 1
+    return added, cut

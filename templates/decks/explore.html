@@ -25,7 +25,7 @@
   {% for d in decks %}
   <li>
     <a class="deckcard" href="{% url 'shared_deck' d.share_token %}">
-      {% with d.commanders|first as cmd %}{% if cmd and cmd.default_printing and cmd.default_printing.images %}{% card_img cmd.default_printing "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}{% endwith %}
+      {% with d.cover as cover %}{% if cover %}{% card_img cover "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}{% endwith %}
       <span class="body">
         <strong><span>{{ d.name }}</span></strong>
         <span class="muted small">{{ d.owner.username }} · {{ d.format.name }}{% for c in d.commanders %} · {{ c.name }}{% endfor %}</span>

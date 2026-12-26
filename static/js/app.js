@@ -218,6 +218,8 @@
         card.dataset.tg.split("|").forEach(x => { const i = document.createElement("i"); i.textContent = x; t.append(i); });
         bar.append(t);
       }
+      const cover = $(".dc-coverform", w);
+      if (cover) bar.append(cover.cloneNode(true));
       bar.append(b);
     }
   }
@@ -454,6 +456,20 @@
     bar.closest(".bulkbar").classList.toggle("on", n > 0);
   }
 
+  /* ---- drop-down menus close on a press elsewhere, or Escape ---- */
+  const openMenus = () => $$("details.more[open], details.popform[open]:not([data-stay])");
+  document.addEventListener("pointerdown", e => {
+    openMenus().forEach(d => { if (!d.contains(e.target)) d.open = false; });
+  }, true);
+  document.addEventListener("keydown", e => {
+    if (e.key !== "Escape" || e.defaultPrevented) return;
+    openMenus().forEach(d => {
+      const inside = d.contains(document.activeElement);
+      d.open = false;
+      if (inside) $("summary", d).focus();
+    });
+  });
+
   /* ---- card name box with suggestions (pictures, arrow keys, Enter) ---- */
   let sugTimer = null, sugSeq = 0;
   function sugRender(box, cards) {
@@ -543,12 +559,15 @@
         b.setAttribute("aria-pressed", String(open));
         b.title = open ? "Lock the deck (done editing)" : "Unlock to edit the deck here";
         b.setAttribute("aria-label", b.title);
+        const text = $("[data-lock-text]", b);
+        if (text) text.textContent = open ? "Lock deck" : "Unlock";
       });
       store.set(lockKey, open ? "1" : "");
     };
     setLock(store.get(lockKey, "") === "1");
     $$("[data-lock]", deck).forEach(b => b.addEventListener("click", () => {
       const open = !deck.classList.contains("editing");
+      if (!open && deck.classList.contains("selecting")) $("[data-sel-done]", deck).click();
       smoothly(() => setLock(open));
       if (open) { setView("cards", true); const add = $(".dadd input[data-suggest]", deck); if (add && matchMedia("(hover: hover)").matches) add.focus({ preventScroll: true }); }
       toast(open ? "Unlocked: change the deck right here" : "Locked");
@@ -865,4 +884,13 @@ document.querySelectorAll("[data-linechart]").forEach(fig => {
     tip.style.top = Math.max(0, best.top / 100 * box.height - 20) + "px";
   });
   plot.addEventListener("pointerleave", hide);
+});
+
+// Upgrade plan: the total follows the ticked swaps.
+document.addEventListener("change", (e) => {
+  if (!e.target.matches('.plan input[name="swap"]')) return;
+  const total = document.querySelector("[data-plan-total]");
+  const buys = [...document.querySelectorAll('.plan input[name="swap"][data-buy]:checked')];
+  const cost = buys.reduce((sum, b) => sum + Number(b.dataset.price || 0), 0);
+  total.textContent = total.textContent.includes("craft") ? `${buys.length} to craft` : `${buys.length} to buy, about $${cost.toFixed(2)}`;
 });

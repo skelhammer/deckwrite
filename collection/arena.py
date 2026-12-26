@@ -28,7 +28,7 @@ class ArenaFileError(ValueError):
 class ArenaImport:
     cards: int = 0  # different cards matched
     copies: int = 0
-    unmatched: list = field(default_factory=list)  # names not found (Alchemy-only cards and the like)
+    unmatched: list = field(default_factory=list)  # names not found
 
 
 def read_counts(text):

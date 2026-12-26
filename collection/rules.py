@@ -87,6 +87,20 @@ def _background(card, other):
     )
 
 
+def partner_options(commander, cards):
+    """The cards that could be a second commander beside this one."""
+    return [c for c in cards if c.pk != commander.pk and _partners(commander, c) and (c.can_be_commander or _background(c, commander))]
+
+
+def needed_partner(commander, cards):
+    """The one partner that makes the deck's colors legal, when the commander alone doesn't; else None."""
+    colors = set().union(*(c.color_identity for c in cards))
+    if colors <= set(commander.color_identity):
+        return None
+    fits = [c for c in partner_options(commander, cards) if colors <= set(commander.color_identity) | set(c.color_identity)]
+    return fits[0] if len(fits) == 1 else None
+
+
 def estimate_bracket(game_changers, land_denial, extra_turns):
     """The lowest bracket the deck's cards fit, and why. Combos aren't checked yet."""
     reasons = []

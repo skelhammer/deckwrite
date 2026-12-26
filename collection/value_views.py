@@ -4,12 +4,13 @@ from django.shortcuts import get_object_or_404, render
 
 from . import prices, values
 from .models import Deck
+from .params import as_int
 
 
 def value_history(request):
     deck = None
     if request.GET.get("deck"):
-        deck = get_object_or_404(Deck, pk=request.GET["deck"], owner=request.user)
+        deck = get_object_or_404(Deck, pk=as_int(request.GET["deck"]), owner=request.user)
     if not values.series(request.user, deck):
         values.snapshot(request.user)  # the first visit starts the history
     points = values.series(request.user, deck)

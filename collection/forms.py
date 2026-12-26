@@ -1,6 +1,6 @@
 from django import forms
 
-from cards.models import Printing
+from cards.models import Card, Printing
 
 from .importing import MAX_UPLOAD_BYTES
 from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
@@ -44,7 +44,7 @@ class OwnedCopyForm(forms.ModelForm):
 
 class AddCopyForm(forms.Form):
     printing = forms.ModelChoiceField(queryset=Printing.objects.none())
-    quantity = forms.IntegerField(min_value=1, initial=1)
+    quantity = forms.IntegerField(min_value=1, max_value=999, initial=1)
     condition = forms.ChoiceField(choices=Condition.choices, initial=Condition.NM)
     finish = forms.ChoiceField(choices=Finish.choices, initial=Finish.NONFOIL)
     location = forms.CharField(max_length=100, required=False, label="Binder or box")
@@ -52,7 +52,7 @@ class AddCopyForm(forms.Form):
     def __init__(self, *args, card=None, **kwargs):
         super().__init__(*args, **kwargs)
         if card is not None:
-            self.fields["printing"].queryset = card.printings.order_by("-released_at")
+            self.fields["printing"].queryset = card.printings.filter(digital=False).order_by("-released_at")
             self.fields["printing"].label_from_instance = lambda p: (
                 f"{p.set_name} ({p.set_code.upper()} {p.collector_number})"
             )
@@ -63,13 +63,14 @@ class AddCopyForm(forms.Form):
 class DeckForm(forms.ModelForm):
     class Meta:
         model = Deck
-        fields = ["name", "format", "platform", "folder", "target_bracket", "upgrade_budget", "per_card_cap", "notes"]
+        fields = ["name", "format", "platform", "folder", "target_bracket", "upgrade_budget", "per_card_cap", "cover_card", "notes"]
         labels = {
             "platform": "Played on",
             "folder": "Folder (optional)",
             "target_bracket": "Target bracket (1–5, Commander)",
             "upgrade_budget": "Total upgrade budget ($)",
             "per_card_cap": "Max price per card ($)",
+            "cover_card": "Cover art",
         }
         widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
 
@@ -79,7 +80,12 @@ class DeckForm(forms.ModelForm):
         self.fields["format"].queryset = FormatProfile.objects.all()
         self.fields["platform"].required = False
         self.fields["folder"].widget.attrs.update({"list": "folder-names", "placeholder": "e.g. Casual, Testing, Retired"})
-        if not self.instance.pk:
+        if self.instance.pk:
+            cover = self.fields["cover_card"]
+            cover.queryset = Card.objects.filter(pk__in=self.instance.slots.values("card_id")).order_by("name")
+            cover.empty_label = "The commander"
+        else:
+            del self.fields["cover_card"]
             self.fields["format"].initial = FormatProfile.objects.filter(slug="commander").first()
 
     def clean(self):
@@ -142,7 +148,7 @@ class PasteDeckForm(forms.Form):
 
 class AddSlotForm(forms.Form):
     name = forms.CharField(max_length=300, label="Card")
-    quantity = forms.IntegerField(min_value=1, initial=1)
+    quantity = forms.IntegerField(min_value=1, max_value=999, initial=1)
     board = forms.ChoiceField(choices=DeckSlot.Board.choices, initial=DeckSlot.Board.MAIN)
 
 

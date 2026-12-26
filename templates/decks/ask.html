@@ -4,7 +4,7 @@
 {% block content %}
 <nav class="crumbs">{% if deck %}<a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a>{% else %}<a href="{% url 'collection:list' %}">Collection</a>{% endif %} ›</nav>
 <div class="pagehead"><div><h1>Ask AI</h1>
-<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, and the cards you own that could go in, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p></div></div>
+<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, the cards you own that could go in, and popular cards for its commander, all with rules text and prices, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p></div></div>
 
 {% if backends %}
 <form method="post" action="{% if deck %}{% url 'decks:ask_post' deck.pk %}{% else %}{% url 'collection:ask_post' %}{% endif %}" class="panel askform">{% csrf_token %}

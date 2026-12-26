@@ -20,8 +20,8 @@
   {% for r in fmt.list %}
   <li data-find="{{ r.deck.name|lower }} {% for c in r.commanders %}{{ c.name|lower }} {% endfor %}{{ r.deck.format.name|lower }} {{ r.deck.folder|lower }}{% if r.deck.on_arena %} arena{% endif %}">
     <a class="deckcard" href="{% url 'decks:view' r.deck.pk %}">
-      {% with r.commanders|first as cmd %}
-        {% if cmd and cmd.default_printing and cmd.default_printing.images %}{% card_img cmd.default_printing "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
+      {% with r.cover as cover %}
+        {% if cover %}{% card_img cover "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
       {% endwith %}
       <span class="body">
         <strong><span>{% if r.deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{{ r.deck.name }}</span><span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></strong>

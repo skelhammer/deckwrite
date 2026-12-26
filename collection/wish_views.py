@@ -4,6 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from cards.models import Card, Printing
@@ -11,6 +12,7 @@ from cards.models import Card, Printing
 from . import binders as binder_ops
 from . import decklist, wishlists
 from .models import Deck, WishItem, WishList
+from .params import MAX_COPIES, as_int, as_uuid, local_next
 
 
 def _list(request, pk):
@@ -43,10 +45,8 @@ def wishlist_detail(request, pk):
 def _card_from_post(request):
     card_id = request.POST.get("card", "")
     if card_id:
-        try:
+        if as_uuid(card_id):
             return Card.objects.filter(pk=card_id).first()
-        except Exception:  # not a UUID
-            pass
     name = request.POST.get("name", "").strip()
     if not name:
         return None
@@ -58,32 +58,27 @@ def _card_from_post(request):
 def wishlist_add(request, pk=None):
     """Add a card by name (a list page) or from a card page (which names the list)."""
     wl = _list(request, pk) if pk else wishlists.get_list(request.user, request.POST.get("list") or "Wish list")
+    wl_url = reverse("collection:wishlist", args=[wl.pk])
     card = _card_from_post(request)
     if card is None:
         messages.error(request, "No card by that name.")
-        return redirect(request.POST.get("next") or "collection:wishlist", **({} if request.POST.get("next") else {"pk": wl.pk}))
+        return redirect(local_next(request) or wl_url)
     try:
         quantity = max(1, min(99, int(request.POST.get("quantity") or 1)))
     except ValueError:
         quantity = 1
     printing = None
     if request.POST.get("printing"):
-        printing = Printing.objects.filter(pk=request.POST["printing"], card=card).first()
+        printing = Printing.objects.filter(pk=as_uuid(request.POST["printing"]), card=card).first()
     wishlists.add(wl, card, quantity, printing=printing, foil=bool(request.POST.get("foil")))
     messages.success(request, f"Added {quantity}× {card.name} to {wl.name}.")
-    if request.POST.get("next", "").startswith("/"):
-        return redirect(request.POST["next"])
-    return redirect("collection:wishlist", pk=wl.pk)
+    return redirect(local_next(request) or wl_url)
 
 
 @require_POST
 def wishitem_step(request, pk):
     item = get_object_or_404(WishItem, pk=pk, wishlist__owner=request.user)
-    try:
-        delta = int(request.POST.get("delta", 0))
-    except ValueError:
-        delta = 0
-    item.quantity += delta
+    item.quantity = min(MAX_COPIES, item.quantity + as_int(request.POST.get("delta")))
     if item.quantity <= 0:
         item.delete()
     else:
@@ -98,6 +93,8 @@ def wishitem_alert(request, pk):
     text = request.POST.get("below", "").strip().lstrip("$").replace(",", "")
     try:
         below = Decimal(text) if text else None
+        if below is not None and not (below.is_finite() and below < 1_000_000):
+            raise InvalidOperation
     except InvalidOperation:
         messages.error(request, "Give the alert as a price, like 4.50.")
         return redirect("collection:wishlist", pk=item.wishlist_id)
@@ -115,9 +112,9 @@ def wishitem_alert(request, pk):
 def wishitem_got(request, pk):
     item = get_object_or_404(WishItem.objects.select_related("card", "wishlist"), pk=pk, wishlist__owner=request.user)
     to = request.POST.get("to", "")
-    location = binder_ops.clean_name(request.POST.get("to_new", "") if to == "__new__" else "" if to == "-" else to)
     wl_pk, name, n = item.wishlist_id, item.card.name, item.quantity
     try:
+        location = binder_ops.clean_name(request.POST.get("to_new", "") if to == "__new__" else "" if to == "-" else to)
         wishlists.got_it(item, location)
     except binder_ops.BinderError as e:
         messages.error(request, str(e))
@@ -129,8 +126,10 @@ def wishitem_got(request, pk):
 @require_POST
 def wishlist_rename(request, pk):
     wl = _list(request, pk)
-    name = binder_ops.clean_name(request.POST.get("name", ""))
-    if name and not WishList.objects.filter(owner=request.user, name=name).exclude(pk=wl.pk).exists():
+    name = " ".join(request.POST.get("name", "").split())
+    if len(name) > binder_ops.MAX_NAME:
+        messages.error(request, f"Wish list names can be at most {binder_ops.MAX_NAME} characters.")
+    elif name and not WishList.objects.filter(owner=request.user, name=name).exclude(pk=wl.pk).exists():
         wl.name = name
         wl.save(update_fields=["name"])
     else:
