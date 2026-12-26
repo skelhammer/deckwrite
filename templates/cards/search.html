@@ -3,6 +3,7 @@
 {% block title %}Cards{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
+{% head "Cards" %}<a class="btn" href="{% url 'cards:sets' %}">Sets</a><a class="btn" href="{% url 'cards:banned' %}">Ban list</a>{% endhead %}
 <form method="get" class="csearch" id="cardSearch" role="search" data-livesearch="#cardResults">
   <div class="csbar">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">
@@ -96,8 +97,6 @@
 <div class="saved">
   {% if newest_owned %}<a class="chip" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest&paper=on" title="First printed since the newest card you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}
   <a class="chip" href="?commander=on&sort=popular">Commanders</a>
-  <a class="chip" href="{% url 'cards:sets' %}">Sets</a>
-  <a class="chip" href="{% url 'cards:banned' %}">Ban list</a>
   <a class="chip" href="{% url 'cards:banned' %}?show=gc">Game Changers</a>
 </div>
 {% endif %}
