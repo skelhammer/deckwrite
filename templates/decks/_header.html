@@ -11,7 +11,7 @@
         <div class="dchips">
           {% for t in deck.theme_list %}<a class="chip" href="{% url 'decks:settings' deck.pk %}" title="A theme of this deck">{{ t }}</a>{% endfor %}
           {% if check.legal %}<span class="chip ok">Legal</span>{% else %}<a class="chip bad" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">Not legal yet</a>{% endif %}
-          {% if check.bracket %}<a class="chip" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">{% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.low > deck.target_bracket %} · cards look like {{ check.bracket.label }}{% endif %}{% else %}Looks like bracket {{ check.bracket.label }}{% endif %}</a>{% endif %}
+          {% if check.bracket %}<a class="chip" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">{% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.low > deck.target_bracket and check.bracket.low > 2 %} · cards need {{ check.bracket.label }}{% endif %}{% else %}Bracket {{ check.bracket.label }}{% endif %}</a>{% endif %}
           {% if deck.on_arena %}
             {% if wildcards.total %}<a class="chip bad" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">{{ wildcards.total }} to craft</a>{% elif not has_arena %}<a class="chip warn" href="{% url 'collection:arena' %}">Import your Arena collection</a>{% else %}<span class="chip ok">Every card owned on Arena</span>{% endif %}
           {% else %}

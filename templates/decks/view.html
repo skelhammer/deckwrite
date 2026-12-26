@@ -312,9 +312,9 @@
 
         {% if check.bracket %}
         {% box "Bracket" %}
-          <p class="bbig"><b>{{ check.bracket.label }}</b>{% if deck.target_bracket %} <span class="muted">· you aim for {{ deck.target_bracket }}</span>{% endif %}</p>
+          <p class="bbig"><b>{% if deck.target_bracket == 1 and check.bracket.low == 2 %}1{% else %}{{ check.bracket.label }}{% endif %}</b>{% if deck.target_bracket %} <span class="muted">· you aim for {{ deck.target_bracket }}</span>{% endif %}</p>
           <ul class="gparts bfacts">{% for f in check.bracket.facts %}<li><span>{{ f.label }}</span><b>{{ f.count }}</b>{% if f.cards or f.needs %}<small>{{ f.cards|join:", " }}{% if f.needs %} · needs bracket {{ f.needs }}{% endif %}</small>{% endif %}</li>{% endfor %}</ul>
-          <p class="note">The lowest bracket these cards are allowed in, by Wizards' December 2026 rules. How fast and hard the deck plays can put it higher. <a href="{% url 'decks:settings' deck.pk %}">Set the bracket you aim for</a></p>
+          <p class="note">The lowest bracket these cards are allowed in, by Wizards' December 2026 rules. How fast and hard the deck plays can put it higher. Bracket 1 has the same card limits as 2; it's for decks that put theme before winning, so set it yourself. <a href="{% url 'decks:settings' deck.pk %}">Set the bracket you aim for</a></p>
         {% endbox %}
         {% endif %}
 

@@ -77,14 +77,14 @@ class RuleCheckTests(DeckTestBase):
         def label(*args, **kwargs):
             return rules.estimate_bracket(*args, **kwargs)["label"]
 
-        self.assertEqual(label([]), "1–2")
+        self.assertEqual(label([]), "2")
         self.assertEqual(label(list("ABC")), "3")
         self.assertEqual(label(list("ABCD")), "4")
         self.assertEqual(label(list("ABCDEFG")), "5")
         self.assertEqual(label(["A"], fast_mana=["A"]), "4")
         self.assertEqual(label(list("ABCD"), fast_mana=list("ABCD")), "5")
         self.assertEqual(label([], land_denial=["Wipe"]), "5")
-        self.assertEqual(label([], extra_turns=["One"]), "1–2")
+        self.assertEqual(label([], extra_turns=["One"]), "2")
         self.assertEqual(label([], extra_turns=["One", "Two"]), "4")
         self.assertEqual(label([], pairs=["X + Y"]), "4")
         deck = self.deck("Bracket", self.rock)

@@ -25,8 +25,8 @@
       <td>{% if right.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad">{% for p in right.check.problems %}{% if p.level == "bad" %}{{ p.text }}. {% endif %}{% endfor %}</span>{% endif %}</td></tr>
     {% if left.check.bracket or right.check.bracket %}
     <tr><th>Bracket</th>
-      <td>{% if left.deck.target_bracket %}{{ left.deck.target_bracket }} set · {% endif %}looks like {{ left.check.bracket.label|default:"–" }}{% if left.check.bracket.reasons %} <span class="muted">({{ left.check.bracket.reasons|join:", " }})</span>{% endif %}</td>
-      <td>{% if right.deck.target_bracket %}{{ right.deck.target_bracket }} set · {% endif %}looks like {{ right.check.bracket.label|default:"–" }}{% if right.check.bracket.reasons %} <span class="muted">({{ right.check.bracket.reasons|join:", " }})</span>{% endif %}</td></tr>
+      <td>{% if left.deck.target_bracket %}{{ left.deck.target_bracket }} set · {% endif %}cards need {{ left.check.bracket.label|default:"–" }}{% if left.check.bracket.reasons %} <span class="muted">({{ left.check.bracket.reasons|join:", " }})</span>{% endif %}</td>
+      <td>{% if right.deck.target_bracket %}{{ right.deck.target_bracket }} set · {% endif %}cards need {{ right.check.bracket.label|default:"–" }}{% if right.check.bracket.reasons %} <span class="muted">({{ right.check.bracket.reasons|join:", " }})</span>{% endif %}</td></tr>
     <tr><th>Game Changers</th><td>{{ left.check.game_changers|length }}</td><td>{{ right.check.game_changers|length }}</td></tr>
     {% endif %}
     <tr><th>Value</th><td>{{ left.value|usd }}</td><td>{{ right.value|usd }}</td></tr>

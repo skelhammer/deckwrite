@@ -288,7 +288,7 @@ def deck_context(deck):
     for p in check.problems:
         lines.append(f"- Problem: {p.text}" + (f": {', '.join(p.cards[:12])}" if p.cards else ""))
     if check.bracket:
-        lines.append(f"Cards look like bracket {check.bracket['label']}")
+        lines.append(f"Lowest bracket the cards are allowed in: {check.bracket['label']}")
     roles = card_roles({s.card for s in main})
     jobs = Counter()
     for s in main:

@@ -135,9 +135,10 @@ def estimate_bracket(game_changers, land_denial=(), extra_turns=(), fast_mana=()
         ("Extra turns", extra_turns, banned_to(settings.COMMANDER_BRACKET_NO_EXTRA_TURNS, len(extra_turns) > 1)),
         ("Mass land denial", land_denial, banned_to(settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL, len(land_denial))),
     ]
-    low = max(needs for _, _, needs in facts)
+    # Brackets 1 and 2 allow the same cards: 1 is a choice to put theme before winning, so only the player can say it.
+    low = max(2, *(needs for _, _, needs in facts))
     return {
-        "low": low, "label": "1–2" if low <= 2 else str(low),
+        "low": low, "label": str(low),
         "facts": [{"label": label, "count": len(cards), "cards": list(cards), "needs": needs if needs > 2 else None} for label, cards, needs in facts],
         "reasons": [f"{label.lower().replace('game changers', 'Game Changers')}: {len(cards)}" for label, cards, _ in facts if cards],
     }
