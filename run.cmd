@@ -1,7 +1,7 @@
 @echo off
-rem Starts MTG Deck Builder and opens it in the browser. Optional: run.cmd PORT
+rem Starts Deckwrite and opens it in the browser. Optional: run.cmd PORT
 setlocal
-title MTG Deck Builder
+title Deckwrite
 cd /d "%~dp0"
 set "PORT=%~1"
 if not defined PORT set "PORT=8000"

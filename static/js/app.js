@@ -1,4 +1,4 @@
-/* MTG Deck Builder: small progressive enhancements. Every page works without this file. */
+/* Deckwrite: small progressive enhancements. Every page works without this file. */
 (function () {
   "use strict";
   const $ = (s, r = document) => r.querySelector(s);

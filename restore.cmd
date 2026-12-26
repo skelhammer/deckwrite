@@ -1,6 +1,6 @@
 @echo off
-rem Puts MTG Deck Builder back to one of its backups. Close the app first.
-title MTG Deck Builder: restore a backup
+rem Puts Deckwrite back to one of its backups. Close the app first.
+title Deckwrite: restore a backup
 cd /d "%~dp0"
 if not exist ".venv\Scripts\python.exe" (
     echo Python environment not found. Follow Setup in README.md first.

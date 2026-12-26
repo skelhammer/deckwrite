@@ -24,7 +24,7 @@ def bulk_transport(versions=None, fail_download=False):
 
     def handler(request):
         calls.append(str(request.url))
-        assert request.headers["User-Agent"].startswith("mtg-deck-builder/")
+        assert request.headers["User-Agent"].startswith("deckwrite/")
         assert "@" not in request.headers["User-Agent"]  # never an email address
         if request.url.path == "/bulk-data":
             data = [

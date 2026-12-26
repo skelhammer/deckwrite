@@ -1,4 +1,4 @@
-"""Django settings for the MTG deck builder.
+"""Django settings for Deckwrite.
 
 Everything machine- or person-specific comes from environment variables, loaded
 from a local ``.env`` file that is never committed. See ``.env.example``.
@@ -158,7 +158,7 @@ BACKUP_KEEP = int(env("BACKUP_KEEP", "14"))  # backups from syncs kept; the same
 # version and the public repository, never a personal email address.
 SCRYFALL_USER_AGENT = env(
     "SCRYFALL_USER_AGENT",
-    "mtg-deck-builder/0.1 (+https://github.com/skelhammer/mtg-deck-builder)",
+    "deckwrite/0.1 (+https://github.com/skelhammer/deckwrite)",
 )
 
 LOGGING = {

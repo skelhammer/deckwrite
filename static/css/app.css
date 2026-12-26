@@ -1,5 +1,5 @@
 @font-face { font-family: Mana; src: url("../fonts/mana.woff2") format("woff2"); font-display: block; }
-/* MTG Deck Builder: one responsive stylesheet. Dark by default, light on request (data-theme on <html>). */
+/* Deckwrite: one responsive stylesheet. Dark by default, light on request (data-theme on <html>). */
 :root {
   --art-at: 50% 0; /* cropped art starts at the top, so heads stay in */
   --bg: #09090b; --bg2: #121216; --panel: #141418; --panel2: #18181d; --raise: #1d1d23;

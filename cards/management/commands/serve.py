@@ -45,4 +45,4 @@ class Command(BaseCommand):
         if sync_on_start():
             self.stdout.write("Syncing card data in the background (once a day). You can use the app meanwhile.")
         self.stdout.write("Press Ctrl+C to stop.")
-        serve(application, host=host, port=port, threads=threads, ident="mtg-deck-builder")
+        serve(application, host=host, port=port, threads=threads, ident="deckwrite")

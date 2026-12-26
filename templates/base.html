@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){}document.documentElement.classList.add("js");})();</script>
-  <title>{% block title %}Deck Builder{% endblock %} · MTG Deck Builder</title>
+  <title>{% block title %}Home{% endblock %} · Deckwrite</title>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{% static 'img/icon-512.png' %}">
@@ -13,7 +13,7 @@
 <body>
   {% if user.is_authenticated %}
   <header class="topbar">
-    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">Deck Builder</a>
+    <a class="brand" href="{% url 'home' %}"><img class="logo" src="{% static 'img/logo.svg' %}" alt="" width="32" height="32">Deckwrite</a>
     {% url 'cards:search' as search_url %}{% url 'collection:list' as coll_url %}{% url 'decks:list' as decks_url %}{% url 'collection:import' as import_url %}{% url 'cards:settings' as settings_url %}
     <nav class="tabs" aria-label="Main">
       <a href="{{ search_url }}"{% if request.path|slice:":7" == "/cards/" and request.path != settings_url %} aria-current="page"{% endif %}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg><span>Cards</span></a>

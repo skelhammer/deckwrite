@@ -1,4 +1,4 @@
-# MTG Deck Builder
+# Deckwrite
 
 A self-hosted Commander deck builder that knows every Magic: The Gathering card, tracks the cards you own, and (in later phases) checks legality and suggests budget upgrades that fit each deck. It runs on your own computer, works offline after a sync, and costs nothing to operate: all card data comes from free bulk downloads.
 
@@ -38,8 +38,8 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 ## Setup
 
 ```sh
-git clone https://github.com/skelhammer/mtg-deck-builder.git
-cd mtg-deck-builder
+git clone https://github.com/skelhammer/deckwrite.git
+cd deckwrite
 python -m venv .venv
 # Windows: .venv\Scripts\activate     macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt

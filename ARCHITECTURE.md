@@ -1,6 +1,6 @@
 # Architecture
 
-How the MTG Deck Builder is put together, the decisions behind it, and the rules later phases must follow. The [README](README.md) covers setup; this file covers design.
+How Deckwrite is put together, the decisions behind it, and the rules later phases must follow. The [README](README.md) covers setup; this file covers design.
 
 ## Goals
 
