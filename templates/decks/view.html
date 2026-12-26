@@ -8,7 +8,7 @@
   {% include "decks/_sidebar.html" %}
 
   <section id="deckView" class="panel deckmain deck-mode-list" data-deck="{{ deck.pk }}">
-    <button class="lockfab" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here" aria-label="Unlock to edit the deck here">
+    <button class="lockfab away" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here" aria-label="Unlock to edit the deck here">
       <svg class="lk-shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       <svg class="lk-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
       <span class="lk-open">Lock deck</span>
@@ -42,7 +42,6 @@
         <label>Board{{ add_form.board }}</label>
         <button class="btn primary" type="submit">Add</button>
         <button class="btn" type="button" data-select title="Tick several cards, then move, tag or remove them together">Select</button>
-        <button class="btn" type="button" data-lock aria-pressed="false" title="Lock the deck (done editing)">Lock deck</button>
         <a class="linkbtn" href="{% url 'decks:edit' deck.pk %}" title="Boards, proxies and house rules">Full editor</a>
       </form>
       <datalist id="tagNames">{% for t in tag_names %}<option value="{{ t }}">{% endfor %}</datalist>
@@ -68,17 +67,19 @@
       <div class="dvbar">
         <input id="deckFind" type="search" placeholder="Find a card in this deck" aria-label="Find a card in this deck">
         <button class="btn fbtn" type="button" data-filters-toggle aria-expanded="false" title="Filter by type, text, mana value, color, rarity, price, set, artist, tag or ownership">Filters <b data-fcount hidden></b></button>
+        {% popup "View" %}
         <div class="seg" role="group" aria-label="How to show the cards">
           <button type="button" data-mode="list" title="Pictures and prices in rows">List</button>
           <button type="button" data-mode="grid" title="Card pictures">Grid</button>
           <button type="button" data-mode="compact" title="Names only, in columns">Compact</button>
           <button type="button" data-mode="stack" title="Overlapping pictures, a pile per group">Stacked</button>
         </div>
-        <form method="get" class="dvsort" data-autosubmit>
-          <label>Group <select name="group">{% for k, l in groupings.items %}<option value="{{ k }}"{% if k == group_by %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
-          <label>Sort <select name="sort">{% for k, l in sorts.items %}<option value="{{ k }}"{% if k == sort_by %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+        <form method="get" class="stack" data-autosubmit>
+          <label>Group by<select name="group">{% for k, l in groupings.items %}<option value="{{ k }}"{% if k == group_by %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+          <label>Sort by<select name="sort">{% for k, l in sorts.items %}<option value="{{ k }}"{% if k == sort_by %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
           <noscript><button class="btn sm" type="submit">Apply</button></noscript>
         </form>
+        {% endpopup %}
       </div>
       <form class="dfilters" hidden aria-label="Filter the deck's cards" onsubmit="return false">
         <label>Type <select name="type"><option value="">Any</option>{% for t in filter_types %}<option value="{{ t|lower }}">{{ t }}</option>{% endfor %}</select></label>
@@ -97,37 +98,17 @@
       <nav class="gjump" aria-label="Jump to a group">{% for g in shown %}<a href="#{{ g.anchor }}">{{ g.name }} <b>{{ g.count }}</b></a>{% endfor %}{% if maybe %}<a href="#{{ maybe.anchor }}">Maybeboard <b>{{ maybe.count }}</b></a>{% endif %}</nav>
       {% if group_by == "job" %}<p class="hint">A card that does more than one job shows in each of them.</p>{% elif group_by == "tag" %}<p class="hint">A card with more than one tag shows under each. Unlock the deck, then tap a card to tag it, or use Select to tag several.</p>{% endif %}
       <div class="dvbody">
-        <aside class="dvside" aria-label="Deck charts">
-          <div class="dviz">
-            {% if grade %}
-            <details class="gradebox g-{{ grade.letter }}">
-              <summary><b class="gletter">{{ grade.letter }}</b><span><span class="lbl">Grade</span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></summary>
-              <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
-              <p class="note">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
-            </details>
-            {% endif %}
-            <div><span class="lbl">Mana curve</span>
-              <div class="curve">{% for b in charts.bars %}<div class="cb" data-hl="mv:{{ b.key }}" style="height:{{ b.height }}px" title="{{ b.count }} card{{ b.count|pluralize }} at mana value {{ b.label }}"><em>{{ b.count|default:"" }}</em><span>{{ b.label }}</span></div>{% endfor %}</div>
-            </div>
-            <div><span class="lbl">Colors</span>
-              <div class="pie-wrap"><div class="pie" data-arcs="{{ charts.arcs }}" style="background:{{ charts.pie }}" title="Mana symbols by color"></div>
-                <div class="note">{% for s in charts.shares %}<div data-hl="c:{{ s.color }}" title="Cards with {{ s.color }} in their cost">{{ s.color|pip }} {{ s.percent }}%</div>{% empty %}colorless{% endfor %}</div>
-              </div>
-            </div>
-            <div class="jobs"><span class="lbl">What the cards do{% if targets %} <small>· usual range</small>{% endif %}</span>
-              {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
-            </div>
-            {% if targets %}<div class="jobs"><span class="lbl">Answers on the battlefield <small>· 3+ each</small></span>
-              {% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" tabindex="0" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}
-            </div>{% endif %}
-            <div><span class="lbl">Types</span>
-              <div class="tlegend">{% for t in types %}<span data-hl="t:{{ t.type }}" tabindex="0">{{ t.type }} <b>{{ t.count }}</b></span>{% endfor %}{% if check.game_changers %}<span data-hl="gc" tabindex="0" title="{{ check.game_changers|join:', ' }}">Game Changers <b>{{ check.game_changers|length }}</b></span>{% endif %}</div>
-            </div>
-            <div><span class="lbl">Rarity</span>
-              <div class="rlegend">{% for r in rarities %}<span data-hl="r:{{ r }}" title="Highlight {{ r }} cards"><span class="rar {{ r }}"></span>{{ r }}</span>{% endfor %}</div>
-            </div>
+        <aside class="dvside" aria-label="What this deck needs">
+          {% if grade %}<a class="sidegrade g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="See how it's graded"><b class="gletter">{{ grade.letter }}</b><span><b>Grade</b><small>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</small></span></a>{% endif %}
+          <div class="jobs needs">
+            <span class="lbl">Running short</span>
+            {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small></div>
+            {% empty %}<p class="note">Nothing. {% if targets %}Every job is covered.{% else %}The land count looks right.{% endif %}</p>{% endfor %}
           </div>
-          <p class="hint">Hover or tap a bar, color, job, type or rarity to light up its cards. Tap a card for details. Jobs come from Scryfall's card tags.</p>
+          <div class="sidecurve"><span class="lbl">Mana curve</span>
+            <div class="curve">{% for b in charts.bars %}<div class="cb" data-hl="mv:{{ b.key }}" style="height:{{ b.height }}px" title="{{ b.count }} card{{ b.count|pluralize }} at mana value {{ b.label }}"><em>{{ b.count|default:"" }}</em><span>{{ b.label }}</span></div>{% endfor %}</div>
+          </div>
+          <a class="sidemore" href="#stats" data-tab-link="stats">All stats</a>
         </aside>
 
         <div class="dvmain dgroups">
@@ -149,8 +130,24 @@
 
     <div data-pane="stats" hidden>
       <div class="statgrid">
-        <section class="box wide">
-          <h2>Mana value</h2>
+        {% if grade %}
+        <section class="box gradebox g-{{ grade.letter }}" id="grade">
+          <h2>Grade</h2>
+          <p class="gtop"><b class="gletter">{{ grade.letter }}</b><span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></p>
+          <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
+          <p class="sfoot">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
+        </section>
+        {% endif %}
+        <section class="box">
+          <h2>What the cards do{% if targets %} <small>usual range</small>{% endif %}</h2>
+          <div class="jobs">
+          {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
+          </div>
+          {% if targets %}<h3 class="lbl">Answers on the battlefield <small>· 3+ each</small></h3>
+          <div class="jobs">{% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}</div>{% endif %}
+          <p class="sfoot">Jobs come from Scryfall's card tags.</p>
+        </section>
+        {% box "Mana value" css="wide" %}
           <div class="slegend">{% for c in stats.curve_colors %}<span data-hl="c:{{ c.key }}"><i class="sw" style="background:var(--{% if c.key == 'M' %}gold{% else %}{{ c.key }}{% endif %})"></i>{{ c.name }} <b>{{ c.count }}</b></span>{% endfor %}</div>
           <div class="mvchart" role="img" aria-label="Spells by mana value">
             {% for b in stats.curve %}<div class="mvcol" data-hl="mv:{{ b.key }}" title="{{ b.total }} spell{{ b.total|pluralize }} at mana value {{ b.label }}{% for s in b.colors %} · {{ s.name }} {{ s.n }}{% endfor %}">
@@ -159,35 +156,52 @@
             </div>{% endfor %}
           </div>
           <p class="sfoot">Average <b>{{ stats.avg_mv }}</b> · Total <b>{{ stats.total_mv }}</b> · lands left out</p>
-        </section>
+        {% endbox %}
 
-        <section class="box">
-          <h2>Colored mana in costs</h2>
+        {% box "Lands" %}
+          <p class="mbig mst-{{ mana.land_status }}"><b>{{ mana.lands }}</b> <span>of about {{ mana.target }}</span></p>
+          <p class="note">Frank Karsten's count for this deck: average mana value <b>{{ mana.avg }}</b>{% if mana.cheap %}, and {{ mana.cheap }} cheap card draw or ramp card{{ mana.cheap|pluralize }}, which lower the need a little{% endif %}.{% if mana.land_status == "low" %} Fewer lands means more hands that stall.{% elif mana.land_status == "high" %} A land or two could become spells.{% endif %}</p>
+        {% endbox %}
+        {% box "Lands that enter tapped" %}
+          <p class="mbig"><b>{{ mana.tapped|length }}</b> <span>land{{ mana.tapped|length|pluralize }}</span></p>
+          {% if mana.tapped %}<p class="note">{{ mana.tapped|join:", " }}</p>{% endif %}
+          {% if mana.colorless_lands %}<span class="lbl">Make none of the deck's colors</span><p class="note">{{ mana.colorless_lands|join:", " }}</p>{% endif %}
+        {% endbox %}
+        {% if mana.colors %}
+        {% box "Colored sources" css="wide" %}
+          <table class="mtable">
+            <thead><tr><th>Color</th><th class="num">Lands</th><th class="num" title="Mana rocks, creatures and other ramp that make this color">+ ramp</th><th class="num" title="Sources to cast the hardest card on curve about 90% of the time">Needs</th><th>Hardest card</th></tr></thead>
+            <tbody>{% for r in mana.colors %}
+              <tr class="mst-{{ r.status }}"><td>{{ r.color|pip }}</td><td class="num"><b>{{ r.lands }}</b></td><td class="num" title="{{ r.other_names|join:', ' }}">{{ r.others|default:"–" }}</td><td class="num">{{ r.need|default:"–" }}</td>
+              <td>{% if r.hardest %}{% url 'cards:detail' r.hardest.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ r.hardest.name }}</a> <span class="cost">{{ r.hardest.mana_cost|mana }}</span>{% else %}<span class="muted">no {{ r.color }} pips</span>{% endif %}</td></tr>
+            {% endfor %}</tbody>
+          </table>
+          <p class="note">Lands that make the color, against Karsten's table for the deck's most demanding card of that color. Ramp that makes the color helps, but can be removed or comes down late.</p>
+        {% endbox %}
+        {% endif %}
+        {% box "Colored mana in costs" %}
           {% if stats.pips.total %}<div class="spie"><div class="pie" style="background:{{ stats.pips.gradient }}" role="img" aria-label="Colored mana symbols in the spells' costs"></div>
           <ul class="plegend">{% for l in stats.pips.legend %}<li data-hl="c:{{ l.color }}">{{ l.color|pip }} {{ l.name }} <b>{{ l.count }}</b> <span>{{ l.pct }}%</span></li>{% endfor %}</ul></div>
           {% else %}<p class="muted">No colored mana symbols.</p>{% endif %}
-        </section>
+        {% endbox %}
 
-        <section class="box">
-          <h2>Mana sources</h2>
+        {% box "Mana sources" %}
           {% if stats.makes.total %}<div class="spie"><div class="pie" style="background:{{ stats.makes.gradient }}" role="img" aria-label="Cards that make each color of mana"></div>
           <ul class="plegend">{% for l in stats.makes.legend %}<li>{{ l.color|pip }} {% if l.color == "C" %}Colorless{% else %}{{ l.name }}{% endif %} <b>{{ l.count }}</b></li>{% endfor %}</ul></div>
           <p class="sfoot">Lands, rocks and creatures that can make each color.</p>
           {% else %}<p class="muted">Nothing here makes mana.</p>{% endif %}
-        </section>
+        {% endbox %}
 
         {% if tags %}
-        <section class="box">
-          <h2>Tags</h2>
+        {% box "Tags" %}
           <ul class="hbars">{% for t, n in tags %}<li data-hl="tag:{{ t }}"><span>{{ t }}</span><b>{{ n }}</b></li>{% endfor %}</ul>
-        </section>
+        {% endbox %}
         {% endif %}
 
-        <section class="box">
-          <h2>Card types</h2>
+        {% box "Card types" %}
           <ul class="hbars">{% for t in stats.types %}<li data-hl="t:{{ t.label }}"><span>{{ t.label }}</span><b>{{ t.count }}</b><i style="--w:{{ t.width }}%"></i></li>{% endfor %}
           {% if check.game_changers %}<li data-hl="gc" title="{{ check.game_changers|join:', ' }}"><span>Game Changers</span><b>{{ check.game_changers|length }}</b></li>{% endif %}</ul>
-        </section>
+        {% endbox %}
 
         {% if stats.subtypes %}
         <section class="box" data-subtypes>
@@ -204,29 +218,11 @@
         </section>
         {% endif %}
 
-        <section class="box">
-          <h2>What the cards do{% if targets %} <small>usual range</small>{% endif %}</h2>
-          <div class="jobs">
-          {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; most decks run {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
-          </div>
-          {% if targets %}<h3 class="lbl">Answers on the battlefield <small>· 3+ each</small></h3>
-          <div class="jobs">{% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}</div>{% endif %}
-          <p class="sfoot">Jobs come from Scryfall's card tags.</p>
-        </section>
 
-        {% if grade %}
-        <section class="box gradebox g-{{ grade.letter }}" id="grade">
-          <h2>Grade</h2>
-          <p class="gtop"><b class="gletter">{{ grade.letter }}</b><span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></p>
-          <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
-          <p class="sfoot">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
-        </section>
-        {% endif %}
 
-        <section class="box">
-          <h2>Rarity</h2>
+        {% box "Rarity" %}
           <ul class="hbars">{% for r in stats.rarity %}<li data-hl="r:{{ r.key }}"><span><span class="rar {{ r.key }}"></span> {{ r.key|capfirst }}</span><b>{{ r.count }}</b></li>{% endfor %}</ul>
-        </section>
+        {% endbox %}
 
         {% if stats.tokens %}
         <section class="box wide">
@@ -239,47 +235,13 @@
         </section>
         {% endif %}
 
-        <section class="box wide">
-          <h2>Mana base</h2>
-      <div class="managrid">
-        <section class="mbox">
-          <span class="lbl">Lands</span>
-          <p class="mbig mst-{{ mana.land_status }}"><b>{{ mana.lands }}</b> <span>of about {{ mana.target }}</span></p>
-          <p class="note">Frank Karsten's count for this deck: average mana value <b>{{ mana.avg }}</b>{% if mana.cheap %}, and {{ mana.cheap }} cheap card draw or ramp card{{ mana.cheap|pluralize }}, which lower the need a little{% endif %}.{% if mana.land_status == "low" %} Fewer lands means more hands that stall.{% elif mana.land_status == "high" %} A land or two could become spells.{% endif %}</p>
-        </section>
-        <section class="mbox">
-          <span class="lbl">Enters tapped</span>
-          <p class="mbig"><b>{{ mana.tapped|length }}</b> <span>land{{ mana.tapped|length|pluralize }}</span></p>
-          {% if mana.tapped %}<p class="note">{{ mana.tapped|join:", " }}</p>{% endif %}
-          {% if mana.colorless_lands %}<span class="lbl">Make none of the deck's colors</span><p class="note">{{ mana.colorless_lands|join:", " }}</p>{% endif %}
-        </section>
-        {% if mana.colors %}
-        <section class="mbox wide">
-          <span class="lbl">Colored sources</span>
-          <table class="mtable">
-            <thead><tr><th>Color</th><th class="num">Lands</th><th class="num" title="Mana rocks, creatures and other ramp that make this color">+ ramp</th><th class="num" title="Sources to cast the hardest card on curve about 90% of the time">Needs</th><th>Hardest card</th></tr></thead>
-            <tbody>{% for r in mana.colors %}
-              <tr class="mst-{{ r.status }}"><td>{{ r.color|pip }}</td><td class="num"><b>{{ r.lands }}</b></td><td class="num" title="{{ r.other_names|join:', ' }}">{{ r.others|default:"–" }}</td><td class="num">{{ r.need|default:"–" }}</td>
-              <td>{% if r.hardest %}{% url 'cards:detail' r.hardest.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ r.hardest.name }}</a> <span class="cost">{{ r.hardest.mana_cost|mana }}</span>{% else %}<span class="muted">no {{ r.color }} pips</span>{% endif %}</td></tr>
-            {% endfor %}</tbody>
-          </table>
-          <p class="note">Lands that make the color, against Karsten's table for the deck's most demanding card of that color. Ramp that makes the color helps, but can be removed or comes down late.</p>
-        </section>
-        {% endif %}
-      </div>
-        </section>
       </div>
       <p class="hint">Tap a bar, color, type, job or rarity to see those cards.</p>
     </div>
 
     <div data-pane="test" hidden>
-      <section class="box playcta">
-        <h2>Practice game</h2>
-        <p>Play the deck alone, turn by turn: draw, play lands and spells, tap, attack your imaginary opponent, track life and tokens.</p>
-        <a class="btn primary" href="{% url 'decks:play' deck.pk %}">Play a practice game</a>
-      </section>
-      <section class="box">
-        <h2>Sample hand</h2>
+      {% rows %}{% row "Practice game" note="Play the deck alone, turn by turn: draw, play lands and spells, attack an imaginary opponent, track life and tokens." %}<a class="btn primary" href="{% url 'decks:play' deck.pk %}">Play</a>{% endrow %}{% endrows %}
+      {% box "Sample hand" %}
         {{ hand_cards|json_script:"handData" }}
         <div class="row handbar">
           <button class="btn primary" type="button" data-hand="new">New hand</button>
@@ -288,7 +250,7 @@
           <span class="note" data-hand-info></span>
         </div>
         <div class="prow handrow" data-hand-out></div>
-      </section>
+      {% endbox %}
       <section class="box" data-odds>
         <h2>Draw odds</h2>
       {{ odds_cards|json_script:"oddsData" }}
@@ -329,13 +291,12 @@
         </section>
 
         {% if check.bracket %}
-        <section class="box">
-          <h2>Bracket</h2>
+        {% box "Bracket" %}
           <p class="bbig"><b>{{ check.bracket.label }}</b>{% if deck.target_bracket %} <span class="muted">· you aim for {{ deck.target_bracket }}</span>{% endif %}</p>
           <p class="note">{% if check.bracket.reasons %}{{ check.bracket.reasons|join:"; "|capfirst }}.{% else %}No Game Changers, mass land denial or extra turns.{% endif %}
           The bracket from the cards is only a minimum: combos and how hard the deck plays are up to you. <a href="{% url 'decks:settings' deck.pk %}">Set the bracket you aim for</a></p>
           {% if check.game_changers %}<p class="note">Game Changers: {% for n in check.game_changers %}<a href="#" data-hl="gc">{{ n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
-        </section>
+        {% endbox %}
         {% endif %}
 
         {% if deck.on_arena %}
@@ -359,8 +320,7 @@
           <p class="note"><a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value over time</a></p>
         </section>
 
-        <section class="box">
-          <h2>Cards to buy</h2>
+        {% box "Cards to buy" %}
           {% if prices.missing %}
           <p class="bbig"><b>{{ prices.missing|length }}</b> <span class="muted">card{{ prices.missing|length|pluralize }} · about {{ prices.missing_usd|usd }}</span></p>
           <pre class="pre small" id="buyText">{% for line in prices.missing %}{{ line }}
@@ -374,7 +334,7 @@
             <ul class="warnlist">{% for item in short %}<li>{{ item.message }}</li>{% endfor %}</ul>
             <p class="note">Mark a slot as a proxy on the <a href="{% url 'decks:edit' deck.pk %}">edit screen</a> if you share the card on purpose. <a href="{% url 'collection:warnings' %}">Every deck's warnings</a></p></details>{% endif %}
           {% else %}<p class="ok">You own every card in this deck.</p>{% endif %}
-        </section>
+        {% endbox %}
         {% endif %}
 
         <section class="box notes">

@@ -399,6 +399,18 @@ def mark_foils(deck, groups):
     return foils
 
 
+def deck_needs(checks, mana):
+    """Where the deck runs short, for the column beside its cards. The land count is the one the grade uses."""
+    needs = []
+    if mana["land_status"] == "low":
+        needs.append({"key": "lands", "label": "Lands", "count": mana["lands"], "hl": "mv:land", "range": f"~{mana['target']}", "why": f"about {mana['target']} would suit this deck"})
+    for job in checks["jobs"] + checks["answers"]:
+        if job["status"] == "is-low" and job["key"] != "lands":
+            usual = f"{job['low']}–{job['high']}" if job["high"] else f"{job['low']}+"
+            needs.append({**job, "label": BY_KEY[job["key"]].label, "range": usual, "why": f"most decks run {usual}"})
+    return needs
+
+
 def deck_header(deck):
     """The facts in a deck's header, for the pages around the deck page (templates/decks/_frame.html)."""
     statuses = ownership.slot_statuses(deck)
@@ -442,11 +454,13 @@ def deck_view(request, pk):
         s.state, s.foil = None, s.finish if s.finish != Finish.NONFOIL else foils.get(s.card_id, "")
     maybe = deck_page.maybe_group(maybe, view_sort)
     prices = deck_page.deck_prices(groups)
+    needs = deck_needs(checks, mana)
     by_name = {s.card.name.lower(): s.card_id for s in slots}
     return render(
         request,
         "decks/view.html",
         {
+            "needs": needs,
             "deck": deck,
             "groups": groups,
             "shown": shown,

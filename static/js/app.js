@@ -655,6 +655,13 @@
       store.set(lockKey, open ? "1" : "");
     };
     setLock(store.get(lockKey, "") === "1");
+    /* The floating lock stands in for the header's once that has scrolled away. */
+    const fab = $(".lockfab", deck), headLock = $(".lockbtn", deck);
+    if (fab && headLock) {
+      const place = () => fab.classList.toggle("away", headLock.getBoundingClientRect().bottom > 64);
+      addEventListener("scroll", place, { ...off, passive: true });
+      place();
+    }
     $$("[data-lock]", deck).forEach(b => b.addEventListener("click", () => {
       const open = !deck.classList.contains("editing");
       if (!open && deck.classList.contains("selecting")) $("[data-sel-done]", deck).click();
@@ -921,19 +928,6 @@
       el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(el.dataset.hl, el); } });
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned && (!modal || modal.hidden)) { pinned = null; show(null); } }, off);
-    const pie = $(".pie[data-arcs]", deck);
-    if (pie && pie.dataset.arcs) {
-      const arcs = pie.dataset.arcs.split(",").map(x => { const [k, a, b] = x.split(":"); return { k, a: +a, b: +b }; });
-      const at = e => {
-        const r = pie.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
-        const deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, hit = arcs.find(o => deg >= o.a && deg < o.b);
-        return hit ? "c:" + hit.k : null;
-      };
-      pie.style.cursor = "pointer";
-      pie.addEventListener("mousemove", e => show(at(e) || pinned));
-      pie.addEventListener("mouseleave", () => show(pinned));
-      pie.addEventListener("click", e => { const hl = at(e); if (hl) toggle(hl, pie); });
-    }
 
     setView(location.hash.slice(1));
     addEventListener("hashchange", () => setView(location.hash.slice(1)), off);
