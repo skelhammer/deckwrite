@@ -2,61 +2,61 @@
 {% block title %}Settings{% endblock %}
 {% block main_class %}page setpage{% endblock %}
 {% block content %}
-<h1>Settings</h1>
+<div class="pagehead"><h1>Settings</h1></div>
 
-<section class="card-panel">
+<section class="setsec">
   <h2>Card data</h2>
-  <p>Cards, printings, legality, retail prices and tags come from Scryfall's daily bulk files. They sync by themselves when you open the app, until one works that day. You can also sync whenever you like, for example after a new set releases. Prices are a day old at most when you sync.</p>
-  <dl class="facts">
-    <dt>Cards</dt><dd>{{ card_count }}</dd>
-    <dt>Printings</dt><dd>{{ printing_count }}</dd>
-    <dt>Card tags</dt><dd>{{ tagging_count }}</dd>
-    <dt>Last synced</dt><dd>{% if last_sync_at %}{{ last_sync_at|date:"M j, Y H:i" }}{% else %}never{% endif %}</dd>
-  </dl>
-  {% if running %}<div id="sync-status" class="status is-running" aria-live="polite"><span class="spinner" aria-hidden="true"></span> {{ running.message|default:"Starting" }}</div>{% endif %}
-  {% if user.is_staff %}<form method="post" action="{% url 'cards:sync' %}" class="row">
-    {% csrf_token %}
-    <button class="btn primary" type="submit" {% if running %}disabled{% endif %}>Sync card data</button>
-    <label class="check small"><input type="checkbox" name="force" value="1"> Re-import even if unchanged</label>
-  </form>{% endif %}
-</section>
-
-<section>
-  <h2>Recent syncs</h2>
-  <div class="tablewrap">
-  <table>
-    <thead><tr><th>Started</th><th>Status</th><th>Result</th></tr></thead>
-    <tbody>
-    {% for log in logs %}
-      <tr><td class="when">{{ log.started_at|date:"M j, H:i" }}</td><td><span class="badge st-{{ log.status }}">{{ log.get_status_display }}</span></td><td>{{ log.message }}</td></tr>
-    {% empty %}
-      <tr><td colspan="3" class="muted">No syncs yet.</td></tr>
-    {% endfor %}
-    </tbody>
-  </table>
+  <div class="setrow">
+    <div><b>{% if running %}Syncing now{% elif last_sync_at %}Last synced {{ last_sync_at|date:"M j, g:i A" }}{% else %}Never synced{% endif %}</b>
+      <p class="note">New sets, prices and card tags from Scryfall. The app does this itself the first time you open it each day.</p>
+      {% if running %}<div id="sync-status" class="status is-running" aria-live="polite"><span class="spinner" aria-hidden="true"></span> {{ running.message|default:"Starting" }}</div>{% endif %}
+      {% if not running and logs.0.status == "failed" %}<p class="error">The last sync didn't finish: {{ logs.0.message }}</p>{% endif %}
+    </div>
+    {% if user.is_staff %}<form method="post" action="{% url 'cards:sync' %}" id="syncform">{% csrf_token %}<button class="btn primary" type="submit" {% if running %}disabled{% endif %}>Sync card data</button></form>{% endif %}
   </div>
+  <div class="setrow setnums">
+    <span><b>{{ card_count }}</b> cards</span><span><b>{{ printing_count }}</b> versions</span><span><b>{{ tagging_count }}</b> tags</span>
+  </div>
+  <details class="setmore"><summary>Past syncs</summary>
+    {% if user.is_staff %}<label class="check small"><input type="checkbox" name="force" value="1" form="syncform"> Next sync: load everything again, even if nothing changed</label>{% endif %}
+    <div class="tablewrap"><table>
+      <thead><tr><th>Started</th><th>Status</th><th>Result</th></tr></thead>
+      <tbody>{% for log in logs %}<tr><td class="when">{{ log.started_at|date:"M j, g:i A" }}</td><td><span class="badge st-{{ log.status }}">{{ log.get_status_display }}</span></td><td>{{ log.message }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">No syncs yet.</td></tr>{% endfor %}</tbody>
+    </table></div>
+  </details>
 </section>
 
 {% if user.is_staff %}
-<section class="card-panel">
+<section class="setsec">
   <h2>Backups</h2>
-  <p>Everything in the app is backed up each time you sync card data, and before a collection is deleted. Restoring one replaces everything in the app, after backing up what you have now. If the app won't open, double-click <code>restore.cmd</code> instead.</p>
-  {% if backup_error %}<p class="error">The last backup didn't work: {{ backup_error }}</p>{% endif %}
-  <form method="post" action="{% url 'cards:backup' %}" class="row">{% csrf_token %}<button class="btn primary" type="submit">Back up now</button></form>
-  {% if backups %}
-  <div class="tablewrap"><table>
-    <thead><tr><th>Made</th><th>Why</th><th>Size</th><th></th></tr></thead>
-    <tbody>{% for b in backups %}<tr><td class="when">{{ b.made_at|date:"M j, Y H:i" }}</td><td>{{ b.label }}</td><td>{{ b.size|filesizeformat }}</td><td><details class="restore"><summary>Restore…</summary><form method="post" action="{% url 'cards:backup_restore' %}" class="stack">{% csrf_token %}<input type="hidden" name="backup" value="{{ b.path.name }}"><label>Type RESTORE to confirm (takes about 15 seconds)<input type="text" name="confirm" autocomplete="off" required></label><button class="btn danger" type="submit">Restore</button></form></details></td></tr>{% endfor %}</tbody>
-  </table></div>
-  {% else %}<p class="muted">No backups yet.</p>{% endif %}
-  <p class="muted small">Kept in <code>{{ backup_dir }}</code></p>
+  <div class="setrow">
+    <div><b>{% if backups %}Last backup {{ backups.0.made_at|date:"M j, g:i A" }}{% else %}No backups yet{% endif %}</b>
+      <p class="note">Everything in the app is backed up each time you sync, and before a collection is deleted.</p>
+      {% if backup_error %}<p class="error">The last backup didn't work: {{ backup_error }}</p>{% endif %}
+    </div>
+    <form method="post" action="{% url 'cards:backup' %}">{% csrf_token %}<button class="btn" type="submit">Back up now</button></form>
+  </div>
+  {% if backups %}<details class="setmore"><summary>Restore a backup ({{ backups|length }})</summary>
+    <p class="note">Restoring replaces everything in the app, after backing up what you have now. If the app won't open, double-click <code>restore.cmd</code> instead.</p>
+    <div class="tablewrap"><table>
+      <thead><tr><th>Made</th><th>Why</th><th>Size</th><th></th></tr></thead>
+      <tbody>{% for b in backups %}<tr><td class="when">{{ b.made_at|date:"M j, Y g:i A" }}</td><td>{{ b.label }}</td><td>{{ b.size|filesizeformat }}</td><td><details class="restore"><summary>Restore…</summary><form method="post" action="{% url 'cards:backup_restore' %}" class="stack">{% csrf_token %}<input type="hidden" name="backup" value="{{ b.path.name }}"><label>Type RESTORE to confirm (takes about 15 seconds)<input type="text" name="confirm" autocomplete="off" required></label><button class="btn danger" type="submit">Restore</button></form></details></td></tr>{% endfor %}</tbody>
+    </table></div>
+    <p class="muted small">Kept in <code>{{ backup_dir }}</code></p>
+  </details>{% endif %}
 </section>
 {% endif %}
 
-<section class="card-panel">
+<section class="setsec">
+  <h2>You</h2>
+  <div class="setrow"><div><b>Look</b><p class="note">Light or dark.</p></div><button class="btn" type="button" data-theme-toggle>Switch</button></div>
+  <div class="setrow"><div><b>Players and password</b><p class="note">Change your password{% if user.is_staff %}, or add someone with their own collection and decks{% endif %}.</p></div><a class="btn" href="{% url 'players' %}">Open</a></div>
+  <div class="setrow"><div><b>Export your collection</b><p class="note">A CSV file that ManaBox and this app can read.</p></div><a class="btn" href="{% url 'collection:export' %}">Export CSV</a></div>
+</section>
+
+<section class="setsec">
   <h2>Start over</h2>
-  <p>Delete every card in your collection, and your decks too if you want. You're asked to confirm first.</p>
-  <a class="btn danger" href="{% url 'collection:reset' %}">Delete my collection…</a>
+  <div class="setrow"><div><b>Delete my collection</b><p class="note">Every card in it, and your decks too if you want. You're asked to confirm first.</p></div><a class="btn danger" href="{% url 'collection:reset' %}">Delete…</a></div>
 </section>
 {% endblock %}
 

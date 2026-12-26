@@ -2,6 +2,7 @@ from django import forms
 
 from cards.models import Card, Printing
 
+from . import themes
 from .importing import MAX_UPLOAD_BYTES
 from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, OwnedCopy
 
@@ -60,19 +61,45 @@ class AddCopyForm(forms.Form):
                 self.fields["printing"].initial = card.default_printing_id
 
 
-class DeckForm(forms.ModelForm):
+class ThemeForm(forms.ModelForm):
+    """A deck form with themes: EDHREC's, or any creature type. app.js turns the text into tags."""
+
+    theme = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={
+        "list": "theme-names", "placeholder": "Guessed from its cards", "autocomplete": "off", "data-tokens": themes.MAX_THEMES}))
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["theme"].initial = self.instance.plan_theme
+
+    def clean_theme(self):
+        text = self.cleaned_data["theme"].strip()
+        found, unknown = themes.find_all(text)
+        if unknown:
+            raise forms.ValidationError(f"No theme called “{unknown[0]}”. Pick one from the list, or type a creature type.")
+        if len(found) > themes.MAX_THEMES:
+            raise forms.ValidationError(f"Pick up to {themes.MAX_THEMES} themes.")
+        return ", ".join(t.name for t in found)
+
+    def save(self, commit=True):
+        self.instance.plan_theme = self.cleaned_data["theme"]
+        return super().save(commit)
+
+
+class DeckForm(ThemeForm):
     class Meta:
         model = Deck
         fields = ["name", "format", "platform", "folder", "target_bracket", "upgrade_budget", "per_card_cap", "cover_card", "notes"]
         labels = {
             "platform": "Played on",
-            "folder": "Folder (optional)",
-            "target_bracket": "Target bracket (1–5, Commander)",
-            "upgrade_budget": "Total upgrade budget ($)",
-            "per_card_cap": "Max price per card ($)",
+            "upgrade_budget": "Upgrade budget ($)",
+            "per_card_cap": "Most for one card ($)",
             "cover_card": "Cover art",
         }
-        widgets = {"notes": forms.Textarea(attrs={"rows": 3})}
+        widgets = {
+            "notes": forms.Textarea(attrs={"rows": 4, "placeholder": "How it plays, what you're testing, house rules..."}),
+            "upgrade_budget": forms.NumberInput(attrs={"min": 0, "step": "0.01", "placeholder": "50"}),
+            "per_card_cap": forms.NumberInput(attrs={"min": 0, "step": "0.01", "placeholder": "Any"}),
+        }
 
     def __init__(self, *args, owner=None, **kwargs):
         super().__init__(*args, **kwargs)
@@ -91,6 +118,9 @@ class DeckForm(forms.ModelForm):
     def clean(self):
         data = super().clean()
         data["platform"] = data.get("platform") or Deck.Platform.PAPER
+        for name in ("upgrade_budget", "per_card_cap"):
+            if data.get(name) is not None and data[name] < 0:
+                self.add_error(name, "Use 0 or more.")
         if data.get("format") and data["format"].arena_only:
             data["platform"] = Deck.Platform.ARENA  # Historic Brawl and the like exist only on Arena
         return data

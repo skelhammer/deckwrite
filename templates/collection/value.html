@@ -1,9 +1,11 @@
 {% extends "base.html" %}
 {% load mtg %}
 {% block title %}Value history{% endblock %}
+{% block main_class %}page wide{% endblock %}
 {% block content %}
-<nav class="crumbs">{% if deck %}<a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a>{% else %}<a href="{% url 'collection:list' %}">Collection</a>{% endif %} ›</nav>
-<div class="pagehead"><div><h1>{% if deck %}{{ deck.name }}: value{% else %}Collection value{% endif %}</h1>
+{% if deck %}<nav class="crumbs"><a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>{% else %}<div class="pagehead"><h1>Collection</h1></div>
+{% include "collection/_tabs.html" with tab="value" %}
+{% endif %}<div class="pagehead"><div><h2>{% if deck %}{{ deck.name }}: value{% else %}Collection value{% endif %}</h2>
 <p class="note">Saved after every card-data sync and every import, one point a day, at Scryfall's retail prices.{% if deck %} <a href="{% url 'collection:value' %}">Whole collection</a>{% endif %}</p></div></div>
 
 {% if now %}

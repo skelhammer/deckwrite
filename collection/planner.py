@@ -6,6 +6,9 @@ tags that many of its cards have), less a little for costing a lot of mana. A sw
 the deck's jobs: filling a job that is short counts for much, piling onto one that is full counts against.
 Swaps are picked one at a time, best first, each weighed against its price. Lands are settled first, against
 the mana check's target. Pieces of combos the deck already has, and cards marked "keep", are never cut.
+
+A player can also choose a theme (from EDHREC's, or a creature type) and another commander to try. Cards outside
+the new commander's colors go first, then the deck is moved toward what decks of that theme play.
 """
 
 from collections import Counter, defaultdict
@@ -17,13 +20,19 @@ from django.db.models import Count, Q, prefetch_related_objects
 
 from cards.models import Card, CardTag, OracleTag
 
-from . import ai, combos, history, ownership, wishlists
+from . import ai, combos, edhrec, history, ownership, wishlists
 from .mana import enters_tapped, mana_check, produces
 from .models import DeckSlot
 from .roles import BY_KEY, SHOWN, card_roles, is_land, role_tags
 
 DEFAULT_BUDGET = Decimal(50)
 MAX_SWAPS = 15
+MAX_REBUILD = 40  # when a theme or another commander is chosen
+OFF_THEME_COST = 40  # points lost by a card nothing ties to the chosen theme
+TYPICAL = 10  # a card is typical of a theme when its decks play it this much more than others do
+SHARED = 15  # points for each further chosen theme a card is typical of
+THEME_DECKS = 20  # a commander's theme page counts from this many decks
+OFF_THEME = 0.5  # what a commander's popular cards count for when they aren't popular in the chosen theme
 MIN_GAIN = 15
 SHORT, OVER = 14, 4  # points for each card a job is short of, or over, its usual range
 PRICE_WEIGHT = 40  # points lost by a card that takes the whole budget
@@ -33,7 +42,7 @@ TRIBE_CARDS = 8
 THEME_MAX = 30
 PER_THEME = 60  # popular cards looked at for each theme
 # Tags about how a card is worded or templated, not what a deck does.
-NOT_THEMES = {"alliteration", "namesake-spell", "single-english-word-name", "french-vanilla", "full-refund", "refund", "exile-self", "type-change"}
+NOT_THEMES = {"alliteration", "namesake-spell", "single-english-word-name", "french-vanilla", "full-refund", "refund", "exile-self", "type-change", "noncreature-typal"}
 PER_JOB = 40  # popular cards looked at for each job that is short
 WILDCARD_COST = {"common": 1, "uncommon": 2, "rare": 6, "mythic": 9}
 BASICS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
@@ -74,6 +83,7 @@ class Theme:
     points: float  # what a card of this theme gains in fit
     tag: int | None = None
     tribe: str = ""
+    of: str = ""  # the chosen theme it was learned from
 
 
 def deck_themes(cards):
@@ -103,32 +113,96 @@ def deck_themes(cards):
 
 
 class Planner:
-    def __init__(self, deck, budget=None, cap=None, own_theme=True):
-        self.deck, self.own_theme = deck, own_theme
+    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None):
+        self.deck, self.own_theme, self.chosen = deck, own_theme, list(chosen)
         self.budget = DEFAULT_BUDGET if budget is None else Decimal(budget)
         self.cap = cap
         self.left = self.budget
         self.bracket = deck.target_bracket or 3
-        self.slots = list(deck.slots.select_related("card", "card__default_printing"))
-        self.played = [s for s in self.slots if s.board != DeckSlot.Board.SIDEBOARD]
-        self.commanders = [s.card for s in self.played if s.board == DeckSlot.Board.COMMANDER]
-        self.identity = sorted(set().union(*(c.color_identity for c in self.commanders)))
         self.key = deck.format.legality_key
-        self.rows = ai.popular_rows(deck)
+        self.slots = self.real_slots = list(deck.slots.select_related("card", "card__default_printing"))
+        self.old_commanders = [s.card for s in self.slots if s.board == DeckSlot.Board.COMMANDER]
+        self.commanders, self.new_commander = self.old_commanders, None
+        if commander and commander not in self.old_commanders:
+            self.commanders, self.new_commander = [commander], commander
+            self.slots = [s for s in self.slots if s.board != DeckSlot.Board.COMMANDER
+                          and not (s.board == DeckSlot.Board.MAIN and s.card_id == commander.pk)]
+            self.slots.append(DeckSlot(deck=deck, card=commander, board=DeckSlot.Board.COMMANDER, quantity=1))
+        self.identity = sorted(set().union(*(c.color_identity for c in self.commanders)))
+        played = [s for s in self.slots if s.board != DeckSlot.Board.SIDEBOARD]
+        # Cards the deck can't play (outside a new commander's colors, banned) go first; the rest is judged without them.
+        self.must = [s.card for s in played for _ in range(s.quantity)
+                     if s.board == DeckSlot.Board.MAIN and not s.house_rule and not self._legal(s.card)
+                     and str(s.card_id) not in self.deck.plan_keep]
+        gone = {c.pk for c in self.must}
+        self.played = [s for s in played if s.board != DeckSlot.Board.MAIN or s.card_id not in gone]
+        self.rows = self._load_rows()
         self.offline = self.rows is None
         self.targets = settings.COMMANDER_DECK_TARGETS if deck.format.deck_size >= 100 else {}
         self.swaps = []
 
     # ---------------------------------------------------------------- gathering
 
+    def _load_rows(self):
+        """{card front name: EDHREC row}. With chosen themes, their numbers come first: with this commander when
+        enough people play it, else over all decks of the theme; the commander's other cards count for less. A card
+        in more than one of the themes keeps its best row, and ``shared`` names the themes it's typical of."""
+        rows = ai.popular_rows(self.deck, self.commanders)
+        self.theme_rows = {}
+        if not self.chosen:
+            return rows
+        self.rows_of = {t.name: self._rows_for(t) for t in self.chosen}
+        for label, found in self.rows_of.items():
+            for name, r in found.items():
+                old = self.theme_rows.get(name)
+                shared = [*(old["shared"] if old else []), *([label] if r["synergy"] >= TYPICAL else [])]
+                best = r if not old or (r["share"] or 0) > (old["share"] or 0) else old
+                self.theme_rows[name] = {**best, "shared": shared}
+        if rows is None and not self.theme_rows:
+            return None
+        rows = {name: {**r, "weight": OFF_THEME if self.theme_rows else 1} for name, r in (rows or {}).items()}
+        return {**rows, **self.theme_rows}
+
+    def _rows_for(self, theme):
+        rows = {}
+        for fetch, source in ((lambda: edhrec.fetch_tag(theme.slug), f"{theme.name} decks"),
+                              (lambda: edhrec.fetch_theme([c.name for c in self.commanders], theme.slug), f"{theme.name} decks with this commander")):
+            try:
+                found = ai.rows_by_name(fetch()[0])
+            except edhrec.LookupFailed:
+                continue
+            if max((r["of"] for r in found.values()), default=0) >= THEME_DECKS:
+                rows.update({name: {**r, "source": source} for name, r in found.items()})
+        return rows
+
+    @property
+    def chosen_names(self):
+        return " + ".join(t.name for t in self.chosen)
+
+    @property
+    def theme_labels(self):
+        return list(dict.fromkeys(t.name for t in self.themes))
+
+    def _learn_theme(self, chosen):
+        """What a chosen theme looks like on cards, learned from the cards its decks play more than others do."""
+        top = sorted((r for r in self.rows_of[chosen.name].values() if r["synergy"] >= 15), key=lambda r: -r["synergy"])[:60]
+        cards = [c for c in Card.objects.filter(ai._names_filter({r["name"]: r for r in top})) if not is_land(c)] if top else []
+        themes = [t for t in deck_themes(cards) if not (chosen.tribe and t.tribe)] if cards else []
+        if chosen.tribe:
+            typal = f"typal {chosen.tribe.lower()}"
+            themes = [Theme(f"{chosen.tribe} cards", 30, tribe=chosen.tribe), *(t for t in themes if t.name not in (typal, chosen.tribe.lower()))]
+        for t in themes:
+            t.of = chosen.name
+        return themes
+
     def _legal(self, card):
         return (card.legality(self.key) in ("legal", "restricted") and set(card.color_identity) <= set(self.identity)
                 and (not self.deck.on_arena or bool(card.arena_rarity)))
 
     def _gather(self):
-        in_deck = {s.card_id for s in self.slots}
-        options = {c.pk: c for c, _, _ in ai.popular_options(self.deck, in_deck, self.rows)} if self.rows else {}
-        spare, _ = ai._spare_cards(self.deck, self.deck.owner)
+        in_deck = {s.card_id for s in [*self.slots, *self.real_slots]}
+        options = {c.pk: c for c, _, _ in ai.popular_options(self.deck, in_deck, self.rows, self.commanders)} if self.rows else {}
+        spare, _ = ai._spare_cards(self.deck, self.deck.owner, self.commanders)
         self.spare = {c.pk for c, _ in spare}
         options.update({c.pk: c for c, _ in spare})
         # Popular cards for each job the deck is short of, whether or not EDHREC lists them.
@@ -149,9 +223,9 @@ class Planner:
             for c in pool[:400]:
                 options.setdefault(c.pk, c)
 
-        have, close = combos.find(self.deck, self.slots)
+        have, close = combos.find(self.deck, self.played)
         self.protected = {c.pk for f in have for c in f.cards}
-        self.near = combos.by_missing(close)
+        self.near = combos.by_missing([f for f in close if f.certain])
         if self.bracket >= 4:
             for c in self.near:
                 options.setdefault(c.pk, c)
@@ -196,14 +270,23 @@ class Planner:
         for c in cards:
             row = (self.rows or {}).get(_front(c))
             rank = c.edhrec_rank or 99999
-            share, synergy = (row["share"] or 0, row["synergy"]) if row else (0, 0)
+            weight = row.get("weight", 1) if row else 0
+            share, synergy = ((row["share"] or 0) * weight, row["synergy"] * weight) if row else (0, 0)
             if not self.rows:
                 share = max(0, 50 - rank // 100)
             themes = [t for t in self.themes if (t.tag in mine[c.pk] if t.tag else
                       t.tribe in creature_types(c) or t.tribe in (c.oracle_text or ""))]
-            self.row[c.pk], self.theme[c.pk] = row, [t.name for t in themes]
-            self.fit[c.pk] = (share + max(0, synergy) * 0.5 + max(0, 15 - rank / 500) + min(THEME_MAX, sum(t.points for t in themes))
+            self.row[c.pk], self.theme[c.pk] = row, list(dict.fromkeys(t.name for t in themes))
+            # Each chosen theme counts on its own; the ones after the best count half.
+            points = sorted((min(THEME_MAX, sum(t.points for t in themes if t.of == of)) for of in {t.of for t in themes}), reverse=True)
+            both = max(0, len(row.get("shared", ())) - 1) if row else 0
+            self.fit[c.pk] = (share + max(0, synergy) * 0.5 + max(0, 15 - rank / 500) + sum(points[:1]) + sum(points[1:]) / 2 + SHARED * both
                               - 1.5 * max(0, float(c.mana_value) - 4))
+            # For a creature type only the type itself counts, not a side theme such as lifegain.
+            tribal = {t.name for t in self.chosen if t.tribe}
+            on_theme = any(t.tribe or t.of not in tribal for t in themes)
+            if self.theme_rows and _front(c) not in self.theme_rows and not on_theme:
+                self.fit[c.pk] -= OFF_THEME_COST
 
     # ---------------------------------------------------------------- choosing
 
@@ -247,7 +330,14 @@ class Planner:
         return [c for c in self.spells.values() if c.pk not in self.protected]
 
     def _take(self, add, cut, land=False):
+        must = cut is None and add is not None and self.must
+        if must:  # a card that has to go anyway makes the room, a land for a land when there is one
+            cut = next((c for c in self.must if is_land(c) == is_land(add)), self.must[0])
+            self.must.remove(cut)
         swap = Swap(add, cut, is_land=land)
+        if must:
+            swap.why_cut = [self._why_must(cut)]
+            cut = None
         ja, jc = (self.roles.get(c.pk, set()) if c else set() for c in (add, cut))
         if add:
             basic = add.is_basic_land
@@ -266,13 +356,17 @@ class Planner:
         self.count.subtract(jc)
         self.swaps.append(swap)
 
+    def _why_must(self, card):
+        outside = set(card.color_identity) - set(self.identity)
+        return "outside the commander's colors" if outside else "not legal in this deck"
+
     def _why_add(self, card, land, jobs):
         why, row = [], self.row.get(card.pk)
         if land:
             why.append(f"lands: {self.lands} of about {self.land_target}")
         if row and row["share"]:
             extra = f", {row['synergy']}% more than other decks" if row["synergy"] >= 10 else ""
-            why.append(f"in {row['share']}% of decks with this commander{extra}")
+            why.append(f"in {row['share']}% of {row.get('source', 'decks with this commander')}{extra}")
         for job in SHOWN:
             if job in jobs and job in self.targets and self.count[job] < self.targets[job][0]:
                 why.append(f"{BY_KEY[job].label.lower()} is short: {self.count[job]} of {self.targets[job][0]}")
@@ -287,9 +381,9 @@ class Planner:
         if is_land(card):
             return [f"lands: {self.lands}, more than the {self.land_target} it needs"]
         if row and row["share"]:
-            why.append(f"in {row['share']}% of decks with this commander")
+            why.append(f"in {row['share']}% of {row.get('source', 'decks with this commander')}")
         elif self.rows:
-            why.append("not among this commander's popular cards")
+            why.append(f"not among the popular {' or '.join(t.name for t in self.chosen)} cards" if self.theme_rows else "not among this commander's popular cards")
         elif card.edhrec_rank:
             why.append(f"less played (rank {card.edhrec_rank:,})")
         for job in SHOWN:
@@ -312,7 +406,7 @@ class Planner:
         def weakest():
             return min((c for c in self.identity if c in BASICS), key=lambda c: have.get(c, 0) / (need.get(c) or 1), default=None)
 
-        for _ in range(max(0, short) if short > 1 else 0):
+        for _ in range(max(0, short) if short > 1 or open_slots else 0):
             best, value = None, 30
             for c in self.options.values():
                 if is_land(c) and self.left - self.price[c.pk] >= allowance and self.price[c.pk] <= self.left:
@@ -353,13 +447,17 @@ class Planner:
         for s in self.played:
             for job in self.roles.get(s.card_id, ()):
                 self.count[job] += s.quantity
-        self.themes = deck_themes([c for c in cards if not is_land(c)]) if self.own_theme else []
+        if self.chosen:
+            self.themes = [t for chosen in self.chosen for t in self._learn_theme(chosen)]
+        else:
+            self.themes = deck_themes([c for c in cards if not is_land(c)]) if self.own_theme else []
         self._gather()
+        self._price_commander()
         self._score([*cards, *self.options.values()])
         keep = set(self.deck.plan_keep)
         self.spells = {s.card_id: s.card for s in self.played
                        if s.board == DeckSlot.Board.MAIN and not is_land(s.card) and str(s.card_id) not in keep}
-        self.mana = mana_check(self.deck, self.slots, self.identity)
+        self.mana = mana_check(self.deck, self.played, self.identity)
         # The mana check's number moves with the curve, which the swaps lower: stay inside the usual range.
         low, high = self.targets.get("lands", (0, 999))
         self.lands, self.land_target = self.mana["lands"], max(low, min(high, self.mana["target"]))
@@ -382,14 +480,34 @@ class Planner:
             if add is None:
                 break
             self._take(add, None)
-        for _ in range(MAX_SWAPS):
+        for _ in range(MAX_REBUILD if self.chosen or self.new_commander else MAX_SWAPS):
             gain, add, cut = self._best(spells(), self._cuttable())
             if add is None or cut is None or gain < MIN_GAIN:
                 break
             self._take(add, cut)
+        self.swaps += [Swap(None, c, why_cut=[self._why_must(c)]) for c in self.must]
         self._note_combos()
         prefetch_related_objects([c for s in self.swaps for c in (s.add, s.cut) if c], "default_printing")
         return self
+
+    def _price_commander(self):
+        self.commander_swap = None
+        card = self.new_commander
+        if not card:
+            return
+        swap = Swap(card, self.old_commanders[0] if self.old_commanders else None)
+        if not self.deck.on_arena:
+            pk = str(card.pk)
+            owned = ownership.owned_counts(self.deck.owner, [pk]).get(pk, 0)
+            use = ownership.usage(self.deck.owner, [pk]).get(pk)
+            here = any(s.card_id == card.pk for s in self.real_slots)
+            if owned and (here or owned > (use.used if use else 0)):
+                swap.owned = "spare"
+            else:
+                swap.price = wishlists.cheapest([card.pk]).get(card.pk, Decimal(0))
+                swap.owned = ", ".join(name for _, name, _ in use.decks) if owned and use else ""
+        self.commander_swap = swap
+        self.left -= swap.price
 
     def _note_combos(self):
         gone = {s.cut.pk for s in self.swaps if s.cut}
@@ -403,7 +521,7 @@ class Planner:
 
     @property
     def spent(self):
-        return sum((s.price for s in self.swaps), Decimal(0))
+        return sum((s.price for s in [*self.swaps, *([self.commander_swap] if self.commander_swap else [])]), Decimal(0))
 
     def slots_after(self):
         """The deck's cards once every swap is made, as unsaved slots."""
@@ -422,9 +540,60 @@ class Planner:
                        for pk, n in left.items() if n > 0]
 
 
-def apply(deck, pairs):
-    """Make swaps in the deck: ``pairs`` is [(cut card id or None, add card id or None)]. The old list stays in History."""
+def commander_ideas(deck, themes, cards, limit=9):
+    """Commanders for the themes: the ones their decks use most (EDHREC), and for a creature type the legends of that
+    type in the deck's colors. Each says how many of ``cards`` (the deck's nonland cards) its colors allow."""
+    counts = defaultdict(dict)  # name: {theme: decks}
+    for theme in themes:
+        try:
+            page = edhrec.fetch_tag(theme.slug)[0]
+        except edhrec.LookupFailed:
+            continue
+        for heading, rows in edhrec.card_lists(page):
+            if heading == "Top Commanders":
+                for r in rows:
+                    counts[r["name"].split(" // ")[0]][theme.name] = r["decks"] or 0
+    now = {s.card_id for s in deck.slots.all() if s.board == DeckSlot.Board.COMMANDER}
+    found = {c.pk: c for c in Card.objects.filter(ai._names_filter({n: {"name": n} for n in counts}))} if counts else {}
+    colors = sorted(set().union(*(c.color_identity for c in deck.commanders())))
+    for theme in (t for t in themes if t.tribe):
+        legends = Card.objects.filter(type_line__contains="Legendary").filter(type_line__contains=theme.tribe)
+        found.update({c.pk: c for c in legends.filter(color_identity__contained_by=colors)})
+    ideas = [c for c in found.values() if c.can_be_commander and c.pk not in now and c.legality(deck.format.legality_key) == "legal"
+             and (not deck.on_arena or c.arena_rarity)]
+    owned = {} if deck.on_arena else ownership.owned_counts(deck.owner, [str(c.pk) for c in ideas])
+    used = {} if deck.on_arena else ownership.usage(deck.owner, list(owned))
+    here = {s.card_id for s in deck.slots.all()}
+    free = {pk for pk, n in owned.items() if n > (used[pk].used if pk in used else 0)} | {str(c.pk) for c in ideas if c.pk in here and str(c.pk) in owned}
+    price = {} if deck.on_arena else wishlists.cheapest([c.pk for c in ideas])
+    rows = []
+    for c in ideas:
+        fits = sum(set(x.color_identity) <= set(c.color_identity) for x in cards)
+        rows.append({"card": c, "fits": fits, "of": len(cards), "decks": counts.get(c.name.split(" // ")[0], {}),
+                     "price": price.get(c.pk), "owned": str(c.pk) in free})
+    # Owned ones first, then the well played that keep most of the deck.
+    rows.sort(key=lambda r: (not r["owned"], -(sum(r["decks"].values()) + 50) * max(1, len(r["decks"])) ** 2 * (r["fits"] / max(1, r["of"])) ** 3, r["card"].edhrec_rank or 99999))
+    prefetch_related_objects([r["card"] for r in rows[:limit]], "default_printing")
+    return rows[:limit]
+
+
+def _change_commander(deck, card):
+    deck.slots.filter(board=DeckSlot.Board.COMMANDER).delete()
+    main = deck.slots.filter(board=DeckSlot.Board.MAIN, card=card).first()
+    if main:
+        main.board = DeckSlot.Board.COMMANDER
+        main.quantity = 1
+        main.save(update_fields=["board", "quantity"])
+    else:
+        DeckSlot.objects.create(deck=deck, card=card, board=DeckSlot.Board.COMMANDER)
+
+
+def apply(deck, pairs, commander=None):
+    """Make swaps in the deck: ``pairs`` is [(cut card id or None, add card id or None)], ``commander`` a card to
+    lead it instead. The old list stays in History."""
     history.snapshot(deck, "Before the upgrade plan")
+    if commander:
+        _change_commander(deck, commander)
     slots = {s.card_id: s for s in deck.slots.filter(board=DeckSlot.Board.MAIN)}
     elsewhere = set(deck.slots.exclude(board=DeckSlot.Board.MAIN).values_list("card_id", flat=True))
     cards = Card.objects.in_bulk([a for _, a in pairs if a])

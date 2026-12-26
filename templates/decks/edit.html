@@ -1,16 +1,15 @@
-{% extends "base.html" %}
+{% extends "decks/_frame.html" %}
 {% load mtg %}
 {% block title %}Edit {{ deck.name }}{% endblock %}
-{% block content %}
-<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</p>
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="" %}{% endblock %}
+{% block deck_body %}
 <div class="pagehead">
   <div>
-    <h1>{{ deck.name }}</h1>
+    <h1>Edit cards</h1>
     <p class="muted">{{ deck.format.name }} · <b>{{ total }}</b>{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards{% if deck.source_binder %} · <a href="{% url 'collection:list' %}?location={{ deck.source_binder|urlencode }}">its cards in your collection</a>{% endif %}</p>
   </div>
   <div class="actions">
     <a class="btn" href="{% url 'decks:paste' %}?deck={{ deck.pk }}">Paste a list</a>
-    <a class="btn" href="{% url 'decks:settings' deck.pk %}">Settings</a>
     <a class="btn primary" href="{% url 'decks:view' deck.pk %}">Done</a>
   </div>
 </div>

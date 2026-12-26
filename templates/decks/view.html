@@ -2,22 +2,10 @@
 {% load mtg %}
 {% block title %}{{ deck.name }}{% endblock %}
 {% block main_class %}page wide{% endblock %}
+{% block sheet %}{% endblock %}
 {% block content %}
 <div class="split">
-  <aside class="list-col" aria-label="Your decks">
-    <div class="lhd"><h2>Decks</h2><a class="btn sm primary" href="{% url 'decks:new' %}">+ New</a></div>
-    <div class="ditems">
-    {% for fmt, decks in sidebar.items %}
-      <div class="fmt-h"><span>{{ fmt }}</span><span>{{ decks|length }}</span></div>
-      {% for d in decks %}
-      <a class="ditem" href="{% url 'decks:view' d.pk %}"{% if d.pk == deck.pk %} aria-current="page"{% endif %}>
-        <span class="dpips" aria-hidden="true">{% for c in d.identity %}<i style="background:var(--{{ c }})"></i>{% empty %}<i style="background:var(--C)"></i>{% endfor %}</span>
-        <span><b>{{ d.name }}</b><small>{{ d.cards|default:0 }} cards</small></span>
-      </a>
-      {% endfor %}
-    {% endfor %}
-    </div>
-  </aside>
+  {% include "decks/_sidebar.html" %}
 
   <section id="deckView" class="panel deckmain deck-mode-list" data-deck="{{ deck.pk }}">
     <button class="lockfab" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here" aria-label="Unlock to edit the deck here">
@@ -25,54 +13,7 @@
       <svg class="lk-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
       <span class="lk-open">Lock deck</span>
     </button>
-    {% if cover %}<div class="dhead-art" aria-hidden="true">{% card_img cover "art_crop" 0 as art %}<img src="{{ art }}" alt=""></div>{% endif %}
-    <div class="dhead">
-      <div>
-        <h1>{{ deck.name }}</h1>
-        <div class="note">
-          {% if deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{% if deck.folder %}{{ deck.folder }} · {% endif %}{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
-          {% if identity %}· <span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span>{% endif %}
-          {% if not deck.on_arena and prices.usd %}· {{ prices.usd|usd }}{% endif %}
-        </div>
-        <div class="dchips">
-          {% if check.legal %}<span class="chip ok">Legal</span>{% else %}<a class="chip bad" href="#info" data-tab-link="info">Not legal yet</a>{% endif %}
-          {% if check.bracket %}<a class="chip" href="#info" data-tab-link="info">{% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.label != deck.target_bracket|stringformat:"d" %} · cards look like {{ check.bracket.label }}{% endif %}{% else %}Looks like bracket {{ check.bracket.label }}{% endif %}</a>{% endif %}
-          {% if deck.on_arena %}
-            {% if wildcards.total %}<a class="chip bad" href="#info" data-tab-link="info">{{ wildcards.total }} to craft</a>{% elif not has_arena %}<a class="chip warn" href="{% url 'collection:arena' %}">Import your Arena collection</a>{% else %}<span class="chip ok">Every card owned on Arena</span>{% endif %}
-          {% else %}
-            {% if missing_count %}<a class="chip bad" href="?group=own" title="Group the cards by whether you own them">{{ missing_count }} not owned</a>{% endif %}
-            {% if short %}<a class="chip warn" href="#info" data-tab-link="info">{{ short|length }} short</a>{% endif %}
-            {% if not missing_count and not short %}<span class="chip ok">You own every card</span>{% endif %}
-          {% endif %}
-          {% if proxy_count %}<span class="chip">{{ proxy_count }} prox{{ proxy_count|pluralize:"y,ies" }}</span>{% endif %}
-          {% if grade %}<a class="chip g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="Scores the basics: lands, colors, jobs, answers, curve">Grade {{ grade.letter }}</a>{% endif %}
-        </div>
-      </div>
-      <div class="actions">
-        <button class="btn lockbtn" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-lock-text>Unlock</span></button>
-        <a class="btn" href="{% url 'decks:edit' deck.pk %}">Edit</a>
-        {% if deck.format.has_commander and groups.Commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}" title="What other players run with this commander (EDHREC)">Popular cards</a>{% endif %}
-        {% if deck.format.has_commander and groups.Commander %}<a class="btn" href="{% url 'decks:plan' deck.pk %}" title="What to buy and what to cut, within a budget">Plan upgrades</a>{% endif %}
-        <a class="btn" href="{% url 'decks:combos' deck.pk %}" title="Combos in this deck, and ones a card away">Combos</a>
-        {% if user.is_staff %}<a class="btn" href="{% url 'decks:ask' deck.pk %}" title="Ask Claude about this deck">Ask AI</a>{% endif %}
-        <details class="more">
-          <summary class="btn" aria-label="More">More</summary>
-          <div class="morelist">
-            <a href="{% url 'decks:upgrades' deck.pk %}">Better options you own</a>
-            <a href="{% url 'decks:history' deck.pk %}">History</a>
-            <a href="{% url 'decks:compare' %}?a={{ deck.pk }}">Compare with another deck</a>
-            <a href="{% url 'decks:settings' deck.pk %}">Settings</a>
-            <a href="{% url 'cards:search' %}?{{ find_query }}">Find cards for this deck</a>
-            <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button type="submit">Put the cards I'm missing on a wish list</button></form>
-            {% if not deck.on_arena %}<a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value history</a>{% endif %}
-            <a href="{% url 'decks:export' deck.pk 'txt' %}">Download list (.txt)</a>
-            <a href="{% url 'decks:export' deck.pk 'csv' %}">Download spreadsheet (.csv)</a>
-          </div>
-        </details>
-        {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button class="btn" type="submit" title="Make the deck match the cards your collection has in it">Update from collection</button></form>{% endif %}
-        <button class="btn primary" type="button" data-copy="#deckText" data-copied="Deck list copied"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy list</button>
-      </div>
-    </div>
+    {% include "decks/_header.html" with inpage=True %}
 
     {% if commander_choices %}
     <section class="notice pickcmd">
@@ -87,12 +28,7 @@
     </section>
     {% endif %}
 
-    <nav class="dtabs" role="tablist" aria-label="Deck">
-      <button type="button" role="tab" data-view="cards" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="12" height="17" rx="2"/><path d="M19 6v13a2 2 0 0 1-2 2H8"/></svg>Cards <small>{{ total }}</small></button>
-      <button type="button" role="tab" data-view="stats" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Stats</button>
-      <button type="button" role="tab" data-view="test" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/></svg>Test</button>
-      <button type="button" role="tab" data-view="info" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg>Info{% if not check.legal or short or wildcards.total %}<i class="tdot" title="Something needs a look"></i>{% endif %}</button>
-    </nav>
+    {% include "decks/_tabs.html" with inpage=True %}
 
     {% if not groups and not maybe %}
     <p class="muted">This deck is empty. <a href="{% url 'decks:edit' deck.pk %}">Add cards</a> or <a href="{% url 'decks:paste' %}?deck={{ deck.pk }}">paste a list</a>.</p>

@@ -1,8 +1,10 @@
 {% extends "base.html" %}
 {% load mtg %}
 {% block title %}Compare decks{% endblock %}
+{% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Compare decks</h1></div>
+<div class="pagehead"><h1>Decks</h1></div>
+{% include "decks/_dtabs.html" with at="compare" %}
 <form method="get" class="row cmpbar">
   <select name="a" aria-label="First deck" data-autosubmit><option value="">Pick a deck…</option>{% for d in decks %}<option value="{{ d.pk }}" {% if d == a %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
   <span class="muted">vs</span>

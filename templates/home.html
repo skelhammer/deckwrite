@@ -1,34 +1,73 @@
 {% extends "base.html" %}
+{% load mtg %}
 {% block title %}Home{% endblock %}
+{% block main_class %}page wide{% endblock %}
 {% block content %}
 {% if running %}
 <p class="notice">A card data sync is running: {{ running.message }}. <a href="{% url 'cards:settings' %}">See progress</a></p>
 {% elif not card_count %}
 <p class="notice warn">No card data yet. Go to <a href="{% url 'cards:settings' %}">Settings</a> and press <strong>Sync card data</strong>.</p>
 {% endif %}
-<section class="hero">
-  <h1>Find a card</h1>
-  <p class="sub">Search {{ card_count|default:0|floatformat:"0g" }} cards by name, or open the filters for text, type, tags, colors and price.</p>
-  <form class="bigsearch" action="{% url 'cards:search' %}" method="get" role="search">
-    <input type="search" name="q" placeholder="e.g. Sol Ring, Atraxa, a card you half remember" aria-label="Card name" autofocus>
-    <button class="btn primary" type="submit">Search</button>
-  </form>
-</section>
-
-<div class="stats">
-  <div class="stat"><span class="num">{{ owned_count }}</span><span class="lbl">cards in your collection</span></div>
-  <div class="stat"><span class="num">{{ deck_count }}</span><span class="lbl">deck{{ deck_count|pluralize }}</span></div>
-  <div class="stat"><span class="num">{{ card_count|default:0|floatformat:"0g" }}</span><span class="lbl">cards known</span></div>
-  <div class="stat"><span class="num">{{ printing_count|default:0|floatformat:"0g" }}</span><span class="lbl">printings</span></div>
+<div class="pagehead hometop">
+  <h1>Your decks</h1>
+  <form class="homefind" action="{% url 'cards:search' %}" method="get" role="search"><input type="search" name="q" placeholder="Find any card" aria-label="Find any card"></form>
+  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
 </div>
 
-<div class="tiles-h"><h2>Or pick a task</h2></div>
-<div class="tiles">
-  <a class="tile" href="{% url 'collection:import' %}" style="--tc:var(--G)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg></span><span><b>Import from ManaBox</b><span>Upload a collection or binder export and check the changes before saving.</span></span></a>
-  <a class="tile" href="{% url 'decks:list' %}" style="--tc:var(--U)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="13" height="17" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/></svg></span><span><b>My decks</b><span>Every deck with its cards, curve, colors and what you're missing.</span></span></a>
-  <a class="tile" href="{% url 'decks:paste' %}" style="--tc:var(--B)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="3" width="8" height="4" rx="1"/><path d="M16 5h2a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h2"/></svg></span><span><b>Paste a deck list</b><span>From Moxfield, Archidekt, MTG Arena or plain text.</span></span></a>
-  <a class="tile" href="{% url 'collection:list' %}" style="--tc:var(--gold)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 4v16"/></svg></span><span><b>My collection</b><span>Filter by binder, color, set or condition, and see what it's worth.</span></span></a>
-  <a class="tile" href="{% url 'collection:warnings' %}" style="--tc:var(--R)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4m0 4h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg></span><span><b>Cards I'm short on</b><span>Cards used in more decks than you own copies of.</span></span></a>
-  <a class="tile" href="{% url 'cards:settings' %}" style="--tc:var(--C)"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8M21 3v5h-5"/></svg></span><span><b>Update card data</b><span>New sets, prices and tags from Scryfall.</span></span></a>
+<div class="homecols">
+  <section aria-label="Your decks">
+    {% if decks %}
+    <ul class="hdecks">
+      {% for d in decks %}{% url 'decks:view' d.deck.pk as open %}
+      <li class="hdeck{% if forloop.first %} first{% endif %}">
+        <a class="hart" href="{{ open }}" tabindex="-1" aria-hidden="true">{% if d.cover %}{% card_img d.cover "art_crop" 0 as art %}<img src="{{ art }}" alt="">{% endif %}</a>
+        <div class="hbody">
+          {% if forloop.first %}<small class="hkick">Last changed</small>{% endif %}
+          <h2><a href="{{ open }}">{{ d.deck.name }}</a> <span class="pips">{% for c in d.identity %}{{ c|pip }}{% endfor %}</span></h2>
+          {% if d.commanders|length != 1 or d.commanders.0.name != d.deck.name %}<p class="note">{% for c in d.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ d.deck.format.name }}{% endfor %}</p>{% endif %}
+          {% if d.grade %}
+          <p class="hgrade g-{{ d.grade.letter }}"><b class="gletter">{{ d.grade.letter }}</b><span>{% if d.weak %}<b>Weakest: {{ d.weak.label }}</b><small>{{ d.weak.note }}</small>{% else %}<b>No weak spots</b>{% endif %}</span></p>
+          {% else %}<p class="note">No cards yet.</p>{% endif %}
+          {% if d.check and not d.check.legal or d.missing or d.wildcards.total %}<p class="dchips">
+            {% if d.check and not d.check.legal %}<a class="chip bad" href="{{ open }}#info">Not legal yet</a>{% endif %}
+            {% if d.deck.on_arena %}{% if d.wildcards.total %}<a class="chip warn" href="{{ open }}#info">{{ d.wildcards.total }} to craft</a>{% endif %}{% elif d.missing %}<a class="chip warn" href="{{ open }}?group=own">{{ d.missing }} not owned</a>{% endif %}
+          </p>{% endif %}
+          <p class="hgo"><a class="btn sm{% if forloop.first %} primary{% endif %}" href="{% url 'decks:plan' d.deck.pk %}">Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
+        </div>
+      </li>
+      {% endfor %}
+    </ul>
+    {% if deck_count > decks|length %}<p><a href="{% url 'decks:list' %}">All {{ deck_count }} decks</a></p>{% endif %}
+    {% else %}
+    <div class="notice"><p><b>No decks yet.</b> <a href="{% url 'collection:import' %}">Import your ManaBox collection</a> to bring in your binders as decks, <a href="{% url 'decks:paste' %}">paste a list</a>, or <a href="{% url 'decks:new' %}">start a new one</a>.</p></div>
+    {% endif %}
+  </section>
+
+  <aside class="homeside">
+    <section class="card-panel">
+      <h2>Collection</h2>
+      {% if owned_count %}
+      <a class="hworth" href="{% url 'collection:value' %}" title="Value history">
+        {% if worth %}<b>{{ worth.value|usd }}</b>{% endif %}
+        <span class="note">{{ owned_count }} card{{ owned_count|pluralize }}{% if change and change.amount %} · <span class="{% if change.amount > 0 %}up{% else %}down{% endif %}">{% if change.amount > 0 %}+{% else %}−{% endif %}{{ change.amount|absval|usd }}</span> since {{ change.since|date:"M j" }}{% endif %}</span>
+        {% if chart %}<svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" preserveAspectRatio="none" aria-hidden="true"><path d="{{ chart.path }}"/></svg>{% endif %}
+      </a>
+      <p class="hgo"><a class="btn sm" href="{% url 'collection:import' %}">Import</a> <a class="btn sm" href="{% url 'collection:list' %}">Browse</a></p>
+      {% else %}
+      <p class="note">Nothing here yet. Upload a ManaBox export to know what you own.</p>
+      <p class="hgo"><a class="btn sm primary" href="{% url 'collection:import' %}">Import from ManaBox</a></p>
+      {% endif %}
+    </section>
+    {% if pending or short or alerts %}
+    <section class="card-panel">
+      <h2>Needs a look</h2>
+      <ul class="hneeds">
+        {% if pending %}<li><a href="{% url 'collection:import_preview' pending.pk %}">Finish your import</a><small>{{ pending.filename|default:"Your last upload" }} hasn't been applied.</small></li>{% endif %}
+        {% if short %}<li><a href="{% url 'collection:warnings' %}">{{ short|length }} card{{ short|length|pluralize }} short</a><small>In more decks than you own copies of.</small></li>{% endif %}
+        {% for i in alerts|slice:":4" %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a><small>Dropped to {{ i.alert_price|usd }}, on {{ i.wishlist.name }}.</small></li>{% endfor %}
+      </ul>
+    </section>
+    {% endif %}
+  </aside>
 </div>
 {% endblock %}

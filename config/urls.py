@@ -4,11 +4,11 @@ from django.urls import include, path
 
 from accounts import views as account_views
 from accounts.login import GuardedLoginView
-from cards import views as card_views
 from collection import share_views
+from collection.home import home
 
 urlpatterns = [
-    path("", card_views.home, name="home"),
+    path("", home, name="home"),
     path("cards/", include("cards.urls")),
     path("collection/", include("collection.urls")),
     path("decks/", include("collection.deck_urls")),

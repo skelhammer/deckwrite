@@ -5,30 +5,44 @@
 {% block content %}
 <div class="pagehead">
   <h1>Decks</h1>
-  <div class="actions"><a class="btn" href="{% url 'decks:explore' %}">Explore precons</a> <a class="btn" href="{% url 'cards:banned' %}">Ban list</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
+  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
 </div>
+{% include "decks/_dtabs.html" with at="mine" %}
 {% if short %}
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>
 {% endif %}
 {% if rows %}
-{% if rows|length > 1 %}<input type="search" class="vfilter dfind" placeholder="Search decks: name, commander, format or folder" aria-label="Search decks" data-filter=".decklist > li">{% endif %}
+<div class="dlbar">
+  <input type="search" class="vfilter dfind" placeholder="Search decks" aria-label="Search decks: name, commander, theme, format or folder" data-filter=".dlrows > li">
+  <span class="cstools">
+    <form method="get"><select name="sort" aria-label="Sort by" data-autosubmit>{% for v, l in sorts %}<option value="{{ v }}"{% if sort == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select><noscript><button class="btn" type="submit">Sort</button></noscript></form>
+    <span class="toggle"><a href="?view=grid"{% if view == "grid" %} aria-current="true"{% endif %}>Images</a><a href="?view=list"{% if view == "list" %} aria-current="true"{% endif %}>List</a></span>
+  </span>
+</div>
 {% regroup rows by group as by_format %}
 {% for fmt in by_format %}
 <section class="dlgroup">
 <h2 class="fmt-title">{{ fmt.grouper }} · {{ fmt.list|length }}</h2>
-<ul class="decklist">
-  {% for r in fmt.list %}
-  <li data-find="{{ r.deck.name|lower }} {% for c in r.commanders %}{{ c.name|lower }} {% endfor %}{{ r.deck.format.name|lower }} {{ r.deck.folder|lower }}{% if r.deck.on_arena %} arena{% endif %}">
-    <a class="deckcard" href="{% url 'decks:view' r.deck.pk %}">
-      {% with r.cover as cover %}
-        {% if cover %}{% card_img cover "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
-      {% endwith %}
-      <span class="body">
-        <strong><span>{% if r.deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{{ r.deck.name }}</span><span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></strong>
-        <span class="muted small">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}No commander set{% endfor %}</span>
-        <span class="small">{{ r.deck.cards|default:0 }} cards · {% if r.check.legal %}<span class="ok">legal</span>{% else %}<span class="bad" title="{% for p in r.check.problems %}{% if p.level == 'bad' %}{{ p.text }}. {% endif %}{% endfor %}">not legal yet</span>{% endif %}{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% elif r.check.bracket %} · <span class="muted">looks like bracket {{ r.check.bracket.label }}</span>{% endif %}{% if r.warnings %} · <span class="warn">{{ r.warnings }} short</span>{% endif %}{% if r.deck.source_binder %} · <span class="muted" title="Its cards are in your collection">in collection</span>{% endif %}</span>
-      </span>
-    </a>
+<ul class="dlrows {% if view == 'list' %}dlines{% else %}hdecks{% endif %}">
+  {% for r in fmt.list %}{% url 'decks:view' r.deck.pk as open %}
+  <li class="hdeck" data-find="{{ r.deck.name|lower }} {% for c in r.commanders %}{{ c.name|lower }} {% endfor %}{{ r.deck.plan_theme|lower }} {{ r.deck.format.name|lower }} {{ r.deck.folder|lower }}{% if r.deck.on_arena %} arena{% endif %}">
+    <a class="hart" href="{{ open }}" tabindex="-1" aria-hidden="true">{% if r.cover %}{% card_img r.cover "art_crop" 0 as art %}<img src="{{ art }}" alt="" loading="lazy">{% endif %}</a>
+    <div class="hbody">
+      <div class="dlname">
+        <h2><a href="{{ open }}">{{ r.deck.name }}</a> <span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></h2>
+        <p class="note">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}No commander set{% endfor %}</p>
+      </div>
+      {% if r.grade %}<p class="hgrade g-{{ r.grade.letter }}"><b class="gletter">{{ r.grade.letter }}</b><span>{% if r.weak %}<b>Weakest: {{ r.weak.label }}</b><small>{{ r.weak.note }}</small>{% else %}<b>No weak spots</b>{% endif %}</span></p>{% endif %}
+      <p class="dlfacts note">{{ r.deck.cards|default:0 }} cards{% if r.price %} · {{ r.price|usd }}{% endif %}{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% elif r.check.bracket %} · looks like bracket {{ r.check.bracket.label }}{% endif %}</p>
+      {% if r.deck.on_arena or r.deck.theme_list or not r.check.legal or r.missing or r.warnings %}<p class="dchips">
+        {% if r.deck.on_arena %}<span class="badge arena">Arena</span>{% endif %}
+        {% for t in r.deck.theme_list %}<span class="chip">{{ t }}</span>{% endfor %}
+        {% if not r.check.legal %}<a class="chip bad" href="{{ open }}#info" title="{% for p in r.check.problems %}{% if p.level == 'bad' %}{{ p.text }}. {% endif %}{% endfor %}">not legal yet</a>{% endif %}
+        {% if r.missing %}<a class="chip warn" href="{{ open }}?group=own">{{ r.missing }} not owned</a>{% endif %}
+        {% if r.warnings %}<a class="chip warn" href="{{ open }}#info">{{ r.warnings }} short</a>{% endif %}
+      </p>{% endif %}
+      <p class="hgo"><a class="btn sm" href="{% url 'decks:plan' r.deck.pk %}">Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
+    </div>
   </li>
   {% endfor %}
 </ul>

@@ -1,13 +1,79 @@
-{% extends "base.html" %}
-{% block title %}{{ title }}{% endblock %}
-{% block main_class %}page narrow-wide{% endblock %}
-{% block content %}
-{% if deck %}<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</p>{% else %}<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</p>{% endif %}
-<h1>{{ title }}</h1>
-<form method="post" class="stack card-panel">
-  {% csrf_token %}
-  {{ form.as_div }}
-  <datalist id="folder-names">{% for n in folder_names %}<option value="{{ n }}">{% endfor %}</datalist>
-  <div class="row"><button class="btn primary" type="submit">Save</button>{% if deck %} <a href="{% url 'decks:delete' deck.pk %}" class="danger">Delete deck</a>{% endif %}</div>
+{% extends "decks/_frame.html" %}
+{% load mtg %}
+{% block title %}{% if deck %}{{ saved_name }}: settings{% else %}New deck{% endif %}{% endblock %}
+{% block main_class %}page {% if deck %}wide{% else %}deckset{% endif %}{% endblock %}
+{% block sheet %}{% endblock %}
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="settings" %}{% endblock %}
+{% block deck_body %}
+{% if not deck %}<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</nav>{% endif %}
+<form method="post" class="dset" data-deckset>{% csrf_token %}
+  {% if not deck %}<header class="dset-head">
+    {% if cover %}{% card_img cover "art_crop" 0 as art %}<img src="{{ art }}" alt="" data-cover-art data-auto="{{ art }}">{% endif %}
+    <div><small>{% if deck %}Deck settings{% else %}New deck{% endif %}</small>
+    <h1 data-name-echo data-empty="Name your deck">{{ form.name.value|default:"Name your deck" }}</h1></div>
+  </header>{% endif %}
+  {% if form.errors %}<div class="notice warn"><p>Something needs fixing below. Nothing is saved yet.</p></div>{% endif %}
+
+  <section class="card-panel">
+    <h2>Basics</h2>
+    <div class="dset-row">
+      <label class="grow2">Name {{ form.name }}{{ form.name.errors }}</label>
+      <label>Folder {{ form.folder }}{{ form.folder.errors }}</label>
+    </div>
+    <div class="dset-row">
+      <label>Format <select name="format" id="id_format">{% for x in formats %}<option value="{{ x.f.pk }}" {% if x.on %}selected{% endif %}>{{ x.f.name }}{% if x.f.arena_only %} (Arena only){% endif %}</option>{% endfor %}</select>{{ form.format.errors }}</label>
+      <fieldset><legend>Played on</legend><div class="pickseg">{% for p in platforms %}<label><input type="radio" name="platform" value="{{ p.value }}" {% if p.on %}checked{% endif %}><span>{{ p.label }}</span></label>{% endfor %}</div>{{ form.platform.errors }}</fieldset>
+    </div>
+    <datalist id="folder-names">{% for n in folder_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    {% if deck.source_binder %}<p class="note">Its cards are in the “{{ deck.source_binder }}” binder. Renaming the deck renames the binder too.</p>{% endif %}
+  </section>
+
+  <section class="card-panel">
+    <h2>Themes</h2>
+    <p class="note">What the deck is about, up to four. The upgrade planner builds toward them, and Ask AI is told about them. Leave it empty and the planner guesses from the cards.</p>
+    <label class="dset-theme">Add a theme {{ form.theme }}{{ form.theme.errors }}</label>
+    <datalist id="theme-names">{% for n in theme_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    {% if theme_ideas %}<div class="planthemes"><span class="note">Popular with {% for c in commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
+      {% for t in theme_ideas %}<button class="popchip" type="button" data-set-field="theme" data-value="{{ t.name }}" title="{{ t.count }} decks on EDHREC" aria-pressed="{% if t.name in deck.theme_list %}true{% else %}false{% endif %}">{{ t.name }}</button>{% endfor %}</div>{% endif %}
+  </section>
+
+  <section class="card-panel">
+    <h2>Power level</h2>
+    <p class="note">The Commander bracket you're aiming for. The app warns when the cards go over it, and the planner stays inside it.</p>
+    <div class="brackets" role="radiogroup" aria-label="Target bracket">
+      <label><input type="radio" name="target_bracket" value="" {% if not form.target_bracket.value %}checked{% endif %}><span><b>Not set</b><small>No target. The planner assumes 3.</small></span></label>
+      {% for b in brackets %}<label><input type="radio" name="target_bracket" value="{{ b.n }}" {% if b.on %}checked{% endif %}><span><b><i>{{ b.n }}</i> {{ b.name }}</b><small>{{ b.text }}</small></span></label>{% endfor %}
+    </div>{{ form.target_bracket.errors }}
+  </section>
+
+  <section class="card-panel">
+    <h2>Upgrades</h2>
+    <div class="dset-row">
+      <label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}{{ form.upgrade_budget.errors }}</label>
+      <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}{{ form.per_card_cap.errors }}</label>
+    </div>
+    {% if deck and commanders %}<p class="note"><a href="{% url 'decks:plan' deck.pk %}">Open the upgrade plan</a> to see what they buy. Save here first.</p>{% endif %}
+  </section>
+
+  {% if covers %}
+  <section class="card-panel">
+    <h2>Cover art</h2>
+    <label class="dset-find">Find a card <input type="search" data-cover-find placeholder="Type a name" autocomplete="off"></label>
+    <div class="covers" role="radiogroup" aria-label="Cover art">
+      <label data-name=""><input type="radio" name="cover_card" value="" {% if cover_auto %}checked{% endif %}><span class="auto">Automatic</span><small>The commander</small></label>
+      {% for c in covers %}<label data-name="{{ c.card.name|lower }}"><input type="radio" name="cover_card" value="{{ c.card.pk }}" {% if c.on %}checked{% endif %}>{% card_img c.printing "normal" as src %}<img src="{{ src }}" alt="" loading="lazy"><small>{{ c.card.name }}</small></label>{% endfor %}
+    </div>{{ form.cover_card.errors }}
+  </section>
+  {% endif %}
+
+  <section class="card-panel">
+    <h2>Notes</h2>
+    <label class="dset-notes"><span class="vh">Notes</span>{{ form.notes }}{{ form.notes.errors }}</label>
+  </section>
+
+  <div class="dset-save"><span data-dirty hidden>Unsaved changes</span>
+    <a class="btn" href="{% if deck %}{% url 'decks:view' deck.pk %}{% else %}{% url 'decks:list' %}{% endif %}">Cancel</a>
+    <button class="btn primary" type="submit">{% if deck %}Save{% else %}Create deck{% endif %}</button></div>
 </form>
+{% if deck %}<section class="card-panel dset-danger"><div><h2>Delete this deck</h2><p class="note">Your collection stays as it is. You'll be asked to confirm.</p></div><a class="btn danger" href="{% url 'decks:delete' deck.pk %}">Delete deck</a></section>{% endif %}
 {% endblock %}

@@ -24,28 +24,33 @@ from .templatetags.mtg import card_img
 PAGE_SIZE = 60
 
 
-def home(request):
-    return render(
-        request,
-        "home.html",
-        {
-            "card_count": Card.objects.count(),
-            "printing_count": Printing.objects.count(),
-            "owned_count": OwnedCopy.objects.filter(owner=request.user).aggregate(n=Sum("quantity"))["n"] or 0,
-            "deck_count": Deck.objects.filter(owner=request.user).count(),
-            "running": running_sync(),
-        },
-    )
-
-
 def newest_owned(owner):
     """The release date of the newest printing in the collection: "new cards" are the ones after it."""
     return OwnedCopy.objects.filter(owner=owner).aggregate(d=Max("printing__released_at"))["d"]
 
 
+def _type_hint(form, query):
+    """A name search for a creature type ("vampire") mostly means the type: offer it."""
+    from collection.themes import creature_kinds, plural
+
+    word = form.cleaned_data["q"].strip().lower()
+    if not word or form.cleaned_data["type"]:
+        return None
+    kind = creature_kinds().get(word) or creature_kinds().get(plural(word.title()).lower())
+    if not kind:
+        return None
+    query = query.copy()
+    query.pop("q", None)
+    query.pop("sort", None)
+    query["type"] = kind
+    return {"kind": kind, "query": query.urlencode()}
+
+
 def search(request):
     form = CardSearchForm(request.GET or None, owner=request.user)
-    page, owned = None, {}
+    query = request.GET.copy()
+    query.pop("page", None)
+    page, owned, chips, hint = None, {}, [], None
     if form.is_bound and form.is_valid() and form.has_criteria():
         paginator = Paginator(search_cards(form.cleaned_data, owner=request.user), PAGE_SIZE)
         page = paginator.get_page(request.GET.get("page"))
@@ -54,22 +59,29 @@ def search(request):
             .values_list("printing__card")
             .annotate(n=Sum("quantity"))
         )
-    query = request.GET.copy()
-    query.pop("page", None)
-    return render(
-        request,
-        "cards/search.html",
-        {
-            "form": form,
-            "page": page,
-            "owned": owned,
-            "query": query.urlencode(),
-            "view": "list" if request.GET.get("view") == "list" else "grid",
-            "tag_options": popular_tags(),
-            "newest_owned": newest_owned(request.user),
-            "saved": list(SavedSearch.objects.filter(owner=request.user)),
-        },
-    )
+        for key, label in form.active():
+            rest = query.copy()
+            rest.pop(key, None)
+            chips.append({"label": label, "query": rest.urlencode()})
+        hint = _type_hint(form, query)
+    context = {
+        "form": form,
+        "page": page,
+        "owned": owned,
+        "chips": chips,
+        "hint": hint,
+        "query": query.urlencode(),
+        "view": "list" if request.GET.get("view") == "list" else "grid",
+        "tag_options": popular_tags(),
+        "newest_owned": newest_owned(request.user),
+        "saved": list(SavedSearch.objects.filter(owner=request.user)),
+    }
+    if page is None:
+        context["decks"] = [
+            {"deck": d, "cover": d.cover_printing()}
+            for d in Deck.objects.filter(owner=request.user).order_by("-updated_at")[:12]
+        ]
+    return render(request, "cards/search.html", context)
 
 
 def banlist(request):

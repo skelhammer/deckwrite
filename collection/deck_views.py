@@ -15,7 +15,7 @@ from django.views.decorators.http import require_POST
 from cards.models import COLORS, Card, Printing
 from cards.templatetags.mtg import card_img
 
-from . import decklist, history, importing, ownership, rules
+from . import decklist, history, importing, ownership, rules, themes
 from .grade import grade as deck_grade
 from .mana import mana_check
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
@@ -171,38 +171,93 @@ def _get_deck(request, pk):
     return get_object_or_404(Deck.objects.select_related("format"), pk=pk, owner=request.user)
 
 
+def deck_card(deck):
+    """A deck's grade, the job it scores worst on and its price, for its card on the home and Decks pages."""
+    statuses = ownership.slot_statuses(deck)
+    groups = grouped_slots(deck, statuses)
+    mark_foils(deck, groups)
+    slots = [s for g in groups.values() for s in g]
+    identity = deck_identity(deck)
+    checks = deck_check(deck, groups)
+    grade = deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana_check(deck, slots, identity)) if slots else None
+    weak = max(grade["parts"], key=lambda p: p["max"] - p["points"], default=None) if grade else None
+    if weak and weak["max"] - weak["points"] < 1:
+        weak = None
+    return {
+        "deck": deck, "cover": deck.cover_printing(), "identity": identity, "commanders": deck.commanders(), "grade": grade, "weak": weak,
+        "check": checks["check"], "missing": sum(s.status == "missing" for s in statuses.values()),
+        "wildcards": arena.wildcards(deck, statuses) if deck.on_arena else None,
+        "price": None if deck.on_arena else deck_page.deck_prices(groups)["usd"],
+    }
+
+
+DECK_SORTS = {
+    "name": ("Name", lambda r: r["deck"].name.lower()),
+    "changed": ("Last changed", lambda r: -r["deck"].updated_at.timestamp()),
+    "grade": ("Needs work first", lambda r: r["grade"]["score"] if r["grade"] else -1),
+    "price": ("Price, highest first", lambda r: -(r["price"] or 0)),
+}
+
+
 def deck_list(request):
-    decks = (
-        Deck.objects.filter(owner=request.user)
-        .select_related("format")
-        .annotate(cards=Sum("slots__quantity", filter=PLAYED), slot_count=Count("slots", filter=PLAYED))
-        .prefetch_related("slots__card__default_printing", "slots__preferred_printing")
-        .order_by("format__name", "name")
-    )
+    decks = Deck.objects.filter(owner=request.user).select_related("format").annotate(cards=Sum("slots__quantity", filter=PLAYED))
     short = ownership.overcommitted(request.user)
     short_by_deck = {}
     for item in short:
         for deck_id, _name, _n in item.decks:
             short_by_deck[deck_id] = short_by_deck.get(deck_id, 0) + 1
-    rows = []
-    for d in decks:
-        commanders = [s.card for s in d.slots.all() if s.board == DeckSlot.Board.COMMANDER]
-        colors = set().union(*(c.color_identity for c in commanders)) if commanders else set()
-        check = rules.check_deck(d, list(d.slots.all()))
-        rows.append(
-            {
-                "group": deck_group(d)[1],
-                "group_key": deck_group(d)[0],
-                "check": check,
-                "deck": d,
-                "commanders": commanders,
-                "cover": d.cover_printing(),
-                "identity": [c for c in COLORS if c in colors],
-                "warnings": short_by_deck.get(d.pk, 0),
-            }
-        )
-    rows.sort(key=lambda r: (r["group_key"], r["deck"].name.lower()))
-    return render(request, "decks/list.html", {"rows": rows, "short": short})
+    rows = [
+        {**deck_card(d), "group": deck_group(d)[1], "group_key": deck_group(d)[0], "warnings": short_by_deck.get(d.pk, 0)}
+        for d in decks
+    ]
+    # The order and the look stick for the session.
+    sort = request.GET.get("sort") or request.session.get("decks_sort")
+    sort = sort if sort in DECK_SORTS else "name"
+    view = "list" if (request.GET.get("view") or request.session.get("decks_view")) == "list" else "grid"
+    request.session["decks_sort"], request.session["decks_view"] = sort, view
+    rows.sort(key=lambda r: (r["group_key"], DECK_SORTS[sort][1](r), r["deck"].name.lower()))
+    return render(request, "decks/list.html", {
+        "rows": rows, "short": short, "sort": sort, "view": view, "sorts": [(k, label) for k, (label, _) in DECK_SORTS.items()],
+    })
+
+
+# Wizards' Commander brackets, in short.
+BRACKETS = [
+    (1, "Exhibition", "Theme over power. Long, relaxed games."),
+    (2, "Core", "About as strong as a current precon."),
+    (3, "Upgraded", "Stronger than a precon. Up to 3 Game Changers."),
+    (4, "Optimized", "As strong as you can make it. No limits."),
+    (5, "cEDH", "Built for competitive tables."),
+]
+
+
+def _deck_form(request, form, deck=None):
+    """The settings page of a deck, or the page for a new one."""
+    chosen = {name: str(form[name].value() or "") for name in ("target_bracket", "platform", "format")}
+    context = {
+        "form": form, "deck": deck, "folder_names": folder_names(request.user), "theme_names": themes.all_names(),
+        "brackets": [{"n": n, "name": name, "text": text, "on": chosen["target_bracket"] == str(n)} for n, name, text in BRACKETS],
+        "platforms": [{"value": v, "label": label, "on": (chosen["platform"] or Deck.Platform.PAPER) == v} for v, label in Deck.Platform.choices],
+        "formats": [{"f": f, "on": chosen["format"] == str(f.pk)} for f in FormatProfile.objects.all()],
+    }
+    if deck:
+        slots = list(deck.slots.select_related("card", "card__default_printing", "preferred_printing"))
+        cover = str(form["cover_card"].value() or "")
+        order = {DeckSlot.Board.COMMANDER: 0}
+        slots.sort(key=lambda s: (order.get(s.board, 1), "Legendary" not in s.card.type_line, s.card.name))
+        covers, seen = [], set()
+        for s in slots:
+            printing = s.preferred_printing or s.card.default_printing
+            if s.card_id not in seen and printing and printing.images and not s.card.is_basic_land:
+                seen.add(s.card_id)
+                covers.append({"card": s.card, "printing": printing, "on": cover == str(s.card_id)})
+        commanders = [s.card for s in slots if s.board == DeckSlot.Board.COMMANDER]
+        context |= {
+            "covers": covers, "cover_auto": not any(c["on"] for c in covers), "cover": Deck.objects.get(pk=deck.pk).cover_printing(),
+            "saved_name": Deck.objects.values_list("name", flat=True).get(pk=deck.pk), "commanders": commanders,
+            "theme_ideas": themes.for_commander([c.name for c in commanders])[:14] if commanders else [],
+        }
+    return render(request, "decks/form.html", context)
 
 
 def deck_new(request):
@@ -213,7 +268,7 @@ def deck_new(request):
         deck.save()
         messages.success(request, f"Created {deck.name}. Add cards below or paste a list.")
         return redirect("decks:edit", pk=deck.pk)
-    return render(request, "decks/form.html", {"form": form, "title": "New deck", "folder_names": folder_names(request.user)})
+    return _deck_form(request, form)
 
 
 def deck_settings(request, pk):
@@ -226,7 +281,7 @@ def deck_settings(request, pk):
         if problem:
             messages.warning(request, problem)
         return redirect("decks:view", pk=deck.pk)
-    return render(request, "decks/form.html", {"form": form, "title": f"{deck.name}: settings", "deck": deck, "folder_names": folder_names(request.user)})
+    return _deck_form(request, form, deck)
 
 
 def deck_delete(request, pk):
@@ -282,15 +337,7 @@ def commander_choices(deck, groups):
 
 def find_query(deck):
     """Search filters for cards this deck could play: its colors and format, not already in it."""
-    from urllib.parse import urlencode
-
-    from cards.search import FORMAT_CHOICES
-
-    known = {key for key, _ in FORMAT_CHOICES}
-    params = [("format", deck.format.legality_key if deck.format.legality_key in known else ""),
-              ("not_in", deck.pk), ("sort", "popular"), ("arena", "on" if deck.on_arena else "")]
-    params += [("colors", c) for c in deck_identity(deck)]
-    return urlencode([(k, v) for k, v in params if v != ""])
+    return f"deck={deck.pk}&sort=popular"
 
 
 def deck_check(deck, groups):
@@ -343,14 +390,40 @@ def deck_check(deck, groups):
     }
 
 
-def deck_view(request, pk):
-    deck = _get_deck(request, pk)
-    statuses = ownership.slot_statuses(deck)
-    groups = grouped_slots(deck, statuses)
+def mark_foils(deck, groups):
+    """Set each slot's ``foil``, which its price goes by. Returns the deck's foils by card."""
     foils = deck_foils(deck)
     for slots in groups.values():
         for slot in slots:
             slot.foil = slot.finish if slot.finish != Finish.NONFOIL else foils.get(slot.card_id, "")
+    return foils
+
+
+def deck_header(deck):
+    """The facts in a deck's header, for the pages around the deck page (templates/decks/_frame.html)."""
+    statuses = ownership.slot_statuses(deck)
+    groups = grouped_slots(deck, statuses)
+    mark_foils(deck, groups)
+    states = [s.status for s in statuses.values()]
+    checks = deck_check(deck, groups)
+    identity = deck_identity(deck)
+    mana = mana_check(deck, [s for g in groups.values() for s in g], identity)
+    return {
+        "sidebar": deck_sidebar(deck.owner), "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
+        "identity": identity, "prices": deck_page.deck_prices(groups), "check": checks["check"], "find_query": checks["find_query"],
+        "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana), "cover": deck.cover_printing(),
+        "missing_count": states.count("missing"), "proxy_count": states.count("proxy"),
+        "short": [] if deck.on_arena else ownership.overcommitted(deck.owner, deck),
+        "wildcards": arena.wildcards(deck, statuses) if deck.on_arena else None,
+        "has_arena": deck.on_arena and arena.has_collection(deck.owner), "text": deck_text(groups),
+    }
+
+
+def deck_view(request, pk):
+    deck = _get_deck(request, pk)
+    statuses = ownership.slot_statuses(deck)
+    groups = grouped_slots(deck, statuses)
+    foils = mark_foils(deck, groups)
     counts = {k: sum(s.quantity for s in v) for k, v in groups.items()}
     states = [s.status for s in statuses.values()]
     checks = deck_check(deck, groups)

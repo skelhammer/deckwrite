@@ -1,8 +1,9 @@
-{% extends "base.html" %}
+{% extends "decks/_frame.html" %}
 {% load mtg %}
 {% block title %}{{ deck.name }}: better options{% endblock %}
-{% block content %}
-<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
+{% block deck_body %}
+{% include "decks/_upgrade_nav.html" with sub="owned" %}
 <div class="pagehead"><div><h1>Better options from your collection</h1>
 <p class="note">Cards you own that do the same job (ramp, card draw, removal…) for the same mana or less, and that far more Commander decks play (EDHREC rank). Popularity isn't everything: read both cards before swapping.</p></div></div>
 <div class="seg popseg" role="group" aria-label="Which cards">

@@ -1,0 +1,46 @@
+{% load mtg %}{% comment %}A deck's art, name, facts and buttons: on the deck page (inpage) and around its other pages (_frame.html).{% endcomment %}
+    {% if cover %}<div class="dhead-art" aria-hidden="true">{% card_img cover "art_crop" 0 as art %}<img src="{{ art }}" alt=""></div>{% endif %}
+    <div class="dhead">
+      <div>
+        <h1>{{ deck.name }}</h1>
+        <div class="note">
+          {% if deck.on_arena %}<span class="badge arena">Arena</span> {% endif %}{% if deck.folder %}{{ deck.folder }} · {% endif %}{{ deck.format.name }} · {{ total }}{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards
+          {% if identity %}· <span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span>{% endif %}
+          {% if not deck.on_arena and prices.usd %}· {{ prices.usd|usd }}{% endif %}
+        </div>
+        <div class="dchips">
+          {% for t in deck.theme_list %}<a class="chip" href="{% url 'decks:settings' deck.pk %}" title="A theme of this deck">{{ t }}</a>{% endfor %}
+          {% if check.legal %}<span class="chip ok">Legal</span>{% else %}<a class="chip bad" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">Not legal yet</a>{% endif %}
+          {% if check.bracket %}<a class="chip" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">{% if deck.target_bracket %}Bracket {{ deck.target_bracket }}{% if check.bracket.label != deck.target_bracket|stringformat:"d" %} · cards look like {{ check.bracket.label }}{% endif %}{% else %}Looks like bracket {{ check.bracket.label }}{% endif %}</a>{% endif %}
+          {% if deck.on_arena %}
+            {% if wildcards.total %}<a class="chip bad" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">{{ wildcards.total }} to craft</a>{% elif not has_arena %}<a class="chip warn" href="{% url 'collection:arena' %}">Import your Arena collection</a>{% else %}<span class="chip ok">Every card owned on Arena</span>{% endif %}
+          {% else %}
+            {% if missing_count %}<a class="chip bad" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}?group=own" title="Group the cards by whether you own them">{{ missing_count }} not owned</a>{% endif %}
+            {% if short %}<a class="chip warn" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#info" data-tab-link="info">{{ short|length }} short</a>{% endif %}
+            {% if not missing_count and not short %}<span class="chip ok">You own every card</span>{% endif %}
+          {% endif %}
+          {% if proxy_count %}<span class="chip">{{ proxy_count }} prox{{ proxy_count|pluralize:"y,ies" }}</span>{% endif %}
+          {% if grade %}<a class="chip g-{{ grade.letter }}" href="{% if not inpage %}{% url 'decks:view' deck.pk %}{% endif %}#stats" data-tab-link="stats" title="Scores the basics: lands, colors, jobs, answers, curve">Grade {{ grade.letter }}</a>{% endif %}
+        </div>
+      </div>
+      <div class="actions">
+        {% if inpage %}<button class="btn lockbtn" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-lock-text>Unlock</span></button>{% else %}<a class="btn" href="{% url 'decks:view' deck.pk %}" data-unlock="{{ deck.pk }}" title="Unlock to edit the deck's cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Unlock</a>{% endif %}
+        <details class="more">
+          <summary class="btn" aria-label="More">More</summary>
+          <div class="morelist">
+            <a href="{% url 'decks:edit' deck.pk %}">Edit cards</a>
+            <button type="button" data-copy="#deckText" data-copied="Deck list copied">Copy list</button>
+            {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button type="submit" title="Make the deck match the cards your collection has in it">Update from collection</button></form>{% endif %}
+            <hr>
+            <a href="{% url 'decks:history' deck.pk %}">History</a>
+            <a href="{% url 'decks:compare' %}?a={{ deck.pk }}">Compare with another deck</a>
+            <hr>
+            <a href="{% url 'cards:search' %}?{{ find_query }}">Find cards for this deck</a>
+            <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button type="submit">Put the cards I'm missing on a wish list</button></form>
+            {% if not deck.on_arena %}<a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value history</a>{% endif %}
+            <a href="{% url 'decks:export' deck.pk 'txt' %}">Download list (.txt)</a>
+            <a href="{% url 'decks:export' deck.pk 'csv' %}">Download spreadsheet (.csv)</a>
+          </div>
+        </details>
+      </div>
+    </div>

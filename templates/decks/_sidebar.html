@@ -1,0 +1,14 @@
+  <aside class="list-col" aria-label="Your decks">
+    <div class="lhd"><h2>Decks</h2><a class="btn sm primary" href="{% url 'decks:new' %}">+ New</a></div>
+    <div class="ditems">
+    {% for fmt, decks in sidebar.items %}
+      <div class="fmt-h"><span>{{ fmt }}</span><span>{{ decks|length }}</span></div>
+      {% for d in decks %}
+      <a class="ditem" href="{% url 'decks:view' d.pk %}"{% if d.pk == deck.pk %} aria-current="page"{% endif %}>
+        <span class="dpips" aria-hidden="true">{% for c in d.identity %}<i style="background:var(--{{ c }})"></i>{% empty %}<i style="background:var(--C)"></i>{% endfor %}</span>
+        <span><b>{{ d.name }}</b><small>{{ d.cards|default:0 }} cards</small></span>
+      </a>
+      {% endfor %}
+    {% endfor %}
+    </div>
+  </aside>

@@ -86,7 +86,8 @@ class PageTests(LoadedTestCase):
 
     def test_home(self):
         response = self.client.get(reverse("home"))
-        self.assertContains(response, "cards known")
+        self.assertContains(response, "No decks yet")
+        self.assertContains(response, "Import from ManaBox")
 
     def test_search_page_grid_and_list(self):
         response = self.client.get(reverse("cards:search"), {"q": "bolt"})
@@ -94,6 +95,15 @@ class PageTests(LoadedTestCase):
         self.assertContains(response, reverse("cards:image", args=[Card.objects.get(name="Test Bolt").default_printing_id, "normal", 0]))
         response = self.client.get(reverse("cards:search"), {"q": "bolt", "view": "list"})
         self.assertContains(response, "$0.50")
+
+    def test_search_start_page_and_filter_chips(self):
+        start = self.client.get(reverse("cards:search"))
+        self.assertContains(start, "Find cards that do a job")
+        response = self.client.get(reverse("cards:search"), {"q": "test", "type": "instant", "mv_max": "0", "sort": "name"})
+        self.assertContains(response, "Type: instant")
+        self.assertContains(response, "Mana value 0 or less")
+        self.assertContains(response, 'name="mv_max" min="0" step="1" value="0"')
+        self.assertIn({"label": "Type: instant", "query": "q=test&mv_max=0&sort=name"}, response.context["chips"])
 
     def test_search_page_shows_tag_error(self):
         response = self.client.get(reverse("cards:search"), {"tag": "nope-nope"})

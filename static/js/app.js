@@ -17,8 +17,8 @@
   }
 
   /* ---- motion: pictures fade in once loaded, lists rise in order, cards tilt toward the pointer ---- */
-  const FADE = ".pimg img, .cardgrid li > a img, .mimg img, .vthumb img, .binder img, .deckcard img, .arthero img, .cmdopt img, .cardpeek img, .dhead-art img";
-  const RISE = [".pgroups", ".cardgrid", ".decklist", ".binders", ".tiles", ".versions", ".cmdpick", ".stats"];
+  const FADE = ".pimg img, .cardgrid li > a img, .mimg img, .vthumb img, .binder img, .deckcard img, .arthero img, .cmdopt img, .cardpeek img, .dhead-art img, .hart img";
+  const RISE = [".pgroups", ".cardgrid", ".decklist", ".binders", ".hdecks", ".versions", ".cmdpick", ".stats"];
   function reveal(img) {
     if (img.classList.contains("in")) return;
     const done = () => img.classList.add("in");
@@ -288,6 +288,12 @@
     });
   }
   bindCards(document);
+  /* Unlock, on a deck's other pages: opens the deck page already unlocked. */
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("[data-unlock]");
+    if (a) store.set("deckEdit:" + a.dataset.unlock, "1");
+  });
+
   /* Copy buttons: data-copy names the element whose text (or value) to copy. Over plain http
      (a phone on the home network) the clipboard API is off, so copy through a hidden text box. */
   function copyText(text, done) {
@@ -531,6 +537,56 @@
     $$(".suggest-list").forEach(l => { if (!l.closest(".suggest").contains(e.target)) l.hidden = true; });
   });
 
+  /* Search pages: results follow the filters as they change. Without script they're plain forms. */
+  if (window.fetch && window.DOMParser && window.AbortController) {
+    let timer, request;
+    const searchOf = el => el.form && el.form.matches("form[data-livesearch]") ? el.form : null;
+    const run = async (search, reload) => {
+      clearTimeout(timer);
+      if (request) request.abort();
+      const mine = request = new AbortController();
+      const params = new URLSearchParams();
+      new FormData(search).forEach((v, k) => { if (String(v).trim()) params.append(k, v); });
+      const url = location.pathname + "?" + params, box = $(search.dataset.livesearch);
+      if (reload) { location.href = url; return; }
+      box.classList.add("busy");
+      try {
+        const r = await fetch(url, { credentials: "same-origin", signal: mine.signal });
+        const next = new DOMParser().parseFromString(await r.text(), "text/html").querySelector(search.dataset.livesearch);
+        if (!r.ok || !next) throw new Error(r.status);
+        const sorting = document.activeElement && document.activeElement.name === "sort";
+        box.replaceWith(next);
+        wire(next);
+        history.replaceState(null, "", url);
+        if (sorting) { const again = $("select[name=sort]", next); if (again) again.focus({ preventScroll: true }); }
+      } catch (err) {
+        if (err.name !== "AbortError") location.href = url;
+      }
+    };
+    document.addEventListener("input", e => {
+      const search = searchOf(e.target);
+      if (search && e.target.matches("input:not([type=checkbox])")) { clearTimeout(timer); timer = setTimeout(() => run(search), 400); }
+    });
+    document.addEventListener("change", e => {
+      const search = searchOf(e.target);
+      if (search && e.target.matches("select, [type=checkbox]")) run(search, e.target.hasAttribute("data-reload"));
+    });
+    document.addEventListener("submit", e => {
+      if (!e.target.matches("form[data-livesearch]")) return;
+      e.preventDefault();
+      run(e.target);
+      if (matchMedia("(max-width: 900px)").matches) showFilters(e.target, false);
+    });
+  }
+  function showFilters(search, open) {
+    search.classList.toggle("open", open);
+    $("[data-csfilter]", search).setAttribute("aria-expanded", search.classList.contains("open"));
+  }
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-csfilter]");
+    if (b) showFilters(b.form);
+  });
+
   window.addEventListener("popstate", () => location.reload());  // pages swapped in place have no history of their own
 
   /* Set up what a freshly swapped-in part of the page needs. */
@@ -538,7 +594,41 @@
     bindCards(root);
     countPicked();
     initDeck();
+    if (window.mtgCharts) window.mtgCharts(root);
   }
+
+  /* Tab rows marked data-inplace swap the page's content without loading a new page. */
+  let tabRequest;
+  document.addEventListener("click", async e => {
+    const a = e.target.closest && e.target.closest("[data-inplace] a");
+    if (!a || e.defaultPrevented || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !window.fetch || !window.DOMParser) return;
+    e.preventDefault();
+    if (tabRequest) tabRequest.abort();
+    const mine = tabRequest = new AbortController();
+    $$("a", a.closest("[data-inplace]")).forEach(x => x === a ? x.setAttribute("aria-current", "page") : x.removeAttribute("aria-current"));
+    try {
+      const r = await fetch(a.href, { credentials: "same-origin", signal: mine.signal });
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html"), next = doc.querySelector("main");
+      // A page that refreshes itself (an answer on its way) needs a real load.
+      if (!r.ok || !next || !$("[data-inplace]", next) || doc.querySelector("meta[http-equiv=refresh]")) throw new Error(r.status);
+      $("main").replaceWith(next);
+      document.title = doc.title;
+      history.pushState(null, "", r.url);
+      wire(next);
+      const now = $("[data-inplace] [aria-current]", next);
+      if (now) now.focus({ preventScroll: true });
+    } catch (err) {
+      if (err.name !== "AbortError") location.href = a.href;
+    }
+  });
+
+  /* Import: choosing or dropping a file uploads it right away. */
+  document.addEventListener("change", e => {
+    const form = e.target.closest && e.target.closest("[data-dropform]");
+    if (!form || !e.target.files || !e.target.files.length) return;
+    $("[data-dropname]", form).textContent = "Reading " + e.target.files[0].name + "…";
+    form.requestSubmit();
+  });
 
   /* ---- deck view: tabs (Cards, Stats, Test, Info), card display modes, highlights, editing ---- */
   let deckListeners = null;  // page-wide listeners of the current deck page, dropped when an edit swaps it out
@@ -861,7 +951,7 @@ document.addEventListener("click", e => {
 });
 
 // Line charts: a crosshair snaps to the nearest point and a tooltip shows its date and value.
-document.querySelectorAll("[data-linechart]").forEach(fig => {
+window.mtgCharts = root => root.querySelectorAll("[data-linechart]").forEach(fig => {
   const plot = fig.querySelector(".plot"), svg = plot.querySelector("svg");
   const data = JSON.parse(fig.querySelector("script[type='application/json']").textContent);
   const cross = svg.querySelector(".cross"), dot = plot.querySelector(".dot.hover"), tip = plot.querySelector(".charttip");
@@ -885,12 +975,116 @@ document.querySelectorAll("[data-linechart]").forEach(fig => {
   });
   plot.addEventListener("pointerleave", hide);
 });
+window.mtgCharts(document);
 
 // Upgrade plan: the total follows the ticked swaps.
 document.addEventListener("change", (e) => {
-  if (!e.target.matches('.plan input[name="swap"]')) return;
+  if (!e.target.matches('.plan .planpick input')) return;
   const total = document.querySelector("[data-plan-total]");
-  const buys = [...document.querySelectorAll('.plan input[name="swap"][data-buy]:checked')];
+  const buys = [...document.querySelectorAll('.plan .planpick input[data-buy]:checked')];
   const cost = buys.reduce((sum, b) => sum + Number(b.dataset.price || 0), 0);
   total.textContent = total.textContent.includes("craft") ? `${buys.length} to craft` : `${buys.length} to buy, about $${cost.toFixed(2)}`;
 });
+
+// A text field holding several values with commas between them, shown as tags. Works as plain text without this.
+document.querySelectorAll("input[data-tokens]").forEach((field) => {
+  const max = Number(field.dataset.tokens), box = document.createElement("span"), add = document.createElement("input");
+  const list = document.getElementById(field.getAttribute("list"));
+  const names = new Map([...(list ? list.options : [])].map((o) => [o.value.toLowerCase(), o.value]));
+  const values = () => field.value.split(",").map((v) => v.trim()).filter(Boolean);
+  const draw = () => {
+    const now = values();
+    box.querySelectorAll("button").forEach((b) => b.remove());
+    now.forEach((v) => {
+      const b = document.createElement("button");
+      b.type = "button"; b.textContent = v; b.title = `Remove ${v}`; b.setAttribute("aria-label", `Remove ${v}`);
+      b.addEventListener("click", (e) => { e.preventDefault(); field.toggleToken(v); add.focus(); });
+      box.insertBefore(b, add);
+    });
+    add.placeholder = now.length ? "Add another" : field.placeholder;
+    add.hidden = now.length >= max;
+  };
+  const save = (now) => { field.value = now.join(", "); draw(); field.dispatchEvent(new Event("input", { bubbles: true })); };
+  // Returns false when there is no room for another.
+  field.toggleToken = (v) => {
+    const now = values(), at = now.findIndex((x) => x.toLowerCase() === v.toLowerCase());
+    if (at < 0 && now.length >= max) return false;
+    save(at < 0 ? [...now, v] : now.filter((_, i) => i !== at));
+    return true;
+  };
+  const take = () => {
+    const parts = add.value.split(",").map((v) => v.trim()).filter(Boolean);
+    add.value = "";
+    const now = values();
+    parts.map((p) => names.get(p.toLowerCase()) || p).forEach((p) => {
+      if (now.length < max && !now.some((x) => x.toLowerCase() === p.toLowerCase())) now.push(p);
+    });
+    if (parts.length) save(now);
+  };
+  box.className = "tagbox";
+  add.type = "text"; add.autocomplete = "off"; add.setAttribute("list", field.getAttribute("list")); add.setAttribute("aria-label", "Add a theme");
+  // Its label must point at the box to type in, or a click on the label would press the first tag's remove button.
+  add.id = `${field.id}_add`;
+  const label = field.closest("label");
+  if (label) label.htmlFor = add.id;
+  field.before(box); field.type = "hidden"; box.append(add, field);
+  add.addEventListener("input", (e) => {
+    e.stopPropagation();
+    // Picked from the list (not typed letter by letter), or finished with a comma.
+    if (add.value.includes(",") || ((!e.inputType || e.inputType === "insertReplacementText") && names.has(add.value.trim().toLowerCase()))) take();
+  });
+  add.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && add.value.trim()) { e.preventDefault(); take(); }
+    if (e.key === "Backspace" && !add.value && values().length) field.toggleToken(values().at(-1));
+  });
+  add.addEventListener("change", take);
+  field.form.addEventListener("submit", take, true);
+  draw();
+});
+
+// Upgrade plan: a theme button adds or removes that theme, a commander button fills it in; both update the plan.
+document.addEventListener("click", (e) => {
+  const pick = e.target.closest("[data-plan-set]");
+  const form = pick && document.querySelector(".planform");
+  if (!form) return;
+  const field = form.elements[pick.dataset.planSet];
+  if (!field.toggleToken) field.value = pick.dataset.value;
+  else if (!field.toggleToken(pick.dataset.value)) return window.alert(`Pick up to ${field.dataset.tokens} themes. Remove one first.`);
+  form.requestSubmit();
+});
+
+// Deck settings: theme chips, the name and art in the banner, finding a cover, and a note about unsaved changes.
+{
+  const form = document.querySelector("[data-deckset]");
+  if (form) {
+    const echo = form.querySelector("[data-name-echo]") || document.querySelector(".dhead h1");
+    const art = form.querySelector("[data-cover-art]") || document.querySelector(".dhead-art img");
+    const chips = [...form.querySelectorAll("[data-set-field]")];
+    const refresh = () => {
+      form.querySelector("[data-dirty]").hidden = false;
+      echo.textContent = form.elements.name.value.trim() || echo.dataset.empty || "Untitled";
+      chips.forEach((c) => c.setAttribute("aria-pressed", String(form.elements[c.dataset.setField].value.split(", ").includes(c.dataset.value))));
+    };
+    form.addEventListener("input", (e) => { if (!e.target.matches("[data-cover-find]")) refresh(); });
+    form.addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-set-field]");
+      if (!chip) return;
+      const field = form.elements[chip.dataset.setField];
+      if (!field.toggleToken(chip.dataset.value)) window.alert(`Pick up to ${field.dataset.tokens} themes. Remove one first.`);
+    });
+    form.addEventListener("change", (e) => {
+      if (e.target.name !== "cover_card" || !art) return;
+      const first = form.querySelector('.covers label[data-name]:not([data-name=""]) img');
+      const picture = e.target.value ? e.target.parentElement.querySelector("img") : first;
+      if (picture) art.src = picture.getAttribute("src").replace("/normal/", "/art_crop/");
+    });
+    const find = form.querySelector("[data-cover-find]");
+    if (find) {
+      find.addEventListener("input", () => {
+        const q = find.value.trim().toLowerCase();
+        form.querySelectorAll(".covers label").forEach((l) => { l.hidden = !!q && !l.dataset.name.includes(q); });
+      });
+      find.addEventListener("keydown", (e) => { if (e.key === "Enter") e.preventDefault(); });
+    }
+  }
+}

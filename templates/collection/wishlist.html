@@ -1,10 +1,13 @@
 {% extends "base.html" %}
 {% load mtg %}
 {% block title %}{{ wl.name }}{% endblock %}
+{% block main_class %}page wide{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> › <a href="{% url 'collection:wishlists' %}">Wish lists</a> ›</nav>
+<div class="pagehead"><h1>Collection</h1></div>
+{% include "collection/_tabs.html" with tab="wish" %}
+<nav class="crumbs"><a href="{% url 'collection:wishlists' %}">Wish lists</a> ›</nav>
 <div class="pagehead">
-  <div><h1>{{ wl.name }}</h1><p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p></div>
+  <div><h2>{{ wl.name }}</h2><p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p></div>
   <div class="actions">
     <a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">Download list</a>
     <details class="popform"><summary class="btn">Rename</summary>

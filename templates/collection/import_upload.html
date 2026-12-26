@@ -1,46 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Import{% endblock %}
 {% block content %}
-<h1>Import</h1>
-<div class="twocol">
-  <section class="card-panel">
-    <h2>Collection CSV</h2>
-    <p>Upload a ManaBox export: the whole collection, or a single binder. You'll see what changes before anything is saved, and importing the same file twice never doubles anything.</p>
-    <p class="note">Playing on MTG Arena? Your digital cards go on the <a href="{% url 'collection:arena' %}">MTG Arena page</a>, apart from the paper ones.</p>
-    <form method="post" enctype="multipart/form-data" class="stack">
-      {% csrf_token %}
-      <label class="upload">
-        <span>{{ form.file.label }}</span>
-        <input type="file" name="file" accept=".csv,text/csv" required>
-        <span class="small muted">{{ form.file.help_text }}</span>
-        {% for e in form.file.errors %}<span class="error">{{ e }}</span>{% endfor %}
-      </label>
-      <button class="btn primary" type="submit">Upload and preview</button>
-    </form>
-  </section>
-  <section class="card-panel">
-    <h2>Decklist</h2>
-    <p>Paste a list from MTG Arena, Moxfield, Archidekt or plain text (<code>1 Sol Ring</code>) to create a deck or replace one.</p>
-    <a class="btn" href="{% url 'decks:paste' %}">Paste a decklist</a>
+<div class="pagehead"><h1>Import</h1></div>
+{% if recent.0.status == "pending" %}<p class="notice warn">You haven't finished importing {{ recent.0.filename }}. <a href="{% url 'collection:import_preview' recent.0.pk %}">Pick up where you left off</a></p>{% endif %}
+<div class="impcols">
+  <form method="post" enctype="multipart/form-data" class="dropform" data-dropform>{% csrf_token %}
+    <label class="dropzone">
+      <input type="file" name="file" accept=".csv,text/csv" required aria-label="ManaBox CSV file">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>
+      <b data-dropname>Drop your ManaBox file here</b>
+      <span class="note">or click to choose it. You'll see every change before anything is saved.</span>
+    </label>
+    {% for e in form.file.errors %}<p class="error">{{ e }}</p>{% endfor %}
+    <button class="btn primary" type="submit">Upload and preview</button>
+  </form>
+  <section class="impsteps">
+    <h2>Getting the file</h2>
+    <ol>
+      <li>In ManaBox, open the <b>Collection</b> tab, or just one binder.</li>
+      <li>Open the menu at the top right and pick <b>Export</b>.</li>
+      <li>Get the file onto this computer and drop it here.</li>
+    </ol>
+    <p class="note">Importing the same file twice never doubles your cards.</p>
   </section>
 </div>
 
-{% if recent %}
-<h2>Recent imports</h2>
-<div class="tablewrap">
-<table>
-  <thead><tr><th>File</th><th>When</th><th>Status</th><th>Result</th></tr></thead>
-  <tbody>
-  {% for b in recent %}
-  <tr>
-    <td>{% if b.status == "pending" %}<a href="{% url 'collection:import_preview' b.pk %}">{{ b.filename }}</a>{% else %}{{ b.filename }}{% endif %}</td>
-    <td>{{ b.created_at|date:"M j, H:i" }}</td>
-    <td><span class="badge st-{{ b.status }}">{{ b.get_status_display }}</span></td>
-    <td class="small">{% if b.summary %}{{ b.summary.added }} added, {{ b.summary.changed }} changed, {{ b.summary.removed }} removed{% if b.summary.decks %}; decks: {{ b.summary.decks|join:", " }}{% endif %}{% endif %}</td>
-  </tr>
-  {% endfor %}
-  </tbody>
-</table>
+<h2 class="fmt-title">Something else to add?</h2>
+<div class="impmore">
+  <a href="{% url 'decks:paste' %}"><b>A deck list</b><span class="note">Paste one from Moxfield, Archidekt, Arena or plain text.</span></a>
+  <a href="{% url 'decks:explore' %}"><b>A precon you bought</b><span class="note">Find it and add all its cards at once.</span></a>
+  <a href="{% url 'collection:arena' %}"><b>Your MTG Arena cards</b><span class="note">Kept apart from your paper cards.</span></a>
 </div>
+
+{% if recent %}
+<h2 class="fmt-title">Recent imports</h2>
+<ul class="implist">
+  {% for b in recent %}<li>
+    <span><b>{{ b.filename }}</b><small>{{ b.created_at|date:"M j, g:i A" }}</small></span>
+    <span class="note">{% if b.summary %}{{ b.summary.added }} added, {{ b.summary.changed }} changed, {{ b.summary.removed }} removed{% if b.summary.decks %}<br>Decks: {{ b.summary.decks|join:", " }}{% endif %}{% elif b.status == "pending" %}<a href="{% url 'collection:import_preview' b.pk %}">Finish this import</a>{% endif %}</span>
+    <span class="badge st-{{ b.status }}">{% if b.status == "pending" %}Not finished{% else %}{{ b.get_status_display }}{% endif %}</span>
+  </li>{% endfor %}
+</ul>
 {% endif %}
 {% endblock %}

@@ -1,7 +1,7 @@
 {% load mtg %}<li class="combo">
-  <div class="combocards">{% for c in f.cards %}{% url 'cards:detail' c.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/" title="{{ c.name }}" {% if c == f.missing %}class="lacks"{% endif %}>{% card_img c.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ c.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ c.name }}</span>{% endif %}</a>{% endfor %}</div>
+  <div class="combocards">{% for c in f.cards %}{% url 'cards:detail' c.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/" title="{{ c.name }}" {% if c == f.missing %}class="lacks"{% endif %}>{% card_img c.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ c.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ c.name }}</span>{% endif %}</a>{% endfor %}{% for n in f.combo.needs %}<a class="anycard" href="{{ f.combo.url }}" rel="noopener" target="_blank" title="See which cards work, on Commander Spellbook"><small>Any</small>{{ n }}</a>{% endfor %}</div>
   <div class="combotext">
-    <b>{% for c in f.cards %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}{% for n in f.combo.needs %} + {{ n }}{% endfor %}</b>
+    <b>{% for c in f.cards %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}{% for n in f.combo.needs %} + any {{ n }}{% endfor %}</b>
     <p>{{ f.combo.produces|join:", " }}</p>
     {% if low_bracket and f.combo.two_card_infinite %}<p class="warn">Two-card infinite combos don't belong in bracket {{ deck.target_bracket }}.</p>{% endif %}
     <details><summary>How it works</summary>

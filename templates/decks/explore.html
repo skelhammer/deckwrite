@@ -3,17 +3,13 @@
 {% block title %}Explore precons{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</p>
 <div class="pagehead">
   <div>
-    <h1>Explore</h1>
-    <p class="muted">{% if tab == "players" %}Decks the other players here share. Open one to see it, or copy it to your decks.{% else %}Every precon deck ever sold: {{ total|default:0 }} of them, from Commander decks to Secret Lair drops. Copy one to your decks, or add one you bought to your collection.{% endif %}</p>
+    <h1>Decks</h1>
   </div>
 </div>
-<nav class="xtabs" aria-label="What to explore">
-  <a href="{% url 'decks:explore' %}"{% if tab != "players" %} aria-current="page"{% endif %}>Precons</a>
-  <a href="{% url 'decks:explore' %}?tab=players"{% if tab == "players" %} aria-current="page"{% endif %}>Players' decks <b>{{ shared_count }}</b></a>
-</nav>
+{% if tab == "players" %}{% include "decks/_dtabs.html" with at="players" %}{% else %}{% include "decks/_dtabs.html" with at="precons" %}{% endif %}
+<p class="note">{% if tab == "players" %}Decks the other players here share. Open one to see it, or copy it to your decks.{% else %}Every precon deck ever sold: {{ total|default:0 }} of them, from Commander decks to Secret Lair drops. Copy one to your decks, or add one you bought to your collection.{% endif %}</p>
 {% if tab == "players" %}
 <form method="get" class="xfilters" role="search">
   <input type="hidden" name="tab" value="players">

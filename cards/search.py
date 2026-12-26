@@ -10,7 +10,7 @@ from django.db.models.functions import Least
 
 from .models import Card, CardTag, OracleTag, Printing, SyncLog
 
-COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green")]
+COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green"), ("C", "Colorless")]
 FORMAT_CHOICES = [
     ("", "Any format"),
     ("commander", "Commander legal"),
@@ -29,6 +29,11 @@ SORT_CHOICES = [
     ("popular", "EDHREC popularity"),
     ("newest", "Newest"),
 ]
+
+
+def is_set(value):
+    """Whether a filter is in use: a 0 is, an empty box or an unticked one isn't."""
+    return value is not None and value is not False and value != "" and value != []
 
 
 class CardSearchForm(forms.Form):
@@ -55,6 +60,8 @@ class CardSearchForm(forms.Form):
     owned = forms.BooleanField(label="Only cards I own", required=False)
     arena = forms.BooleanField(label="On MTG Arena", required=False)
     paper = forms.BooleanField(label="Printed on paper", required=False)
+    # Cards a deck could take: its colors, legal in its format, not in it yet.
+    deck = forms.TypedChoiceField(label="Fits a deck", required=False, coerce=int, empty_value=None)
     not_in = forms.TypedChoiceField(label="Not in deck", required=False, coerce=int, empty_value=None)
     sort = forms.ChoiceField(choices=SORT_CHOICES, required=False)
 
@@ -64,8 +71,9 @@ class CardSearchForm(forms.Form):
         from collection.roles import ANSWERS, BY_KEY, SHOWN
 
         self.fields["role"].choices = [("", "Any job")] + [(k, BY_KEY[k].label) for k in SHOWN + ANSWERS]
-        decks = Deck.objects.filter(owner=owner).values_list("pk", "name") if owner else []
-        self.fields["not_in"].choices = [("", "Any")] + list(decks)
+        decks = list(Deck.objects.filter(owner=owner).order_by("name").values_list("pk", "name")) if owner else []
+        self.fields["deck"].choices = [("", "Any deck")] + decks
+        self.fields["not_in"].choices = [("", "Any")] + decks
 
     def clean_tag(self):
         value = self.cleaned_data["tag"].strip().lower().replace(" ", "-")
@@ -75,7 +83,30 @@ class CardSearchForm(forms.Form):
 
     def has_criteria(self):
         data = self.cleaned_data
-        return any(data.get(k) not in (None, "", [], False) for k in self.fields if k != "sort")
+        return any(is_set(data.get(k)) for k in self.fields if k != "sort")
+
+    def active(self):
+        """[(field, label)] for each filter in use, shown as removable chips."""
+        data, out = self.cleaned_data, []
+        choice = lambda k: dict(self.fields[k].choices).get(data[k], data[k])  # noqa: E731
+        labels = {
+            "text": lambda v: f"Says “{v}”", "type": lambda v: f"Type: {v}", "tag": lambda v: f"Tag: {v}",
+            "mv_min": lambda v: f"Mana value {v:g} or more", "mv_max": lambda v: f"Mana value {v:g} or less",
+            "max_price": lambda v: f"Up to ${v:g}", "since": lambda v: f"New since {v:%b} {v.day}, {v.year}",
+            "not_in": lambda v: f"Not in {choice('not_in')}", "deck": lambda v: f"Fits {choice('deck')}",
+        }
+        for key, field in self.fields.items():
+            value = data.get(key)
+            if key in ("q", "sort") or not is_set(value):
+                continue
+            if key == "colors":
+                names = dict(COLOR_CHOICES)
+                out.append((key, "Colors: " + ", ".join(names[c] for c in value)))
+            elif key in labels:
+                out.append((key, labels[key](value)))
+            else:
+                out.append((key, field.label if value is True else choice(key)))
+        return out
 
 
 def _sync_version():
@@ -212,6 +243,23 @@ def with_role(qs, key):
     return qs
 
 
+def fits_deck(qs, pk, owner):
+    """Cards the owner's deck could take: within its commanders' colors, legal in its format, not in it yet."""
+    from collection.models import Deck, DeckSlot
+
+    deck = Deck.objects.filter(pk=pk, owner=owner).select_related("format").first()
+    if deck is None:
+        return qs
+    commanders = deck.commanders()
+    if commanders:
+        qs = qs.filter(color_identity__contained_by=sorted({c for card in commanders for c in card.color_identity}))
+    if deck.format.legality_key:
+        qs = qs.filter(legalities__contains={deck.format.legality_key: "legal"})
+    if deck.on_arena:
+        qs = qs.exclude(arena_rarity="")
+    return qs.exclude(Exists(DeckSlot.objects.filter(deck=deck, card=OuterRef("pk"))))
+
+
 def search_cards(data, owner=None):
     from collection.models import DeckSlot, OwnedCopy
 
@@ -261,6 +309,8 @@ def search_cards(data, owner=None):
         qs = qs.exclude(arena_rarity="")
     if data.get("paper"):
         qs = qs.filter(Exists(Printing.objects.filter(card=OuterRef("pk"), digital=False)))
+    if data.get("deck") and owner is not None:
+        qs = fits_deck(qs, data["deck"], owner)
     if data.get("not_in") and owner is not None:
         qs = qs.exclude(Exists(DeckSlot.objects.filter(deck_id=data["not_in"], deck__owner=owner, card=OuterRef("pk"))))
 

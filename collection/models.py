@@ -93,6 +93,9 @@ class Deck(models.Model):
     # Card ids the upgrade planner must not cut, and ones it must not suggest.
     plan_keep = models.JSONField(default=list, blank=True)
     plan_skip = models.JSONField(default=list, blank=True)
+    # The themes chosen for the deck, with commas between them (empty: guessed from its cards), and a commander the planner tries out.
+    plan_theme = models.CharField(max_length=200, blank=True)
+    plan_commander = models.ForeignKey("cards.Card", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     notes = models.TextField(blank=True)
     # The ManaBox binder this deck is imported from, if any. Re-importing that
     # binder updates the deck's cards.
@@ -130,6 +133,10 @@ class Deck(models.Model):
             if printing and printing.images:
                 return printing
         return None
+
+    @property
+    def theme_list(self):
+        return [t.strip() for t in self.plan_theme.split(",") if t.strip()]
 
     @property
     def on_arena(self):

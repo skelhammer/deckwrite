@@ -53,3 +53,55 @@ class DeckPlaceTests(DeckTestBase):
         self.assertContains(page, 'class="wheredeck"')
         listing = self.client.get(reverse("collection:list"), {"q": "Test"})
         self.assertContains(listing, 'class="wheredeck"')
+
+
+class CollectionFilterTests(DeckTestBase):
+    def names(self, **params):
+        page = self.client.get(reverse("collection:list"), params)
+        return sorted(c.printing.card.name for c in page.context["page"])
+
+    def setUp(self):
+        super().setUp()
+        self.own(self.bolt, location="Box")
+        self.own(self.rock, location="Shelf")
+        OwnedCopy.objects.filter(printing__card=self.rock).update(quantity=3)
+
+    def test_filters(self):
+        everything = ["Test Bolt", "Test Rock"]
+        self.assertEqual(self.names(), everything)
+        self.assertEqual(self.names(role="ramp"), ["Test Rock"])
+        self.assertEqual(self.names(dupes="on"), ["Test Rock"])
+        self.assertEqual(self.names(type="instant"), ["Test Bolt"])
+        self.assertEqual(self.names(mv_max="0"), [])
+        self.assertEqual(self.names(added="7"), everything)
+        self.assertEqual(self.names(colors="C"), ["Test Rock"])
+        self.assertEqual(self.names(price_min="1000"), [])
+        self.assertEqual(self.names(mv_min="nonsense", deck="999999"), everything)
+        deck = self.deck("Has bolt", self.bolt)
+        self.assertNotIn("Test Bolt", self.names(deck=deck.pk))
+        self.assertEqual(self.names(spare="on"), ["Test Rock"])
+
+    def test_filters_show_as_chips_and_the_view_sticks(self):
+        page = self.client.get(reverse("collection:list"), {"role": "ramp", "location": "Shelf", "view": "grid"})
+        self.assertEqual([c["label"] for c in page.context["chips"]], ["Ramp"])
+        self.assertEqual(page.context["shown"]["copies"], 3)
+        self.assertEqual(self.client.get(reverse("collection:list")).context["view"], "grid")
+
+
+class TabRowTests(DeckTestBase):
+    def test_collection_and_deck_pages_share_their_tabs(self):
+        for url, tab in (("collection:list", "Cards"), ("collection:wishlists", "Wish lists"), ("collection:value", "Value history"),
+                         ("collection:warnings", "Short cards"), ("collection:arena", "MTG Arena"),
+                         ("decks:list", "My decks"), ("decks:explore", "Explore precons"), ("decks:compare", "Compare")):
+            with self.subTest(url=url):
+                self.assertContains(self.client.get(reverse(url)), f'aria-current="page">{tab}</a>')
+
+    def test_decks_page_shows_grades_and_remembers_its_order(self):
+        self.deck("Zed", self.bolt)
+        deck = self.deck("Alpha", self.rock)
+        page = self.client.get(reverse("decks:list"), {"sort": "changed", "view": "list"})
+        self.assertContains(page, "Weakest:")
+        self.assertContains(page, reverse("decks:plan", args=[deck.pk]))
+        again = self.client.get(reverse("decks:list")).context
+        self.assertEqual((again["sort"], again["view"]), ("changed", "list"))
+        self.assertEqual([r["deck"].name for r in again["rows"]], ["Alpha", "Zed"])

@@ -158,7 +158,10 @@ class FindByJobTests(DeckTestBase):
         response = self.client.get(reverse("cards:search"), {"role": "ramp"})
         self.assertEqual(sorted(c.name for c in response.context["page"]), ["Day Side // Night Side", "Test Rock"])
         deck = self.deck("Links", self.bolt)
-        self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk])), "?role=ramp&format=commander&amp;not_in=")
+        self.assertNotIn("Test Bolt", self.names(role="wipes", deck=deck.pk))
+        theirs = self.deck("Theirs too", self.rock, user=self.other)
+        self.assertEqual(self.names(role="ramp", deck=theirs.pk), self.names(role="ramp"))
+        self.assertContains(self.client.get(reverse("decks:view", args=[deck.pk])), f"?role=ramp&deck={deck.pk}&amp;sort=popular")
 
 
 class CompareTests(DeckTestBase):

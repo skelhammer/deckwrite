@@ -176,9 +176,19 @@ All local and rule-based, from synced data; only a commander's popular cards (ED
 - **Wish lists:** cards wanted but not owned. ManaBox wish-list binders import into them, a deck can put what it's missing on its own list, and a bought card moves into a binder (`collection/wishlists.py`).
 - **Players:** everyone with a login keeps their own collection and decks; the Players page and card pages share counts only. Staff accounts add players.
 
+**Home page** (`collection/home.py`): the decks, last changed first, each with its grade and the job it scores worst on; then the collection's value and anything waiting (an unfinished import, cards short, price alerts).
+
+**Card search and collection pages:** the filters (`cards/search.py`, `collection/filters.py`) are a plain GET form; with script, `data-livesearch` fetches the same page as they change and swaps in the results. `deck=` means cards that deck could take: its colors, legal in its format, not in it yet.
+
+**Tab rows:** the collection's pages share `collection/_tabs.html` and the Decks pages `decks/_dtabs.html`. A `data-inplace` row fetches the page a tab links to and swaps in its `<main>`; without script the tabs are plain links.
+
+**Deck tabs:** every page about a deck extends `decks/_frame.html`, which gives it the deck list, header and tabs (`_sidebar.html`, `_header.html`, `_tabs.html`) of the deck page: Cards, Stats, Test and Info switch in place on the deck page; Upgrade (plan, popular cards, better cards you own, Ask AI), Combos and Settings are pages of their own. Actions used less often are in the More menu.
+
+**Page panel:** `base.html` puts each page's content in one panel (`.sheet`). A page that is already made of panels, such as the deck page, empties the `sheet` block.
+
 **Deck stats:** mana curve and average mana value; land count and color sources against color requirements; counts of ramp, card draw, targeted removal and board wipes from tags; combos present and one card away; estimated bracket from the Game Changer count plus Commander Spellbook's estimate.
 
-**Combos (done):** a card data sync downloads Commander Spellbook's bulk file at most once a week (36 MB packed) and stores each finished combo and its cards (`cards/combos.py`, or `manage.py sync_combos`). Decks are matched against it here, so no decklist is sent anywhere. The Combos page lists the ones in the deck and the ones a single legal card away (`collection/combos.py`); Ask AI is told about the deck's combos.
+**Combos (done):** a card data sync downloads Commander Spellbook's bulk file at most once a week (36 MB packed) and stores each finished combo and its cards (`cards/combos.py`, or `manage.py sync_combos`). Decks are matched against it here, so no decklist is sent anywhere. The Combos page lists the ones in the deck and the ones a single legal card away (`collection/combos.py`). A combo that also needs a kind of card ("any sacrifice outlet") is listed apart, because the app can't check for that piece, and the planner ignores it; Ask AI is told about the deck's combos.
 
 **Upgrade planner (done, `collection/planner.py`):** picks swaps, a card in and a card out, within a budget and a most-per-card price.
 
@@ -188,6 +198,8 @@ All local and rule-based, from synced data; only a commander's popular cards (ED
 4. A swap is worth the difference in fit plus what it does for the deck's jobs, less a share for its price. The best one is taken, the counts updated, and so on, up to 15.
 5. Lands come first, up to the mana check's target inside the usual range, using at most 35% of the budget; basics fill the rest.
 6. Combo pieces and cards marked "keep" are never cut. Each swap says why, and the page shows the jobs and grade before and after. Swaps can go on a wish list or straight into the deck (the old list is saved in History first).
+
+**Choosing a theme or commander:** the player can name up to four themes (`collection/themes.py`: EDHREC's own theme tags, or any creature type in the card data) and another commander to try; both are saved on the deck (`plan_theme`, also a deck setting, and `plan_commander`) and change nothing until the swaps are made. A theme's numbers come from EDHREC's page for that theme with that commander, or from its page over all decks when too few play it; the commander's other cards count half. What the theme looks like on cards is learned from the cards its decks play more than others do. With another commander, cards outside its colors go first. With several themes, a card keeps its best numbers and gets extra points for being typical of more than one. The page suggests commanders for the themes, with how many of the deck's cards fit their colors.
 
 Without EDHREC it goes by general popularity and says so. The weights are constants at the top of the file, set by trying real decks.
 

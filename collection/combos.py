@@ -17,12 +17,21 @@ class Found:
     missing: Card | None = None  # the one card the deck lacks
 
     @property
+    def certain(self):
+        """False when it also needs a kind of card, which the deck may or may not have."""
+        return not self.combo.needs
+
+    @property
     def others(self):
         return [c for c in self.cards if c != self.missing]
 
 
 def find(deck, slots, near=True, limit=None):
-    """(combos the deck has, combos one card away), most played first. ``limit`` caps the second list."""
+    """(combos whose named cards the deck has, combos one named card away), most played first.
+
+    A combo can also need "any card that..." (``combo.needs``), which isn't checked: see ``Found.certain``.
+    ``limit`` caps the second list, certain and uncertain ones each on their own.
+    """
     played = [s for s in slots if s.board in (DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER)]
     in_deck = {s.card_id for s in played}
     commanders = {s.card_id for s in played if s.board == DeckSlot.Board.COMMANDER}
@@ -42,7 +51,7 @@ def find(deck, slots, near=True, limit=None):
         links.setdefault(link.combo_id, []).append(link)
     key, legal = deck.format.legality_key, {}
     cards = Card.objects.select_related("default_printing").in_bulk({x.card_id for group in links.values() for x in group})
-    have, close = [], []
+    have, close, count = [], [], {True: 0, False: 0}
     for combo in combos:
         uses = links.get(combo.pk, [])
         missing = [x for x in uses if x.card_id not in in_deck]
@@ -52,7 +61,7 @@ def find(deck, slots, near=True, limit=None):
         found = Found(combo, sorted((cards[x.card_id] for x in uses), key=lambda c: c.name))
         if not missing:
             have.append(found)
-        elif len(missing) == 1 and (limit is None or len(close) < limit):
+        elif len(missing) == 1 and (limit is None or count[found.certain] < limit):
             card = cards[missing[0].card_id]
             if card.pk not in legal:
                 legal[card.pk] = (card.legality(key) in ("legal", "restricted")
@@ -60,6 +69,7 @@ def find(deck, slots, near=True, limit=None):
             if legal[card.pk]:
                 found.missing = card
                 close.append(found)
+                count[found.certain] += 1
     return have, close
 
 

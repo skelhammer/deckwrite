@@ -1,13 +1,12 @@
 """Collection screens: browse and edit owned cards, add copies, and import CSVs."""
 
 from decimal import Decimal
-
 from urllib.parse import quote
 
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Case, DecimalField, ExpressionWrapper, F, Sum, When
+from django.db.models import Case, Count, DecimalField, ExpressionWrapper, F, Sum, When
 from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -18,21 +17,13 @@ from cards.models import Card, Printing
 
 from . import binders as binder_ops
 from . import decklist, importing, values
+from .filters import SORTS, CollectionForm
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
 from .params import MAX_COPIES, as_int, as_uuid, local_next
-from .models import Condition, Deck, DeckSlot, Finish, FormatProfile, ImportBatch, OwnedCopy
+from .models import Deck, Finish, FormatProfile, ImportBatch, OwnedCopy
 
 PAGE_SIZE = 100
 PREVIEW_LIMIT = 300
-
-COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green")]
-SORTS = {
-    "name": ["printing__card__name", "printing__set_code"],
-    "value": [F("value").desc(nulls_last=True), "printing__card__name"],
-    "price": [F("unit_price").desc(nulls_last=True), "printing__card__name"],
-    "added": ["-added_at", "printing__card__name"],
-    "set": ["printing__set_code", "printing__collector_number"],
-}
 
 
 def unit_price_expr(prefix=""):
@@ -78,17 +69,14 @@ def binder_summary(owner):
     stops, start = [], 0.0
     for i, b in enumerate(binders):
         b["color"] = BINDER_COLORS[i % len(BINDER_COLORS)]
-        b["printing"] = printings.get(b["top"])
         b["deck"] = decks.get(b["name"])
+        b["printing"] = b["deck"] and b["deck"].cover_printing() or printings.get(b["top"])
         share = float(b["value"] / total_value) if total_value else (b["cards"] / total_cards if total_cards else 0)
         end = start + share * 360
         stops.append(f"{b['color']} {start:.1f}deg {max(start, end - 1.5):.1f}deg, transparent {max(start, end - 1.5):.1f}deg {end:.1f}deg")
         start = end
     ring = f"conic-gradient({', '.join(stops)})" if stops and len(binders) > 1 else (binders[0]["color"] if binders else "var(--bg2)")
     return binders, ring
-
-
-FILTER_PARAMS = ("q", "type", "colors", "location", "set", "condition", "foil", "spare")
 
 
 def _binder_deck(owner, location):
@@ -100,46 +88,39 @@ def _binder_deck(owner, location):
 
 def collection_list(request):
     owner = request.user
-    qs = owned_copies(owner)
     params = request.GET
-    if q := params.get("q", "").strip():
-        qs = qs.filter(printing__card__name__icontains=q)
-    if type_ := params.get("type", "").strip():
-        for word in type_.split():
-            qs = qs.filter(printing__card__type_line__icontains=word)
-    if colors := params.getlist("colors"):
-        qs = qs.filter(printing__card__color_identity__contained_by=colors)
-    if location := params.get("location"):
-        qs = qs.filter(location="" if location == "-" else location)
-    if set_code := params.get("set", "").strip().lower():
-        qs = qs.filter(printing__set_code=set_code)
-    if condition := params.get("condition"):
-        qs = qs.filter(condition=condition)
-    if params.get("foil"):
-        qs = qs.exclude(finish=Finish.NONFOIL)
-    if params.get("spare"):
-        qs = qs.exclude(printing__card_id__in=DeckSlot.objects.filter(deck__owner=owner).values("card_id"))
+    form = CollectionForm(params, owner=owner)
     sort = params.get("sort") if params.get("sort") in SORTS else "name"
-    qs = qs.order_by(*SORTS[sort])
+    qs = form.apply(owned_copies(owner)).order_by(*SORTS[sort][1])
 
-    totals = OwnedCopy.objects.filter(owner=owner).aggregate(
-        copies=Sum("quantity"),
-        value=Sum(
-            ExpressionWrapper(unit_price_expr() * F("quantity"), output_field=DecimalField(max_digits=12, decimal_places=2))
-        ),
+    mine = OwnedCopy.objects.filter(owner=owner)
+    money = DecimalField(max_digits=12, decimal_places=2)
+    totals = mine.aggregate(
+        copies=Sum("quantity"), value=Sum(ExpressionWrapper(unit_price_expr() * F("quantity"), output_field=money)),
+        unique=Count("printing__card", distinct=True),
     )
-    totals["unique"] = OwnedCopy.objects.filter(owner=owner).values("printing__card").distinct().count()
+    filtered = bool(form.used())
     page = Paginator(qs, PAGE_SIZE).get_page(params.get("page"))
     query = params.copy()
     query.pop("page", None)
-    filtered = any(params.get(k) for k in FILTER_PARAMS)
+    chips = []
+    for key, label in form.chips():
+        rest = query.copy()
+        rest.pop(key, None)
+        chips.append({"label": label, "query": rest.urlencode()})
+    # Pictures or a list: the last choice sticks for the session.
+    view = params.get("view") or request.session.get("collection_view", "list")
+    view = view if view in ("grid", "list") else "list"
+    request.session["collection_view"] = view
     binders, ring = binder_summary(owner) if not filtered else ([], "")
     return render(
         request,
         "collection/list.html",
         {
             "page": page,
-            "view": "grid" if params.get("view") == "grid" else "list",
+            "form": form,
+            "chips": chips,
+            "view": view,
             "filtered": filtered,
             "binders": binders,
             "ring": ring,
@@ -153,13 +134,12 @@ def collection_list(request):
             "formats": FormatProfile.objects.all(),
             "default_format": importing.default_format(),
             "totals": totals,
-            "filtered_count": page.paginator.count,
-            "locations": OwnedCopy.objects.filter(owner=owner).order_by("location").values_list("location", flat=True).distinct(),
-            "conditions": Condition.choices,
-            "color_choices": COLOR_CHOICES,
-            "sorts": [("name", "Name"), ("value", "Total value"), ("price", "Price each"), ("added", "Recently added"), ("set", "Set")],
+            "shown": qs.order_by().aggregate(copies=Sum("quantity"), worth=Sum("value", output_field=money)),
+            "locations": mine.order_by("location").values_list("location", flat=True).distinct(),
+            "sets": mine.order_by("printing__set_name").values_list("printing__set_code", "printing__set_name").distinct(),
+            "sorts": [(k, label) for k, (label, _) in SORTS.items()],
+            "sort": sort,
             "query": query.urlencode(),
-            "params": params,
         },
     )
 

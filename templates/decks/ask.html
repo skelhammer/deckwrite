@@ -1,9 +1,12 @@
-{% extends "base.html" %}
+{% extends "decks/_frame.html" %}
 {% block title %}Ask AI{% if deck %} · {{ deck.name }}{% endif %}{% endblock %}
 {% block extra_head %}{% if pending %}<meta http-equiv="refresh" content="3">{% endif %}{% endblock %}
-{% block content %}
-<nav class="crumbs">{% if deck %}<a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a>{% else %}<a href="{% url 'collection:list' %}">Collection</a>{% endif %} ›</nav>
-<div class="pagehead"><div><h1>Ask AI</h1>
+{% block main_class %}page wide{% endblock %}
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
+{% block deck_body %}
+{% if not deck %}<div class="pagehead"><h1>Collection</h1></div>{% include "collection/_tabs.html" with tab="ask" %}{% endif %}
+{% if deck %}{% include "decks/_upgrade_nav.html" with sub="ask" %}{% endif %}
+<div class="pagehead"><div><h2>Ask AI</h2>
 <p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, the cards you own that could go in, and popular cards for its commander, all with rules text and prices, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p></div></div>
 
 {% if backends %}

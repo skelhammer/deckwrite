@@ -180,15 +180,19 @@ def _price_of(cards, on_arena=False):
     return lambda c: f"${low[c.pk]}" if c.pk in low else "no price"
 
 
-def popular_rows(deck):
+def popular_rows(deck, commanders=None):
     """{front name, lower case: EDHREC's row} for the deck's commander; None when EDHREC can't be reached."""
-    commanders = deck.commanders()
+    commanders = commanders or deck.commanders()
     if not commanders:
         return {}
     try:
         data, _ = edhrec.fetch([c.name for c in commanders])
     except edhrec.LookupFailed:
         return None
+    return rows_by_name(data)
+
+
+def rows_by_name(data):
     rows = {}
     for _, found in edhrec.card_lists(data):
         for row in found:
@@ -196,12 +200,12 @@ def popular_rows(deck):
     return rows
 
 
-def popular_options(deck, in_deck, rows):
+def popular_options(deck, in_deck, rows, commanders=None):
     """[(card, share of decks, synergy)] of EDHREC's cards this deck could legally add."""
     from cards.models import Card
 
     names = _names_filter(rows)
-    identity = set().union(*(c.color_identity for c in deck.commanders()))
+    identity = set().union(*(c.color_identity for c in commanders or deck.commanders()))
     key = deck.format.legality_key
     options = []
     for card in Card.objects.filter(names).exclude(pk__in=in_deck):
@@ -239,7 +243,7 @@ def _names_filter(rows):
     return Q(name__in=fronts) | doubles if fronts else Q(pk__in=[])
 
 
-def _spare_cards(deck, owner):
+def _spare_cards(deck, owner, commanders=None):
     """Cards owned and free that the deck could play, most played first."""
     in_deck = set(deck.slots.values_list("card_id", flat=True)) if deck else set()
     if deck and deck.on_arena:  # one Arena copy serves every deck
@@ -255,7 +259,7 @@ def _spare_cards(deck, owner):
         cards = list(Card.objects.filter(pk__in=[cid for cid, n in spare.items() if n > 0]))
         spare = {c.pk: spare[str(c.pk)] for c in cards}
     if deck:
-        identity = set().union(*(c.color_identity for c in deck.commanders())) if deck.format.uses_color_identity else None
+        identity = set().union(*(c.color_identity for c in commanders or deck.commanders())) if deck.format.uses_color_identity else None
         key = deck.format.legality_key
         cards = [c for c in cards if c.pk not in in_deck and c.legality(key) in ("legal", "restricted")
                  and not c.is_basic_land and (identity is None or set(c.color_identity) <= identity)]
@@ -270,6 +274,8 @@ def deck_context(deck):
     lines = [f"Deck: {deck.name}", f"Format: {deck.format.name} ({'MTG Arena' if deck.on_arena else 'paper'})"]
     if deck.target_bracket:
         lines.append(f"Target bracket: {deck.target_bracket}")
+    if deck.plan_theme:
+        lines.append(f"Themes the player wants: {deck.plan_theme}")
     if deck.upgrade_budget:
         lines.append(f"Upgrade budget: ${deck.upgrade_budget}" + (f", at most ${deck.per_card_cap} a card" if deck.per_card_cap else ""))
     if deck.notes:
@@ -308,7 +314,7 @@ def deck_context(deck):
     have, _ = combos.find(deck, slots, near=False)
     if have:
         lines.append(f"\nCombos in the deck ({len(have)}, from Commander Spellbook; the most played are listed):")
-        lines += [f"- {' + '.join(c.name for c in f.cards)}{' + ' + ', '.join(f.combo.needs) if f.combo.needs else ''}: {', '.join(f.combo.produces[:4])}" for f in have[:20]]
+        lines += [f"- {' + '.join(c.name for c in f.cards)}{' + (not checked if the deck has it) ' + ', '.join(f.combo.needs) if f.combo.needs else ''}: {', '.join(f.combo.produces[:4])}" for f in have[:20]]
     spare, total = _spare_cards(deck, deck.owner)
     where = "in the MTG Arena collection" if deck.on_arena else "owned and not used by another deck"
     lines.append(f"\nCards {where} that this deck could play ({total}; the {len(spare)} most played are listed):")

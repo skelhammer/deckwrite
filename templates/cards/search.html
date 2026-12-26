@@ -1,64 +1,71 @@
 {% extends "base.html" %}
 {% load mtg %}
 {% block title %}Cards{% endblock %}
+{% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Cards</h1><div class="actions">{% if newest_owned %}<a class="btn" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest&paper=1" title="Cards first printed since the newest printing you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}<a class="btn" href="{% url 'cards:sets' %}">Sets</a><a class="btn" href="{% url 'cards:banned' %}">Ban list</a><a class="btn" href="{% url 'cards:banned' %}?show=gc">Game Changers</a></div></div>
-<form method="get" class="searchform" role="search">
-  <div class="row main">
+<form method="get" class="csearch" id="cardSearch" role="search" data-livesearch="#cardResults">
+  <div class="csbar">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">
+    <button class="btn csfilter" type="button" data-csfilter aria-expanded="false" aria-controls="cardFilters">Filters</button>
     <button class="btn primary" type="submit">Search</button>
   </div>
-  <details class="filters" {% if form.is_bound and form.has_changed %}open{% endif %}>
-    <summary>Filters</summary>
-    <div class="grid-fields">
-      <label>{{ form.text.label }}<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder="e.g. draw a card"></label>
-      <label>{{ form.type.label }}<input type="text" name="type" value="{{ form.type.value|default:'' }}" placeholder="e.g. legendary creature"></label>
-      <label>{{ form.tag.label }}
-        <input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. ramp, board-wipe">
-        {% if form.tag.errors %}<span class="error">{{ form.tag.errors.0 }}</span>{% endif %}
-      </label>
-      <label>{{ form.format.label|default:"Format" }}{{ form.format }}</label>
+  <div class="csfields" id="cardFilters" aria-label="Filters">
+    <label>{{ form.deck.label }}{{ form.deck }}</label>
+    <fieldset class="colors">
+      <legend>Colors</legend>
+      {% for value, label in form.colors.field.choices %}
+      <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in form.colors.value %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>
+      {% endfor %}
+    </fieldset>
+    <label>What it does{{ form.role }}</label>
+    <label>Type<input type="text" name="type" value="{{ form.type.value|default:'' }}" placeholder="e.g. vampire, instant"></label>
+    <label>Rules text<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder="e.g. draw a card"></label>
+    <div class="cspair">
       <fieldset class="mv">
         <legend>Mana value</legend>
-        <input type="number" name="mv_min" min="0" step="1" value="{{ form.mv_min.value|default:'' }}" aria-label="Minimum mana value" placeholder="from">
-        <span>to</span>
-        <input type="number" name="mv_max" min="0" step="1" value="{{ form.mv_max.value|default:'' }}" aria-label="Maximum mana value" placeholder="to">
+        <input type="number" name="mv_min" min="0" step="1" value="{{ form.mv_min.value|default_if_none:'' }}" aria-label="Lowest mana value" placeholder="from">
+        <input type="number" name="mv_max" min="0" step="1" value="{{ form.mv_max.value|default_if_none:'' }}" aria-label="Highest mana value" placeholder="to">
       </fieldset>
-      <label>{{ form.max_price.label }}<input type="number" name="max_price" min="0" step="0.01" value="{{ form.max_price.value|default:'' }}" placeholder="any"></label>
-      <fieldset class="colors">
-        <legend>Color identity within</legend>
-        {% for value, label in form.colors.field.choices %}
-        <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in form.colors.value %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>
-        {% endfor %}
-      </fieldset>
-      <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
-      <label>{{ form.role.label }}{{ form.role }}</label>
+      <label>Up to ($)<input type="number" name="max_price" min="0" step="0.01" value="{{ form.max_price.value|default_if_none:'' }}" placeholder="any"></label>
+    </div>
+    <label class="check">{{ form.owned }} {{ form.owned.label }}</label>
+    <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
+    <details class="csmore"{% if form.tag.value or form.format.value or form.rarity.value or form.since.value or form.game_changer.value or form.arena.value or form.paper.value %} open{% endif %}>
+      <summary>More filters</summary>
+      <label>Format{{ form.format }}</label>
       <label>{{ form.rarity.label }}{{ form.rarity }}</label>
+      <label>{{ form.tag.label }}<input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. mana-rock"></label>
       <label>{{ form.since.label }}{{ form.since }}</label>
-      <label>{{ form.not_in.label }}{{ form.not_in }}</label>
       <label class="check">{{ form.game_changer }} {{ form.game_changer.label }}</label>
-      <label class="check">{{ form.owned }} {{ form.owned.label }}</label>
       <label class="check">{{ form.arena }} {{ form.arena.label }}</label>
       <label class="check">{{ form.paper }} {{ form.paper.label }}</label>
-      <label>Sort by{{ form.sort }}</label>
-    </div>
-  </details>
-  <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
+    </details>
+    <a class="btn sm" href="{% url 'cards:search' %}">Clear all</a>
+  </div>
+  {% if form.not_in.value %}<input type="hidden" name="not_in" value="{{ form.not_in.value }}">{% endif %}
   <input type="hidden" name="view" value="{{ view }}">
+  <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
 </form>
-{% if saved %}<div class="saved"><span class="muted small">Saved:</span>{% for s in saved %}<span class="chip savedchip"><a href="?{{ s.query }}">{{ s.name }}</a><form method="post" action="{% url 'cards:search_forget' s.pk %}" data-confirm="Forget the saved search {{ s.name }}?">{% csrf_token %}<button type="submit" aria-label="Forget {{ s.name }}" title="Forget">×</button></form></span>{% endfor %}</div>{% endif %}
 
-{% if page %}
+<section class="csresults" id="cardResults" aria-label="Results">
+{% if form.tag.errors %}<p class="notice warn">{{ form.tag.errors.0 }}</p>{% endif %}
+{% if page is not None %}
+{% if chips %}<div class="cschips">{% for c in chips %}<a class="chip" href="?{{ c.query }}" title="Remove this filter">{{ c.label }} <span aria-hidden="true">×</span></a>{% endfor %}</div>{% endif %}
 <div class="results-head">
-  <span>{{ page.paginator.count }} card{{ page.paginator.count|pluralize }}
+  <span><b>{{ page.paginator.count|floatformat:"0g" }} card{{ page.paginator.count|pluralize }}</b>
     <details class="popform inline"><summary class="linkbtn">Save this search</summary>
       <form method="post" action="{% url 'cards:search_save' %}" class="popbody">{% csrf_token %}<input type="hidden" name="query" value="{{ query }}"><input name="name" maxlength="80" required placeholder="Name it" aria-label="Name for this search"><button class="btn primary" type="submit">Save</button></form>
     </details></span>
-  <span class="toggle">
-    <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Images</a>
-    <a href="?{{ query }}&view=list" {% if view == "list" %}aria-current="true"{% endif %}>List</a>
+  <span class="cstools">
+    <select name="sort" form="cardSearch" aria-label="Sort by">{% for v, l in form.sort.field.choices %}<option value="{{ v }}"{% if form.sort.value == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <span class="toggle">
+      <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Images</a>
+      <a href="?{{ query }}&view=list" {% if view == "list" %}aria-current="true"{% endif %}>List</a>
+    </span>
   </span>
 </div>
+{% if hint %}<p class="cshint">These have “{{ form.q.value }}” in the name. <a href="?{{ hint.query }}">Show every {{ hint.kind }} instead</a></p>{% endif %}
+{% if not page.paginator.count %}<p class="muted">No cards match. Try removing a filter.</p>{% endif %}
 {% if view == "list" %}
 <table class="cardlist">
   <thead><tr><th>Name</th><th>Cost</th><th class="hide-sm">Type</th><th class="num">Price</th></tr></thead>
@@ -89,9 +96,22 @@
 </ul>
 {% endif %}
 {% include "partials/pager.html" %}
-{% elif form.is_bound and form.is_valid %}
-<p class="muted">Enter a name or pick a filter.</p>
-{% elif not form.is_bound %}
-<p class="muted">Search every Magic card. Use the filters for color identity, tags like <a href="?tag=ramp&format=commander">ramp</a> or <a href="?tag=board-wipe&format=commander">board-wipe</a>, and price.</p>
+{% elif not form.tag.errors %}
+{% if saved %}<h2 class="fmt-title">Saved searches</h2>
+<div class="saved">{% for s in saved %}<span class="chip savedchip"><a href="?{{ s.query }}">{{ s.name }}</a><form method="post" action="{% url 'cards:search_forget' s.pk %}" data-confirm="Forget the saved search {{ s.name }}?">{% csrf_token %}<button type="submit" aria-label="Forget {{ s.name }}" title="Forget">×</button></form></span>{% endfor %}</div>{% endif %}
+{% if decks %}<h2 class="fmt-title">Find cards for a deck</h2>
+<p class="note">Cards in its colors that it can play and doesn't have yet, most played first.</p>
+<ul class="csdecks">{% for d in decks %}<li><a href="?deck={{ d.deck.pk }}&sort=popular"><span class="csart">{% if d.cover %}{% card_img d.cover "art_crop" 0 as art %}<img src="{{ art }}" alt="">{% endif %}</span><b>{{ d.deck.name }}</b></a></li>{% endfor %}</ul>{% endif %}
+<h2 class="fmt-title">Find cards that do a job</h2>
+<div class="saved">{% for v, l in form.role.field.choices %}{% if v %}<a class="chip" href="?role={{ v }}&format=commander&sort=popular">{{ l }}</a>{% endif %}{% endfor %}</div>
+<h2 class="fmt-title">Browse</h2>
+<div class="saved">
+  {% if newest_owned %}<a class="chip" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest&paper=on" title="First printed since the newest card you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}
+  <a class="chip" href="?commander=on&sort=popular">Commanders</a>
+  <a class="chip" href="{% url 'cards:sets' %}">Sets</a>
+  <a class="chip" href="{% url 'cards:banned' %}">Ban list</a>
+  <a class="chip" href="{% url 'cards:banned' %}?show=gc">Game Changers</a>
+</div>
 {% endif %}
+</section>
 {% endblock %}

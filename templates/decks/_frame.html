@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% load decktags %}
+{% comment %}A page about a deck, inside the deck page's own frame: deck list, header and tabs. Pages fill in "deck_tabs"
+and "deck_body". Without a deck (a new deck, Ask AI about the collection) only the body shows.{% endcomment %}
+{% block main_class %}page{% if deck %} wide{% endif %}{% endblock %}
+{% block sheet %}{% if not deck %} sheet{% endif %}{% endblock %}
+{% block content %}
+{% if deck %}
+{% deck_head as head %}
+<div class="split">
+  {% include "decks/_sidebar.html" with sidebar=head.sidebar %}
+  <section class="panel deckmain">
+    {% include "decks/_header.html" with total=head.total identity=head.identity prices=head.prices check=head.check wildcards=head.wildcards has_arena=head.has_arena missing_count=head.missing_count short=head.short proxy_count=head.proxy_count grade=head.grade find_query=head.find_query cover=head.cover %}
+    <pre id="deckText" hidden>{{ head.text }}</pre>
+    {% block deck_tabs %}{% include "decks/_tabs.html" %}{% endblock %}
+    <div class="dbody">
+{% endif %}
+{% block deck_body %}{% endblock %}
+{% if deck %}
+    </div>
+  </section>
+</div>
+{% endif %}
+{% endblock %}

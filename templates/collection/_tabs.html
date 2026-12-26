@@ -1,0 +1,9 @@
+{% comment %}The collection's tabs. "tab" names the current one. They swap the page in place (data-inplace).{% endcomment %}
+<nav class="xtabs" aria-label="Collection" data-inplace>
+  <a href="{% url 'collection:list' %}"{% if tab == "cards" %} aria-current="page"{% endif %}>Cards</a>
+  <a href="{% url 'collection:wishlists' %}"{% if tab == "wish" %} aria-current="page"{% endif %}>Wish lists</a>
+  <a href="{% url 'collection:value' %}"{% if tab == "value" %} aria-current="page"{% endif %}>Value history</a>
+  <a href="{% url 'collection:warnings' %}"{% if tab == "short" %} aria-current="page"{% endif %}>Short cards</a>
+  <a href="{% url 'collection:arena' %}"{% if tab == "arena" %} aria-current="page"{% endif %}>MTG Arena</a>
+  {% if user.is_staff %}<a href="{% url 'collection:ask' %}"{% if tab == "ask" %} aria-current="page"{% endif %}>Ask AI</a>{% endif %}
+</nav>

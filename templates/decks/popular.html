@@ -1,8 +1,9 @@
-{% extends "base.html" %}
+{% extends "decks/_frame.html" %}
 {% load mtg %}
 {% block title %}{{ deck.name }}: popular cards{% endblock %}
-{% block content %}
-<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
+{% block deck_body %}
+{% include "decks/_upgrade_nav.html" with sub="popular" %}
 <div class="pagehead">
   <div><h1>Popular with {% for c in commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}this commander{% endfor %}</h1>
   {% if fetched %}<p class="note">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>: the share of decks with this commander that run each card. Checked {{ fetched|date:"M j, H:i" }} · <a href="?show={{ show }}&refresh=1">check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards listed.</p>{% endif %}</div>
@@ -30,7 +31,7 @@
     {% for r in rows %}
     <li>
       {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" title="{{ r.name }}" data-panel="{{ u }}panel/">{% card_img r.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ r.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}</a>{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}
-      {% if r.share is not None %}<span class="pprice" title="{{ r.decks }} of {{ r.of }} decks">{{ r.share }}%</span>{% endif %}
+      {% if r.share is not None %}<span class="pprice share" title="{{ r.decks }} of {{ r.of }} decks">{{ r.share }}%</span>{% endif %}
       {% if r.owned %}<b class="pown" title="You own {{ r.owned }}">{{ r.owned }}</b>{% endif %}
       <span class="cap">{{ r.name }}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}</span>
     </li>
