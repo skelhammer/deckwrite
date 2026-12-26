@@ -282,8 +282,12 @@ h1 .pp, .mhead .pp { width: 19px; height: 19px; font-size: var(--f-2xs); }
 .otext p, .oracle p { margin: .35em 0; line-height: 1.6; }
 .rem { color: var(--muted); font-style: italic; }
 .face-break { border: 0; border-top: 1px dashed var(--line2); }
-.mstat { display: flex; gap: 8px; margin-top: 6px; }
-.mstat span { font-weight: 700; padding: 2px 10px; border-radius: 8px; background: var(--bg2); }
+.mstat { display: inline-flex; margin-top: 12px; border-radius: 12px; background: color-mix(in srgb, var(--fr, var(--gold)) 9%, var(--bg2)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--fr, var(--gold)) 38%, var(--line)); }
+.mstat span { display: flex; align-items: center; gap: 7px; padding: 8px 15px; }
+.mstat span + span { border-left: 1px solid color-mix(in srgb, var(--fr, var(--gold)) 28%, var(--line)); }
+.mstat .ic, .mstat .ti { width: 17px; height: 17px; margin: 0; font-size: 17px; line-height: 1; color: color-mix(in srgb, var(--fr, var(--gold)) 60%, var(--text)); }
+.mstat b { font-size: var(--f-xl); line-height: 1; font-variant-numeric: tabular-nums; }
+.mstat small { color: var(--muted); font-size: var(--f-xs); font-weight: 500; }
 .legal { list-style: none; padding: 0; display: flex; gap: 6px; flex-wrap: wrap; margin: 12px 0 8px; }
 .legal li, .lg { font-size: var(--f-xs); padding: 3px 10px; border-radius: 999px; font-weight: 500; white-space: nowrap; display: inline-flex; gap: 6px; }
 .lg-legal { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }

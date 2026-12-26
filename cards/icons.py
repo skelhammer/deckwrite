@@ -4,6 +4,8 @@ ICONS = {
     "plus": '<path d="M12 5v14M5 12h14"/>',
     "back": '<path d="M19 12H5m0 0 6-6m-6 6 6 6"/>',
     "book": '<path d="M12 6.5C10 5 7 4.5 4 5v13c3-.5 6 0 8 1.500 2-1.5 5-2 8-1.5V5c-3-.5-6 0-8 1.500zM12 6.5v13"/>',
+    "power": '<path d="M20 4h-4.500L7 12.500l4.500 4.500L20 8.500zM5 13l6 6M8 16l-4 4"/>',
+    "shield": '<path d="M12 3.500 5 6v5.500c0 4.300 2.900 7.300 7 9 4.100-1.700 7-4.700 7-9V6z"/>',
     "search": '<circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/>',
     "filter": '<path d="M4 5h16l-6.2 7.4V19l-3.6-2v-4.6z"/>',
     "view": '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
