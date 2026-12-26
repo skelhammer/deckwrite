@@ -403,7 +403,8 @@ def deck_needs(checks, mana):
     """Where the deck runs short, for the column beside its cards. The land count is the one the grade uses."""
     needs = []
     if mana["land_status"] == "low":
-        needs.append({"key": "lands", "label": "Lands", "count": mana["lands"], "hl": "mv:land", "range": f"~{mana['target']}", "why": f"about {mana['target']} would suit this deck"})
+        needs.append({"key": "lands", "label": "Lands", "count": mana["lands"], "hl": "mv:land",
+                      "width": min(100, round(mana["lands"] / mana["target"] * 100)), "range": f"~{mana['target']}", "why": f"about {mana['target']} would suit this deck"})
     for job in checks["jobs"] + checks["answers"]:
         if job["status"] == "is-low" and job["key"] != "lands":
             usual = f"{job['low']}–{job['high']}" if job["high"] else f"{job['low']}+"

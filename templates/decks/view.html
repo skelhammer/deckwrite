@@ -102,11 +102,22 @@
           {% if grade %}<a class="sidegrade g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="See how it's graded"><b class="gletter">{{ grade.letter }}</b><span><b>Grade</b><small>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</small></span></a>{% endif %}
           <div class="jobs needs">
             <span class="lbl">Running short</span>
-            {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small></div>
+            {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small><i style="--w:{{ j.width }}%"></i></div>
             {% empty %}<p class="note">Nothing. {% if targets %}Every job is covered.{% else %}The land count looks right.{% endif %}</p>{% endfor %}
           </div>
           <div class="sidecurve"><span class="lbl">Mana curve</span>
             <div class="curve">{% for b in charts.bars %}<div class="cb" data-hl="mv:{{ b.key }}" style="height:{{ b.height }}px" title="{{ b.count }} card{{ b.count|pluralize }} at mana value {{ b.label }}"><em>{{ b.count|default:"" }}</em><span>{{ b.label }}</span></div>{% endfor %}</div>
+          </div>
+          <div class="sidepie"><span class="lbl">Colors</span>
+            <div class="pie-wrap"><div class="pie" data-arcs="{{ charts.arcs }}" style="background:{{ charts.pie }}" title="Mana symbols by color"></div>
+              <div class="note">{% for p in charts.shares %}<div data-hl="c:{{ p.color }}" title="Cards with {{ p.color }} in their cost">{{ p.color|pip }} {{ p.percent }}%</div>{% empty %}colorless{% endfor %}</div></div>
+          </div>
+          <div class="sidetypes"><span class="lbl">Card types</span>
+            <ul class="hbars">{% for t in stats.types %}<li data-hl="t:{{ t.label }}"><span>{{ t.label }}</span><b>{{ t.count }}</b><i style="--w:{{ t.width }}%"></i></li>{% endfor %}
+            {% if check.game_changers %}<li data-hl="gc" title="{{ check.game_changers|join:', ' }}"><span>Game Changers</span><b>{{ check.game_changers|length }}</b></li>{% endif %}</ul>
+          </div>
+          <div class="siderar"><span class="lbl">Rarity</span>
+            <div class="rarrow">{% for r in stats.rarity %}<span data-hl="r:{{ r.key }}" title="{{ r.key|capfirst }}"><span class="rar {{ r.key }}"></span>{{ r.count }}</span>{% endfor %}</div>
           </div>
           <a class="sidemore" href="#stats" data-tab-link="stats">All stats</a>
         </aside>

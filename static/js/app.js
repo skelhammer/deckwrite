@@ -929,6 +929,29 @@
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned && (!modal || modal.hidden)) { pinned = null; show(null); } }, off);
 
+    const pie = $(".pie[data-arcs]", deck);
+    if (pie && pie.dataset.arcs) {
+      const arcs = pie.dataset.arcs.split(",").map(x => { const [k, a, b] = x.split(":"); return { k, a: +a, b: +b }; });
+      const at = e => {
+        const r = pie.getBoundingClientRect(), dx = e.clientX - r.left - r.width / 2, dy = e.clientY - r.top - r.height / 2;
+        const deg = (Math.atan2(dx, -dy) * 180 / Math.PI + 360) % 360, hit = arcs.find(o => deg >= o.a && deg < o.b);
+        return hit ? "c:" + hit.k : null;
+      };
+      pie.style.cursor = "pointer";
+      pie.addEventListener("mousemove", e => show(at(e) || pinned));
+      pie.addEventListener("mouseleave", () => show(pinned));
+      pie.addEventListener("click", e => { const hl = at(e); if (hl) toggle(hl, pie); });
+    }
+    /* The side column scrolls with the page: when it is taller than the window it sticks by its bottom edge. */
+    const side = $(".dvside", deck);
+    if (side) {
+      const stick = () => side.style.setProperty("--side-top", Math.min(126, innerHeight - side.offsetHeight - 16) + "px");
+      const sized = new ResizeObserver(stick);
+      sized.observe(side);
+      addEventListener("resize", stick, off);
+      off.signal.addEventListener("abort", () => sized.disconnect());
+    }
+
     setView(location.hash.slice(1));
     addEventListener("hashchange", () => setView(location.hash.slice(1)), off);
   }
