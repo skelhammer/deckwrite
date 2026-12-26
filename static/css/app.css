@@ -1889,3 +1889,6 @@ button.chip { border: 0; cursor: pointer; }
 .gring b { font: 700 var(--f-xl)/1 var(--sans); color: var(--gc); }
 .gtop .gring { width: 72px; height: 72px; } .gtop .gring b { font-size: var(--f-3xl); }
 .dlines .gring { width: 38px; height: 38px; } .dlines .gring b { font-size: var(--f-lg); }
+/* Deck cards line up: every line of text stays one line */
+.hgrade > span:not(.gring) { flex: 1; min-width: 0; }
+.hgrade > span:not(.gring) > *, .dlfacts { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

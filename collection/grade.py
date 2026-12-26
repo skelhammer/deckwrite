@@ -61,7 +61,7 @@ def grade(deck, check, jobs, answers, mana):
         j = by_key[key]
         add(key, j["label"], _range_score(j["count"], j["low"], None if key == "draw" else j["high"]), f"{j['count']}, usual {j['low']}–{j['high']}")
     answer_scores = [_range_score(a["count"], a["low"], None) for a in answers]
-    add("answers", "Answers to permanents", sum(answer_scores) / len(answer_scores) if answer_scores else 1.0,
+    add("answers", "Answers", sum(answer_scores) / len(answer_scores) if answer_scores else 1.0,
         ", ".join(f"{a['label'].lower()}s {a['count']}" for a in answers))
     avg = mana["avg"]
     target = deck.target_bracket
