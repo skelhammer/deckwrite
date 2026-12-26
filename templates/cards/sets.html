@@ -1,9 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Sets{% endblock %}
 {% block content %}
-<nav class="crumbs"><a href="{% url 'cards:search' %}">Cards</a> ›</nav>
-<div class="pagehead"><div><h1>Sets</h1><p class="note">How much of each set you have. {% if anyver %}A card counts if you own any version of it.{% else %}A card counts if you own that set's printing.{% endif %} {{ started }} of these {{ rows|length }} sets started.</p></div></div>
-<form method="get" class="row setfilters">
+{% url 'cards:search' as back %}{% head "Sets" back=back back_label="Cards" %}{% endhead %}
+<p class="note">How much of each set you have. {% if anyver %}A card counts if you own any version of it.{% else %}A card counts if you own that set's printing.{% endif %} {{ started }} of these {{ rows|length }} sets started.</p>
+<form method="get" class="bar">
   <div class="seg" role="group" aria-label="Kind of set">{% for k, label in kinds %}<a href="?kind={{ k }}{% if mine %}&mine=1{% endif %}{% if anyver %}&any=1{% endif %}"{% if kind == k %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</div>
   <input type="hidden" name="kind" value="{{ kind }}">
   <input type="search" name="q" value="{{ q }}" placeholder="Find a set" aria-label="Find a set">
@@ -18,7 +18,7 @@
     <span class="setbar" aria-label="{{ r.pct }}% collected"><i style="width:{{ r.pct }}%"></i></span>
     <span class="setnum"><b>{{ r.label }}%</b><small>{{ r.have }}/{{ r.total }}</small></span>
   </a></li>
-  {% empty %}<li class="muted">No sets match.</li>
   {% endfor %}
 </ul>
+{% if not rows %}{% blank "No sets match" note="Try another name, or show all kinds." %}{% endblank %}{% endif %}
 {% endblock %}

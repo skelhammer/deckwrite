@@ -1,3 +1,5 @@
+from urllib.parse import urlencode
+
 """The MTG Arena collection screen."""
 
 from django.contrib import messages
@@ -29,6 +31,7 @@ def arena_collection(request):
         "totals": totals,
         "by_rarity": [(r, by_rarity.get(r, 0)) for r in arena.RARITIES],
         "q": q,
+        "query": urlencode({"q": q, "rarity": rarity}),
         "rarity": rarity,
         "updated": cards.order_by("-updated_at").values_list("updated_at", flat=True).first(),
         "arena_decks": Deck.objects.filter(owner=request.user, platform=Deck.Platform.ARENA).select_related("format"),

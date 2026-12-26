@@ -78,7 +78,7 @@ def search(request):
     }
     if page is None:
         context["decks"] = [
-            {"deck": d, "cover": d.cover_printing()}
+            {"deck": d, "cover": d.cover_printing(), "find": f"?deck={d.pk}&sort=popular"}
             for d in Deck.objects.filter(owner=request.user).order_by("-updated_at")[:12]
         ]
     return render(request, "cards/search.html", context)
@@ -417,3 +417,9 @@ def search_save(request):
 def search_forget(request, pk):
     get_object_or_404(SavedSearch, pk=pk, owner=request.user).delete()
     return redirect("cards:search")
+
+
+def building_blocks(request):
+    """Every piece the pages are made of (cards/templatetags/ui.py), shown with its code."""
+    printings = Printing.objects.exclude(images=[]).filter(price_retail__gt=0, card__default_printing=F("pk")).select_related("card").order_by("card__edhrec_rank")
+    return render(request, "ui/blocks.html", {"printings": list(printings[:4])})

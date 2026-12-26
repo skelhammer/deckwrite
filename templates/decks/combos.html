@@ -2,8 +2,8 @@
 {% block title %}{{ deck.name }}: combos{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="combos" %}{% endblock %}
 {% block deck_body %}
-<div class="pagehead"><div><h1>Combos</h1>
-<p class="note">From <a href="https://commanderspellbook.com/" rel="noopener" target="_blank">Commander Spellbook</a>, matched on this computer, so your list isn't sent anywhere.</p></div></div>
+{% head "Combos" level=2 %}{% endhead %}
+<p class="note">From <a href="https://commanderspellbook.com/" rel="noopener" target="_blank">Commander Spellbook</a>, matched on this computer, so your list isn't sent anywhere.</p>
 {% if not loaded %}
 <p class="muted">No combos loaded yet. They come with the next card data sync.</p>
 {% else %}

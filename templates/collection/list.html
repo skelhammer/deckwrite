@@ -9,18 +9,14 @@
   <div class="actions">
     <a class="btn" href="{% url 'collection:export' %}{% if binder %}?binder={{ binder|urlencode }}{% endif %}" title="A CSV ManaBox and this app can import">Export CSV</a>
     {% if not binder %}
-    <details class="popform">
-      <summary class="btn">+ New binder</summary>
-      <form method="post" action="{% url 'collection:binder_new' %}" class="popbody">{% csrf_token %}
+    {% popup "+ New binder" %}<form method="post" action="{% url 'collection:binder_new' %}">{% csrf_token %}
         <label>Binder name<input type="text" name="name" required maxlength="100" placeholder="e.g. Trade binder" autocomplete="off"></label>
-        <button class="btn primary" type="submit">Create</button>
-      </form>
-    </details>
+        <button class="btn primary" type="submit">Create</button></form>{% endpopup %}
     {% endif %}
     <a class="btn primary" href="{% url 'collection:import' %}">Import from ManaBox</a>
   </div>
 </div>
-{% if binder %}<p class="crumbs"><a href="{% url 'collection:list' %}">‹ Whole collection</a></p>
+{% if binder %}<a class="back" href="{% url 'collection:list' %}">‹ Whole collection</a>
 {% else %}{% include "collection/_tabs.html" with tab="cards" %}{% endif %}
 
 {% if totals.copies %}

@@ -39,12 +39,12 @@
     </ul>
     {% if deck_count > decks|length %}<p><a href="{% url 'decks:list' %}">All {{ deck_count }} decks</a></p>{% endif %}
     {% else %}
-    <div class="notice"><p><b>No decks yet.</b> <a href="{% url 'collection:import' %}">Import your ManaBox collection</a> to bring in your binders as decks, <a href="{% url 'decks:paste' %}">paste a list</a>, or <a href="{% url 'decks:new' %}">start a new one</a>.</p></div>
+    {% blank "No decks yet" note="Import your ManaBox collection to bring in your binders as decks, paste a list, or start a new one." %}<a class="btn primary" href="{% url 'collection:import' %}">Import</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a>{% endblank %}
     {% endif %}
   </section>
 
   <aside class="homeside">
-    <section class="card-panel">
+    <section class="box">
       <h2>Collection</h2>
       {% if owned_count %}
       <a class="hworth" href="{% url 'collection:value' %}" title="Value history">
@@ -59,7 +59,7 @@
       {% endif %}
     </section>
     {% if pending or short or alerts %}
-    <section class="card-panel">
+    <section class="box">
       <h2>Needs a look</h2>
       <ul class="hneeds">
         {% if pending %}<li><a href="{% url 'collection:import_preview' pending.pk %}">Finish your import</a><small>{{ pending.filename|default:"Your last upload" }} hasn't been applied.</small></li>{% endif %}

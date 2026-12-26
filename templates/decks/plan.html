@@ -4,12 +4,11 @@
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
 {% include "decks/_upgrade_nav.html" with sub="plan" %}
-<div class="pagehead"><div><h1>Upgrade plan</h1>
-<p class="note">What to add, what to take out for it, and why. It weighs what other decks with this commander run (EDHREC), the jobs this deck is short of, its themes, and price. It can't judge your playstyle, so keep the cards you love.</p></div></div>
+{% head "Upgrade plan" level=2 note="What to add, what to take out for it, and why. It weighs what other decks with this commander run (EDHREC), the jobs this deck is short of, its themes, and price. It can't judge your playstyle, so keep the cards you love." %}{% endhead %}
 {% if no_commander %}
 <p class="muted">Pick this deck's commander first.</p>
 {% else %}
-<form method="post" class="planform card-panel">{% csrf_token %}
+<form method="post" class="planform box">{% csrf_token %}
   <label class="themepick" title="Also in the deck's settings">Themes {{ form.theme }}</label>
   <label>Commander {{ form.commander }}</label>
   <datalist id="theme-names">{% for n in theme_names %}<option value="{{ n }}">{% endfor %}</datalist>
@@ -41,7 +40,7 @@
 {% if plan.new_commander %}<p class="note">Trying {{ plan.new_commander.name }}. Your deck stays as it is until you make the swaps.</p>{% endif %}
 {% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: nothing suitable fits the rest of the budget.</p></div>{% endif %}
 {% if plan.swaps or plan.commander_swap %}
-<section class="plansum card-panel" aria-label="The deck before and after">
+<section class="plansum box" aria-label="The deck before and after">
   {% if before.grade and after.grade %}<p class="plangrade">Grade <b class="chip g-{{ before.grade.letter }}">{{ before.grade.letter }} {{ before.grade.score }}</b> → <b class="chip g-{{ after.grade.letter }}">{{ after.grade.letter }} {{ after.grade.score }}</b> <small class="muted">with every swap made</small></p>{% endif %}
   <ul class="planjobs">{% for b, a in jobs %}<li class="{{ a.status }}"><span>{{ b.label }}</span> <b>{{ b.count }}{% if a.count != b.count %} → {{ a.count }}{% endif %}</b>{% if b.low is not None %} <small>of {{ b.low }}{% if b.high %}–{{ b.high }}{% else %}+{% endif %}</small>{% endif %}</li>{% endfor %}
   <li><span>Average mana value</span> <b>{{ before.mana.avg }}{% if after.mana.avg != before.mana.avg %} → {{ after.mana.avg }}{% endif %}</b></li></ul>
@@ -85,7 +84,7 @@
 <p class="muted">No clear upgrades within this budget. Try a higher budget, or see <a href="{% url 'decks:popular' deck.pk %}">popular cards</a>.</p>
 {% endif %}
 {% if keep or skip %}
-<section class="card-panel planmarks">
+<section class="box planmarks">
   {% if keep %}<p><b>Always kept</b> (tap to undo)</p><div class="poprow">{% for c in keep %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="keep"><button class="popchip" name="card" value="{{ c.pk }}">{{ c.name }} ×</button></form>{% endfor %}</div>{% endif %}
   {% if skip %}<p><b>Never suggested</b> (tap to undo)</p><div class="poprow">{% for c in skip %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="skip"><button class="popchip" name="card" value="{{ c.pk }}">{{ c.name }} ×</button></form>{% endfor %}</div>{% endif %}
 </section>

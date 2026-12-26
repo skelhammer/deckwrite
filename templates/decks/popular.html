@@ -4,10 +4,9 @@
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
 {% include "decks/_upgrade_nav.html" with sub="popular" %}
-<div class="pagehead">
-  <div><h1>Popular with {% for c in commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}this commander{% endfor %}</h1>
-  {% if fetched %}<p class="note">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>: the share of decks with this commander that run each card. Checked {{ fetched|date:"M j, H:i" }} · <a href="?show={{ show }}&refresh=1">check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards listed.</p>{% endif %}</div>
-</div>
+{% head "Popular cards" level=2 %}{% endhead %}
+<p class="note">Popular with {% for c in commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}this commander{% endfor %}.</p>
+{% if fetched %}<p class="note">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>: the share of decks with this commander that run each card. Checked {{ fetched|date:"M j, H:i" }} · <a href="?show={{ show }}&refresh=1">check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards listed.</p>{% endif %}
 {% if not commanders %}
 <p class="muted">Pick this deck's commander first.</p>
 {% elif error %}

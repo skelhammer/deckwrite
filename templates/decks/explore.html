@@ -3,41 +3,24 @@
 {% block title %}Explore precons{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="pagehead">
-  <div>
-    <h1>Decks</h1>
-  </div>
-</div>
+{% head "Decks" %}{% endhead %}
 {% if tab == "players" %}{% include "decks/_dtabs.html" with at="players" %}{% else %}{% include "decks/_dtabs.html" with at="precons" %}{% endif %}
 <p class="note">{% if tab == "players" %}Decks the other players here share. Open one to see it, or copy it to your decks.{% else %}Every precon deck ever sold: {{ total|default:0 }} of them, from Commander decks to Secret Lair drops. Copy one to your decks, or add one you bought to your collection.{% endif %}</p>
 {% if tab == "players" %}
-<form method="get" class="xfilters" role="search">
+<form method="get" class="bar" role="search">
   <input type="hidden" name="tab" value="players">
   <input type="search" name="q" value="{{ q }}" placeholder="Deck name, player, or a card in it" aria-label="Search players' decks">
   <button class="btn primary" type="submit">Search</button>
 </form>
 {% if decks %}
-<ul class="decklist">
-  {% for d in decks %}
-  <li>
-    <a class="deckcard" href="{% url 'shared_deck' d.share_token %}">
-      {% with d.cover as cover %}{% if cover %}{% card_img cover "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}{% endwith %}
-      <span class="body">
-        <strong><span>{{ d.name }}</span></strong>
-        <span class="muted small">{{ d.owner.username }} · {{ d.format.name }}{% for c in d.commanders %} · {{ c.name }}{% endfor %}</span>
-        <span class="small">{{ d.cards|default:0 }} cards · updated {{ d.updated_at|date:"M j" }}</span>
-      </span>
-    </a>
-  </li>
-  {% endfor %}
-</ul>
+<ul class="tiles">{% for d in decks %}{% url 'shared_deck' d.share_token as link %}{% tile d.name url=link art=d.cover %}<small>{{ d.owner.username }} · {{ d.format.name }}{% for c in d.commanders %} · {{ c.name }}{% endfor %}</small><small>{{ d.cards|default:0 }} cards · updated {{ d.updated_at|date:"M j" }}</small>{% endtile %}{% endfor %}</ul>
 {% else %}
-<div class="notice"><p>{% if q %}No shared deck matches.{% else %}No one else is sharing a deck yet. To share one of yours, open it and use Share on its Info tab.{% endif %}</p></div>
+{% if q %}{% blank "No shared deck matches" %}{% endblank %}{% else %}{% blank "No one else is sharing a deck yet" note="To share one of yours, open it and use Share on its Info tab." %}{% endblank %}{% endif %}
 {% endif %}
 {% elif not total %}
 <div class="notice"><p>The precon list hasn't been loaded yet. It loads with the next card-data update, or run <code>manage.py sync_precons</code>.</p></div>
 {% else %}
-<form method="get" class="xfilters" role="search">
+<form method="get" class="bar" role="search">
   <input type="search" name="q" value="{{ q }}" placeholder="Deck name, set code, or a card in it" aria-label="Search precons">
   <select name="kind" aria-label="Kind of deck" data-autosubmit>
     <option value="">All kinds</option>
@@ -54,23 +37,10 @@
 </div>
 <p class="muted small">{{ page.paginator.count }} deck{{ page.paginator.count|pluralize }}</p>
 {% if page.object_list %}
-<ul class="decklist">
-  {% for p in page %}
-  <li>
-    <a class="deckcard" href="{% url 'decks:precon' p.pk %}">
-      {% if p.cover and p.cover.images %}{% card_img p.cover "art_crop" 0 as src %}<img src="{{ src }}" alt="" loading="lazy" class="crop">{% else %}<span class="crop placeholder" aria-hidden="true"></span>{% endif %}
-      <span class="body">
-        <strong><span>{{ p.name }}</span></strong>
-        <span class="muted small">{{ p.kind }} · {{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"M Y" }}{% endif %}</span>
-        <span class="small">{{ p.card_count }} cards · {% if p.owned %}you own {{ p.owned }} of {{ p.unique_cards }} <span class="xbar" style="--p: {{ p.pct }}%" aria-hidden="true"></span>{% else %}<span class="muted">you own none yet</span>{% endif %}</span>
-      </span>
-    </a>
-  </li>
-  {% endfor %}
-</ul>
+<ul class="tiles">{% for p in page %}{% url 'decks:precon' p.pk as link %}{% tile p.name url=link art=p.cover %}<small>{{ p.kind }} · {{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"M Y" }}{% endif %}</small><small>{{ p.card_count }} cards · {% if p.owned %}you own {{ p.owned }} of {{ p.unique_cards }} <span class="xbar" style="--p: {{ p.pct }}%" aria-hidden="true"></span>{% else %}you own none yet{% endif %}</small>{% endtile %}{% endfor %}</ul>
 {% include "partials/pager.html" %}
 {% else %}
-<p class="muted">No precon matches.</p>
+{% blank "No precon matches" note="Try another name or kind." %}{% endblank %}
 {% endif %}
 {% endif %}
 {% endblock %}

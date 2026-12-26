@@ -1,6 +1,2 @@
-<nav class="xtabs" aria-label="Decks" data-inplace>
-  <a href="{% url 'decks:list' %}"{% if at == "mine" %} aria-current="page"{% endif %}>My decks</a>
-  <a href="{% url 'decks:explore' %}"{% if at == "precons" %} aria-current="page"{% endif %}>Explore precons</a>
-  <a href="{% url 'decks:explore' %}?tab=players"{% if at == "players" %} aria-current="page"{% endif %}>Players' decks</a>
-  <a href="{% url 'decks:compare' %}"{% if at == "compare" %} aria-current="page"{% endif %}>Compare</a>
-</nav>
+{% url 'decks:list' as u1 %}{% url 'decks:explore' as u2 %}{% url 'decks:compare' as u4 %}
+{% tabrow "Decks" "mine" "My decks" u1 "precons" "Explore precons" u2 "players" "Players' decks" u2|add:"?tab=players" "compare" "Compare" u4 now=at %}

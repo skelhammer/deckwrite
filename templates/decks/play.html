@@ -3,7 +3,7 @@
 {% block title %}Play {{ deck.name }}{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> › <a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</p>
+<a class="back" href="{% url 'decks:view' deck.pk %}">‹ {{ deck.name }}</a>
 {{ play_cards|json_script:"playCards" }}
 {{ play_tokens|json_script:"playTokens" }}
 <section class="playtable" id="playTable" data-life="{{ life }}">

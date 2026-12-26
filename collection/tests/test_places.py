@@ -105,3 +105,10 @@ class TabRowTests(DeckTestBase):
         again = self.client.get(reverse("decks:list")).context
         self.assertEqual((again["sort"], again["view"]), ("changed", "list"))
         self.assertEqual([r["deck"].name for r in again["rows"]], ["Alpha", "Zed"])
+
+    def test_building_blocks_page_shows_code_and_escapes_names(self):
+        page = self.client.get(reverse("blocks"))
+        self.assertContains(page, "{% cardpic card")
+        self.assertContains(page, "&lt;ul class=&quot;tiles&quot;&gt;")
+        self.client.post(reverse("collection:wishlist_new"), {"name": "<b>Wants</b>"})
+        self.assertContains(self.client.get(reverse("collection:wishlists")), "&lt;b&gt;Wants&lt;/b&gt;")

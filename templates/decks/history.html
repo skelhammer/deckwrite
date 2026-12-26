@@ -3,10 +3,8 @@
 {% block title %}{{ deck.name }}: history{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="" %}{% endblock %}
 {% block deck_body %}
-<div class="pagehead">
-  <div><h1>History</h1><p class="note">The deck's cards are saved before each round of changes (edits, pasted lists, binder moves and imports), so you can see what changed and go back.</p></div>
-</div>
-<form method="post" action="{% url 'decks:version_save' deck.pk %}" class="row savever">{% csrf_token %}
+{% head "History" level=2 note="The deck's cards are saved before each round of changes (edits, pasted lists, binder moves and imports), so you can see what changed and go back." %}{% endhead %}
+<form method="post" action="{% url 'decks:version_save' deck.pk %}" class="bar">{% csrf_token %}
   <input type="text" name="label" maxlength="120" placeholder="Name this version, e.g. before the upgrade" aria-label="Version name">
   <button class="btn primary" type="submit">Save this version</button>
 </form>

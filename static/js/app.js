@@ -17,8 +17,8 @@
   }
 
   /* ---- motion: pictures fade in once loaded, lists rise in order, cards tilt toward the pointer ---- */
-  const FADE = ".pimg img, .cardgrid li > a img, .mimg img, .vthumb img, .binder img, .deckcard img, .arthero img, .cmdopt img, .cardpeek img, .dhead-art img, .hart img";
-  const RISE = [".pgroups", ".cardgrid", ".decklist", ".binders", ".hdecks", ".versions", ".cmdpick", ".stats"];
+  const FADE = ".pimg img, .cardgrid li > a img, .mimg img, .vthumb img, .binder img, .arthero img, .cmdopt img, .cardpeek img, .dhead-art img, .hart img, .tile-art img";
+  const RISE = [".pgroups", ".cardgrid", ".tiles", ".binders", ".hdecks", ".versions", ".cmdpick", ".stats"];
   function reveal(img) {
     if (img.classList.contains("in")) return;
     const done = () => img.classList.add("in");
@@ -42,7 +42,7 @@
 
   const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const finePointer = matchMedia("(hover: hover) and (pointer: fine)");
-  const TILT = ".pimg, .cardgrid li > a, .mimg .tilt, .deck-mode-grid .dc-pic, .deckcard, .binder, .cmdopt";
+  const TILT = ".pimg, .cardgrid li > a, .mimg .tilt, .deck-mode-grid .dc-pic, .binder, .cmdopt";
   let tiltEl = null, tiltEvent = null, tiltFrame = 0;
   function untilt(el) {
     el.classList.remove("tilting");
@@ -55,7 +55,7 @@
     if (!b.width || !b.height) return;
     const x = Math.min(1, Math.max(0, (tiltEvent.clientX - b.left) / b.width));
     const y = Math.min(1, Math.max(0, (tiltEvent.clientY - b.top) / b.height));
-    const max = tiltEl.matches(".deckcard, .binder, .cmdopt") ? 4 : tiltEl.matches(".pimg") ? 9 : 13;
+    const max = tiltEl.matches(".binder, .cmdopt") ? 4 : tiltEl.matches(".pimg") ? 9 : 13;
     tiltEl.style.setProperty("--rx", ((0.5 - y) * max * 2).toFixed(2) + "deg");
     tiltEl.style.setProperty("--ry", ((x - 0.5) * max * 2).toFixed(2) + "deg");
     tiltEl.style.setProperty("--mx", (x * 100).toFixed(1) + "%");

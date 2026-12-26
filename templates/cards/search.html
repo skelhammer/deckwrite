@@ -65,7 +65,7 @@
   </span>
 </div>
 {% if hint %}<p class="cshint">These have “{{ form.q.value }}” in the name. <a href="?{{ hint.query }}">Show every {{ hint.kind }} instead</a></p>{% endif %}
-{% if not page.paginator.count %}<p class="muted">No cards match. Try removing a filter.</p>{% endif %}
+{% if not page.paginator.count %}{% blank "No cards match" note="Try removing a filter." %}{% endblank %}{% endif %}
 {% if view == "list" %}
 <table class="cardlist">
   <thead><tr><th>Name</th><th>Cost</th><th class="hide-sm">Type</th><th class="num">Price</th></tr></thead>
@@ -81,19 +81,7 @@
   </tbody>
 </table>
 {% else %}
-<ul class="cardgrid">
-  {% for card in page %}
-  <li>
-    {% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" title="{{ card.name }}" data-panel="{{ detail_url }}panel/">
-      {% card_img card.default_printing "normal" as src %}
-      {% if src %}<img src="{{ src }}" alt="{{ card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ card.name }}</span>{% endif %}
-    </a>
-    {% if card.cheapest is not None %}<span class="pprice">{{ card.cheapest|price_tag }}</span>{% endif %}
-    {% with n=owned|get_item:card.pk %}{% if n %}<b class="pown" title="You own {{ n }}">{{ n }}</b>{% endif %}{% endwith %}
-    <span class="cap">{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}</span>
-  </li>
-  {% endfor %}
-</ul>
+<ul class="cardgrid">{% for card in page %}{% cardpic card own=owned|get_item:card.pk price=card.cheapest %}{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}{% endcardpic %}{% endfor %}</ul>
 {% endif %}
 {% include "partials/pager.html" %}
 {% elif not form.tag.errors %}
@@ -101,7 +89,7 @@
 <div class="saved">{% for s in saved %}<span class="chip savedchip"><a href="?{{ s.query }}">{{ s.name }}</a><form method="post" action="{% url 'cards:search_forget' s.pk %}" data-confirm="Forget the saved search {{ s.name }}?">{% csrf_token %}<button type="submit" aria-label="Forget {{ s.name }}" title="Forget">×</button></form></span>{% endfor %}</div>{% endif %}
 {% if decks %}<h2 class="fmt-title">Find cards for a deck</h2>
 <p class="note">Cards in its colors that it can play and doesn't have yet, most played first.</p>
-<ul class="csdecks">{% for d in decks %}<li><a href="?deck={{ d.deck.pk }}&sort=popular"><span class="csart">{% if d.cover %}{% card_img d.cover "art_crop" 0 as art %}<img src="{{ art }}" alt="">{% endif %}</span><b>{{ d.deck.name }}</b></a></li>{% endfor %}</ul>{% endif %}
+<ul class="tiles small">{% for d in decks %}{% tile d.deck.name url=d.find art=d.cover %}{% endtile %}{% endfor %}</ul>{% endif %}
 <h2 class="fmt-title">Find cards that do a job</h2>
 <div class="saved">{% for v, l in form.role.field.choices %}{% if v %}<a class="chip" href="?role={{ v }}&format=commander&sort=popular">{{ l }}</a>{% endif %}{% endfor %}</div>
 <h2 class="fmt-title">Browse</h2>

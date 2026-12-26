@@ -4,13 +4,13 @@
 {% block main_class %}page wide{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
-{% if not deck %}<div class="pagehead"><h1>Collection</h1></div>{% include "collection/_tabs.html" with tab="ask" %}{% endif %}
+{% if not deck %}{% head "Collection" %}{% endhead %}{% include "collection/_tabs.html" with tab="ask" %}{% endif %}
 {% if deck %}{% include "decks/_upgrade_nav.html" with sub="ask" %}{% endif %}
-<div class="pagehead"><div><h2>Ask AI</h2>
-<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, the cards you own that could go in, and popular cards for its commander, all with rules text and prices, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p></div></div>
+{% head "Ask AI" level=2 %}{% endhead %}
+<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, the cards you own that could go in, and popular cards for its commander, all with rules text and prices, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p>
 
 {% if backends %}
-<form method="post" action="{% if deck %}{% url 'decks:ask_post' deck.pk %}{% else %}{% url 'collection:ask_post' %}{% endif %}" class="panel askform">{% csrf_token %}
+<form method="post" action="{% if deck %}{% url 'decks:ask_post' deck.pk %}{% else %}{% url 'collection:ask_post' %}{% endif %}" class="box askform">{% csrf_token %}
   <textarea name="question" rows="3" maxlength="2000" placeholder="Ask about {% if deck %}this deck{% else %}your cards{% endif %}…" aria-label="Your question" required {% if pending %}disabled{% endif %}></textarea>
   <div class="row askrow">
     {% if backends|length > 1 %}<label class="askvia">Answer with <select name="backend">{% for key, label in backends %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>

@@ -1,18 +1,12 @@
 {% extends "base.html" %}
 {% block title %}Import{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Import</h1></div>
+{% head "Import" %}{% endhead %}
 {% if recent.0.status == "pending" %}<p class="notice warn">You haven't finished importing {{ recent.0.filename }}. <a href="{% url 'collection:import_preview' recent.0.pk %}">Pick up where you left off</a></p>{% endif %}
 <div class="impcols">
   <form method="post" enctype="multipart/form-data" class="dropform" data-dropform>{% csrf_token %}
-    <label class="dropzone">
-      <input type="file" name="file" accept=".csv,text/csv" required aria-label="ManaBox CSV file">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>
-      <b data-dropname>Drop your ManaBox file here</b>
-      <span class="note">or click to choose it. You'll see every change before anything is saved.</span>
-    </label>
+    {% dropfile "Drop your ManaBox file here" note="or click to choose it. You'll see every change before anything is saved." button="Upload and preview" %}
     {% for e in form.file.errors %}<p class="error">{{ e }}</p>{% endfor %}
-    <button class="btn primary" type="submit">Upload and preview</button>
   </form>
   <section class="impsteps">
     <h2>Getting the file</h2>
@@ -26,20 +20,16 @@
 </div>
 
 <h2 class="fmt-title">Something else to add?</h2>
-<div class="impmore">
-  <a href="{% url 'decks:paste' %}"><b>A deck list</b><span class="note">Paste one from Moxfield, Archidekt, Arena or plain text.</span></a>
-  <a href="{% url 'decks:explore' %}"><b>A precon you bought</b><span class="note">Find it and add all its cards at once.</span></a>
-  <a href="{% url 'collection:arena' %}"><b>Your MTG Arena cards</b><span class="note">Kept apart from your paper cards.</span></a>
-</div>
+{% url 'decks:paste' as paste %}{% url 'decks:explore' as explore %}{% url 'collection:arena' as arena %}
+<ul class="tiles">
+{% tile "A deck list" url=paste note="Paste one from Moxfield, Archidekt, Arena or plain text." plain=True %}{% endtile %}
+{% tile "A precon you bought" url=explore note="Find it and add all its cards at once." plain=True %}{% endtile %}
+{% tile "Your MTG Arena cards" url=arena note="Kept apart from your paper cards." plain=True %}{% endtile %}
+</ul>
 
 {% if recent %}
-<h2 class="fmt-title">Recent imports</h2>
-<ul class="implist">
-  {% for b in recent %}<li>
-    <span><b>{{ b.filename }}</b><small>{{ b.created_at|date:"M j, g:i A" }}</small></span>
-    <span class="note">{% if b.summary %}{{ b.summary.added }} added, {{ b.summary.changed }} changed, {{ b.summary.removed }} removed{% if b.summary.decks %}<br>Decks: {{ b.summary.decks|join:", " }}{% endif %}{% elif b.status == "pending" %}<a href="{% url 'collection:import_preview' b.pk %}">Finish this import</a>{% endif %}</span>
-    <span class="badge st-{{ b.status }}">{% if b.status == "pending" %}Not finished{% else %}{{ b.get_status_display }}{% endif %}</span>
-  </li>{% endfor %}
-</ul>
+{% rows "Recent imports" %}
+{% for b in recent %}{% row b.filename %}<p class="note">{{ b.created_at|date:"M j, g:i A" }}{% if b.summary %} · {{ b.summary.added }} added, {{ b.summary.changed }} changed, {{ b.summary.removed }} removed{% if b.summary.decks %}<br>Decks: {{ b.summary.decks|join:", " }}{% endif %}{% endif %}</p>{% if b.status == "pending" %}<a class="btn sm" href="{% url 'collection:import_preview' b.pk %}">Finish this import</a>{% else %}<span class="badge st-{{ b.status }}">{{ b.get_status_display }}</span>{% endif %}{% endrow %}{% endfor %}
+{% endrows %}
 {% endif %}
 {% endblock %}

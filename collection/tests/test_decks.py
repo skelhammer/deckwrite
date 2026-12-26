@@ -313,7 +313,7 @@ class CollectionPageTests(DeckTestBase):
         self.own(self.rock)
         self.deck("Alpha", self.rock)
         self.deck("Beta", self.rock)
-        self.assertContains(self.client.get(reverse("collection:warnings")), "own 1, used 2 times")
+        self.assertContains(self.client.get(reverse("collection:warnings")), "own 1, used 2")
         names = self.client.get(reverse("cards:autocomplete"), {"q": "test"}).json()["names"]
         self.assertEqual(names[:2], ["Test Rock", "Test Bolt"])  # more played first
         self.assertIn("Testa, the Unifier", names)

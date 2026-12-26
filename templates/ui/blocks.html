@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Building blocks{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+{% url 'cards:settings' as settings_url %}{% url 'decks:list' as decks_url %}{% url 'cards:search' as cards_url %}
+{% head "Building blocks" note="Every page is made of these. To change how something looks, change it here once." back=settings_url back_label="Settings" %}<button class="btn" type="button" data-theme-toggle>Light or dark</button>{% endhead %}
+<div class="sink">
+
+<section><h2 class="fmt-title">Text</h2>
+<div class="box typescale"><p style="font-size:var(--f-3xl)">Biggest number</p><p style="font-size:var(--f-2xl)">Page title</p><p style="font-size:var(--f-xl)">Big number, art title</p><p style="font-size:var(--f-lg)">Heading</p><p>Normal text and fields</p><p class="note">Note: a line that explains something</p><p style="font-size:var(--f-xs)">Small print</p><p style="font-size:var(--f-2xs)">Badges</p></div>
+</section>
+
+<section><h2 class="fmt-title">Page header</h2>
+<div class="box">{% head "A page or part of it" note="One line about it." level=2 back=decks_url back_label="Where it belongs" %}<a class="btn" href="#">Second</a> <a class="btn primary" href="#">Main thing</a>{% endhead %}</div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% head "Title" note="One line." level=2 back=url back_label="Decks" %}buttons{% endhead %}{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Tabs, and a choice of a few</h2>
+<div class="box">{% tabrow "Example" "a" "First" settings_url "b" "Second" decks_url "c" "Third" cards_url now="a" %}
+<div class="seg" role="group" aria-label="Example choice"><a href="#" aria-current="true">This</a><a href="#">That</a><a href="#">All</a></div></div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% tabrow "Label" "key" "Text" url "key2" "Text" url2 now="key" %}
+<div class="seg"><a aria-current="true">…</a></div>{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Buttons, chips and badges</h2>
+<div class="box"><p class="row"><button class="btn primary" type="button">Main</button><button class="btn" type="button">Normal</button><button class="btn danger" type="button">Danger</button><button class="btn sm" type="button">Small</button><button class="linkbtn" type="button">Link</button>{% popup "Opens a form" align="left" %}<label>Name<input type="text"></label><button class="btn primary" type="button">Save</button>{% endpopup %}</p>
+<p class="row"><a class="chip" href="#">Chip</a><span class="chip ok">good</span><span class="chip warn">careful</span><span class="chip bad">problem</span><span class="badge">badge</span></p></div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% popup "Rename" css="primary" align="left" %}form{% endpopup %}{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Box</h2>
+{% box "A title" note="What it is about." %}<p>Anything.</p>{% endbox %}
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% box "Title" note="…" %}…{% endbox %}{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Rows</h2>
+{% rows "A list" %}{% row "Something you can do" note="What it does." %}<button class="btn" type="button">Do it</button>{% endrow %}{% row "Something with a state" %}<span class="badge">Applied</span>{% endrow %}{% endrows %}
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% rows "Title" %}{% row "Name" note="…" url=url %}button or badge{% endrow %}{% endrows %}{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Fields and filter bar</h2>
+<form class="bar" onsubmit="return false"><input type="search" placeholder="Find" aria-label="Find"><select aria-label="Sort"><option>Name</option></select><label class="check"><input type="checkbox"> Only mine</label><button class="btn" type="button">Go</button></form>
+<div class="box"><div class="stack"><label>A field<input type="text" placeholder="e.g. vampire"></label></div></div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}<form class="bar">search, selects, checks, button</form>
+<div class="stack"><label>Name<input></label></div>{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Messages, and nothing to show</h2>
+<p class="notice">Something to know.</p><p class="notice warn">Something to look at.</p><p class="notice bad">Something wrong.</p>
+{% blank "Nothing here yet" note="Say what would be here and how to get it." %}<a class="btn primary" href="#">Do that</a>{% endblank %}
+<pre class="pre">{% filter force_escape %}{% verbatim %}<p class="notice warn">…</p>
+{% blank "Nothing here yet" note="…" %}buttons{% endblank %}{% endverbatim %}{% endfilter %}</pre></section>
+
+<section><h2 class="fmt-title">Drop a file</h2>
+<form data-dropform-off onsubmit="return false" class="dropform">{% dropfile "Drop your file here" %}</form>
+<pre class="pre">{% filter force_escape %}{% verbatim %}<form method="post" enctype="multipart/form-data" class="dropform" data-dropform>
+  {% csrf_token %}{% dropfile "Drop your file here" note="…" %}</form>{% endverbatim %}{% endfilter %}</pre></section>
+
+<section class="wide"><h2 class="fmt-title">Tiles</h2>
+<ul class="tiles">{% for p in printings|slice:":3" %}{% tile p.card.name url="#" note="A line about it" art=p %}{% endtile %}{% endfor %}{% tile "Without a picture" url="#" note="For a few choices" plain=True %}{% endtile %}</ul>
+<pre class="pre">{% filter force_escape %}{% verbatim %}<ul class="tiles">{% tile "Name" url=url note="…" art=printing %}{% endtile %}</ul>{% endverbatim %}{% endfilter %}</pre></section>
+
+<section class="wide"><h2 class="fmt-title">Cards</h2>
+<ul class="cardgrid">{% for p in printings %}{% if forloop.first %}{% cardpic p.card printing=p own=2 price=p.price_retail %}You own two{% endcardpic %}{% elif forloop.counter == 2 %}{% cardpic p.card printing=p qty=3 price=p.price_retail finish="foil" %}Foil, three here{% endcardpic %}{% elif forloop.counter == 3 %}{% cardpic p.card printing=p share=64 %}In 64% of decks{% endcardpic %}{% elif forloop.counter == 4 %}{% cardpic p.card printing=p dim=True %}Not owned{% endcardpic %}{% endif %}{% endfor %}</ul>
+<pre class="pre">{% filter force_escape %}{% verbatim %}<ul class="cardgrid">{% cardpic card printing=p own=2 qty=1 price=p.price_retail finish="foil" share=64 dim=True %}caption{% endcardpic %}</ul>{% endverbatim %}{% endfilter %}</pre></section>
+
+<section class="wide"><h2 class="fmt-title">Banner</h2>
+{% banner "A deck's own page" note="Commander · 100 cards" art=printings.0 %}<div class="actions"><button class="btn primary" type="button">Copy to my decks</button></div>{% endbanner %}
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% banner "Name" note="…" art=printing back=url back_label="Decks" %}…{% endbanner %}{% endverbatim %}{% endfilter %}</pre></section>
+</div>
+{% endblock %}

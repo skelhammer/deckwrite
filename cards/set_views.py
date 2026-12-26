@@ -83,7 +83,7 @@ def set_detail(request, code):
     for p in printings:
         n = owned.get(str(p.pk), 0)
         have = bool(n) or (anyver and p.card_id in other)
-        p.qty, p.have = n, have
+        p.qty, p.have, p.missing = n, have, not have
         rows.append(p)
     have_n = sum(1 for p in rows if p.have)
     missing_value = sum(p.price_retail or 0 for p in rows if not p.have)

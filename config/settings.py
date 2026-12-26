@@ -92,6 +92,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "cards.context_processors.last_sync",
             ],
+            "builtins": ["cards.templatetags.ui"],
         },
     },
 ]

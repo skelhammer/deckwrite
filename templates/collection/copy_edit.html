@@ -3,7 +3,7 @@
 {% block title %}Edit {{ copy.printing.card.name }}{% endblock %}
 {% block main_class %}page narrow-wide{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{% url 'collection:list' %}">Collection</a> ›</p>
+{% url 'collection:list' as back %}{% head card.name back=back back_label="Collection" %}{% endhead %}
 <div class="editcopy">
   <div class="ecpic">
     {% card_img original.printing "normal" 0 as src %}
@@ -11,7 +11,6 @@
     {% if printings|length > 1 %}<button class="btn" type="button" data-version-toggle aria-haspopup="dialog" aria-controls="versionPick">Change version</button>{% endif %}
   </div>
   <div>
-    <h1>{{ card.name }}</h1>
     <p class="muted"><span data-version-label>{{ original.printing.set_name }} ({{ original.printing.set_code|upper }} #{{ original.printing.collector_number }})</span> · {{ original.printing|price_for:original.finish|usd }} each</p>
     <form method="post" class="stack">
       {% csrf_token %}

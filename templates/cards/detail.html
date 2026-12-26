@@ -2,7 +2,7 @@
 {% load mtg %}
 {% block title %}{{ card.name }}{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{% url 'cards:search' %}">‹ Cards</a></p>
+<a class="back" href="{% url 'cards:search' %}">‹ Cards</a>
 <header class="arthero t-{{ tint }}">
   {% if printing.images %}{% card_img printing "art_crop" 0 as art %}<img src="{{ art }}" alt="" class="arthero-bg"><img src="{{ art }}" alt="" class="arthero-img">{% endif %}
   <div class="arthero-text">

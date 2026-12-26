@@ -180,6 +180,8 @@ All local and rule-based, from synced data; only a commander's popular cards (ED
 
 **Card search and collection pages:** the filters (`cards/search.py`, `collection/filters.py`) are a plain GET form; with script, `data-livesearch` fetches the same page as they change and swaps in the results. `deck=` means cards that deck could take: its colors, legal in its format, not in it yet.
 
+**Building blocks.** Pages are put together from the tags in `cards/templatetags/ui.py`: `head`, `tabrow`, `box`, `rows`/`row`, `tile`, `cardpic`, `popup`, `dropfile`, `banner` and `blank` (for an empty list). They load in every template. `/building-blocks/` (Settings → Building blocks) shows each one with its code. Use one of these before writing new markup, and change its look in the "building blocks" part of `app.css`, once for every page. Text sizes come from the `--f-*` list at the top of that file.
+
 **Tab rows:** the collection's pages share `collection/_tabs.html` and the Decks pages `decks/_dtabs.html`. A `data-inplace` row fetches the page a tab links to and swaps in its `<main>`; without script the tabs are plain links.
 
 **Deck tabs:** every page about a deck extends `decks/_frame.html`, which gives it the deck list, header and tabs (`_sidebar.html`, `_header.html`, `_tabs.html`) of the deck page: Cards, Stats, Test and Info switch in place on the deck page; Upgrade (plan, popular cards, better cards you own, Ask AI), Combos and Settings are pages of their own. Actions used less often are in the More menu.

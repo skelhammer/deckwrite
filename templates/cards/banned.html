@@ -2,10 +2,8 @@
 {% load mtg %}
 {% block title %}{% if show == "gc" %}Game Changers{% else %}Banned in {{ profile.name }}{% endif %}{% endblock %}
 {% block content %}
-<div class="pagehead">
-  <h1>{% if show == "gc" %}Game Changers{% else %}Banned in {{ profile.name }}{% endif %}</h1>
-</div>
-<form method="get" class="row banbar">
+{% url 'cards:search' as back %}{% if show == "gc" %}{% head "Game Changers" back=back back_label="Cards" %}{% endhead %}{% else %}{% head "Banned in "|add:profile.name back=back back_label="Cards" %}{% endhead %}{% endif %}
+<form method="get" class="bar">
   <div class="seg" role="group" aria-label="List">
     <a href="?format={{ profile.slug }}" {% if show == "banned" %}aria-current="true"{% endif %}>Banned</a>
     {% if profile.legality_key == 'commander' %}<a href="?format={{ profile.slug }}&show=gc" {% if show == "gc" %}aria-current="true"{% endif %}>Game Changers</a>{% endif %}
@@ -29,18 +27,6 @@
 {% endif %}
 
 <div class="results-head"><span>{{ cards|length }} card{{ cards|length|pluralize }}{% if owned_only %} you own{% endif %}</span></div>
-<ul class="cardgrid">
-  {% for card in cards %}
-  <li>
-    {% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" title="{{ card.name }}" data-panel="{{ detail_url }}panel/">
-      {% card_img card.default_printing "normal" as src %}
-      {% if src %}<img src="{{ src }}" alt="{{ card.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ card.name }}</span>{% endif %}
-    </a>
-    {% with n=owned|get_item:card.pk %}{% if n %}<b class="pown" title="You own {{ n }}">{{ n }}</b>{% endif %}{% endwith %}
-    <span class="cap">{{ card.name }}</span>
-  </li>
-  {% empty %}
-  <li class="muted">Nothing here.</li>
-  {% endfor %}
-</ul>
+<ul class="cardgrid">{% for card in cards %}{% cardpic card own=owned|get_item:card.pk %}{{ card.name }}{% endcardpic %}{% endfor %}</ul>
+{% if not cards %}{% blank "Nothing here" %}{% endblank %}{% endif %}
 {% endblock %}

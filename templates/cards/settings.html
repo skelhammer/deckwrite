@@ -2,11 +2,10 @@
 {% block title %}Settings{% endblock %}
 {% block main_class %}page setpage{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Settings</h1></div>
+{% head "Settings" %}{% endhead %}
 
-<section class="setsec">
-  <h2>Card data</h2>
-  <div class="setrow">
+{% rows "Card data" %}
+  <div class="row-item">
     <div><b>{% if running %}Syncing now{% elif last_sync_at %}Last synced {{ last_sync_at|date:"M j, g:i A" }}{% else %}Never synced{% endif %}</b>
       <p class="note">New sets, prices and card tags from Scryfall. The app does this itself the first time you open it each day.</p>
       {% if running %}<div id="sync-status" class="status is-running" aria-live="polite"><span class="spinner" aria-hidden="true"></span> {{ running.message|default:"Starting" }}</div>{% endif %}
@@ -14,29 +13,28 @@
     </div>
     {% if user.is_staff %}<form method="post" action="{% url 'cards:sync' %}" id="syncform">{% csrf_token %}<button class="btn primary" type="submit" {% if running %}disabled{% endif %}>Sync card data</button></form>{% endif %}
   </div>
-  <div class="setrow setnums">
+  <div class="row-item nums">
     <span><b>{{ card_count }}</b> cards</span><span><b>{{ printing_count }}</b> versions</span><span><b>{{ tagging_count }}</b> tags</span>
   </div>
-  <details class="setmore"><summary>Past syncs</summary>
+  <details class="row-more"><summary>Past syncs</summary>
     {% if user.is_staff %}<label class="check small"><input type="checkbox" name="force" value="1" form="syncform"> Next sync: load everything again, even if nothing changed</label>{% endif %}
     <div class="tablewrap"><table>
       <thead><tr><th>Started</th><th>Status</th><th>Result</th></tr></thead>
       <tbody>{% for log in logs %}<tr><td class="when">{{ log.started_at|date:"M j, g:i A" }}</td><td><span class="badge st-{{ log.status }}">{{ log.get_status_display }}</span></td><td>{{ log.message }}</td></tr>{% empty %}<tr><td colspan="3" class="muted">No syncs yet.</td></tr>{% endfor %}</tbody>
     </table></div>
   </details>
-</section>
+{% endrows %}
 
 {% if user.is_staff %}
-<section class="setsec">
-  <h2>Backups</h2>
-  <div class="setrow">
+{% rows "Backups" %}
+  <div class="row-item">
     <div><b>{% if backups %}Last backup {{ backups.0.made_at|date:"M j, g:i A" }}{% else %}No backups yet{% endif %}</b>
       <p class="note">Everything in the app is backed up each time you sync, and before a collection is deleted.</p>
       {% if backup_error %}<p class="error">The last backup didn't work: {{ backup_error }}</p>{% endif %}
     </div>
     <form method="post" action="{% url 'cards:backup' %}">{% csrf_token %}<button class="btn" type="submit">Back up now</button></form>
   </div>
-  {% if backups %}<details class="setmore"><summary>Restore a backup ({{ backups|length }})</summary>
+  {% if backups %}<details class="row-more"><summary>Restore a backup ({{ backups|length }})</summary>
     <p class="note">Restoring replaces everything in the app, after backing up what you have now. If the app won't open, double-click <code>restore.cmd</code> instead.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Made</th><th>Why</th><th>Size</th><th></th></tr></thead>
@@ -44,20 +42,22 @@
     </table></div>
     <p class="muted small">Kept in <code>{{ backup_dir }}</code></p>
   </details>{% endif %}
-</section>
+{% endrows %}
 {% endif %}
 
-<section class="setsec">
-  <h2>You</h2>
-  <div class="setrow"><div><b>Look</b><p class="note">Light or dark.</p></div><button class="btn" type="button" data-theme-toggle>Switch</button></div>
-  <div class="setrow"><div><b>Players and password</b><p class="note">Change your password{% if user.is_staff %}, or add someone with their own collection and decks{% endif %}.</p></div><a class="btn" href="{% url 'players' %}">Open</a></div>
-  <div class="setrow"><div><b>Export your collection</b><p class="note">A CSV file that ManaBox and this app can read.</p></div><a class="btn" href="{% url 'collection:export' %}">Export CSV</a></div>
-</section>
+{% rows "You" %}
+  {% row "Look" note="Light or dark." %}<button class="btn" type="button" data-theme-toggle>Switch</button>{% endrow %}
+  <div class="row-item"><div><b>Players and password</b><p class="note">Change your password{% if user.is_staff %}, or add someone with their own collection and decks{% endif %}.</p></div><a class="btn" href="{% url 'players' %}">Open</a></div>
+  {% row "Export your collection" note="A CSV file that ManaBox and this app can read." %}<a class="btn" href="{% url 'collection:export' %}">Export CSV</a>{% endrow %}
+{% endrows %}
 
-<section class="setsec">
-  <h2>Start over</h2>
-  <div class="setrow"><div><b>Delete my collection</b><p class="note">Every card in it, and your decks too if you want. You're asked to confirm first.</p></div><a class="btn danger" href="{% url 'collection:reset' %}">Delete…</a></div>
-</section>
+{% rows "Under the hood" %}
+  {% row "Building blocks" note="Every piece the pages are made of, on one page." %}<a class="btn" href="{% url 'blocks' %}">Open</a>{% endrow %}
+{% endrows %}
+
+{% rows "Start over" %}
+  {% row "Delete my collection" note="Every card in it, and your decks too if you want. You're asked to confirm first." %}<a class="btn danger" href="{% url 'collection:reset' %}">Delete…</a>{% endrow %}
+{% endrows %}
 {% endblock %}
 
 {% block scripts %}

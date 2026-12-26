@@ -1,9 +1,4 @@
-{% comment %}The collection's tabs. "tab" names the current one. They swap the page in place (data-inplace).{% endcomment %}
-<nav class="xtabs" aria-label="Collection" data-inplace>
-  <a href="{% url 'collection:list' %}"{% if tab == "cards" %} aria-current="page"{% endif %}>Cards</a>
-  <a href="{% url 'collection:wishlists' %}"{% if tab == "wish" %} aria-current="page"{% endif %}>Wish lists</a>
-  <a href="{% url 'collection:value' %}"{% if tab == "value" %} aria-current="page"{% endif %}>Value history</a>
-  <a href="{% url 'collection:warnings' %}"{% if tab == "short" %} aria-current="page"{% endif %}>Short cards</a>
-  <a href="{% url 'collection:arena' %}"{% if tab == "arena" %} aria-current="page"{% endif %}>MTG Arena</a>
-  {% if user.is_staff %}<a href="{% url 'collection:ask' %}"{% if tab == "ask" %} aria-current="page"{% endif %}>Ask AI</a>{% endif %}
-</nav>
+{% comment %}The collection's tabs. "tab" names the current one.{% endcomment %}
+{% url 'collection:list' as u1 %}{% url 'collection:wishlists' as u2 %}{% url 'collection:value' as u3 %}{% url 'collection:warnings' as u4 %}{% url 'collection:arena' as u5 %}{% url 'collection:ask' as u6 %}
+{% if user.is_staff %}{% tabrow "Collection" "cards" "Cards" u1 "wish" "Wish lists" u2 "value" "Value history" u3 "short" "Short cards" u4 "arena" "MTG Arena" u5 "ask" "Ask AI" u6 now=tab %}
+{% else %}{% tabrow "Collection" "cards" "Cards" u1 "wish" "Wish lists" u2 "value" "Value history" u3 "short" "Short cards" u4 "arena" "MTG Arena" u5 now=tab %}{% endif %}

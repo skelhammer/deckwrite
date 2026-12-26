@@ -5,10 +5,12 @@ from django.urls import include, path
 from accounts import views as account_views
 from accounts.login import GuardedLoginView
 from collection import share_views
+from cards.views import building_blocks
 from collection.home import home
 
 urlpatterns = [
     path("", home, name="home"),
+    path("building-blocks/", building_blocks, name="blocks"),
     path("cards/", include("cards.urls")),
     path("collection/", include("collection.urls")),
     path("decks/", include("collection.deck_urls")),

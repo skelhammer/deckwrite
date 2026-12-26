@@ -1,0 +1,120 @@
+"""The app's building blocks. Pages are put together from these, so the same thing looks the same everywhere.
+
+Every one of them is shown, with its code, on the Building blocks page (Settings > Building blocks). They are
+loaded in every template, no {% load %} needed. Anything passed as an argument is escaped; what stands between
+the opening and closing tag is template markup.
+"""
+from django import template
+from django.urls import reverse
+from django.utils.html import format_html
+from django.utils.safestring import mark_safe
+
+from cards.templatetags.mtg import card_img, price_tag
+
+register = template.Library()
+
+UPLOAD = mark_safe(
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" '
+    'aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>')
+
+
+def _if(value, markup, *args):
+    return format_html(markup, *(args or (value,))) if value not in (None, "", False) else ""
+
+
+def _art(printing):
+    src = card_img(printing, "art_crop", 0) if printing else ""
+    return format_html('<span class="tile-art">{}</span>', _if(src, '<img src="{}" alt="" loading="lazy">'))
+
+
+@register.simple_block_tag
+def head(content, title, note="", level=1, back="", back_label="Back"):
+    """The top of a page (level 1) or of a part of it (level 2): title, a line about it, and its buttons."""
+    tag = "h2" if int(level) == 2 else "h1"
+    return format_html(
+        '<header class="pagehead"><div>{}<{}>{}</{}>{}</div>{}</header>',
+        _if(back, '<a class="back" href="{}">‹ {}</a>', back, back_label), mark_safe(tag), title, mark_safe(tag),
+        _if(note, '<p class="note">{}</p>'), _if(content.strip(), '<div class="actions">{}</div>', content))
+
+
+@register.simple_block_tag
+def box(content, title="", note="", css=""):
+    """A bordered box with an optional title."""
+    return format_html('<section class="box {}">{}{}{}</section>', css, _if(title, "<h2>{}</h2>"), _if(note, '<p class="note">{}</p>'), content)
+
+
+@register.simple_block_tag
+def rows(content, title=""):
+    """A list of {% row %}s, joined in one frame."""
+    return format_html('<section class="rows">{}<div class="rowlist">{}</div></section>', _if(title, "<h2>{}</h2>"), content)
+
+
+@register.simple_block_tag
+def row(content, title, note="", url=""):
+    """One line of a list: what it is on the left, its button or badge on the right."""
+    name = format_html('<a href="{}">{}</a>', url, title) if url else title
+    return format_html('<div class="row-item"><div><b>{}</b>{}</div>{}</div>', name, _if(note, '<p class="note">{}</p>'), content)
+
+
+@register.simple_block_tag
+def blank(content, title, note=""):
+    """Shown where a list would be when there is nothing in it: say so, and what to do about it."""
+    return format_html('<div class="blank"><b>{}</b>{}{}</div>', title, _if(note, "<p>{}</p>"), _if(content.strip(), '<div class="actions">{}</div>', content))
+
+
+@register.simple_block_tag
+def popup(content, label, css="", align=""):
+    """A button that opens a small form."""
+    return format_html('<details class="popform {}"><summary class="btn {}">{}</summary><div class="popbody">{}</div></details>', align, css, label, content)
+
+
+@register.simple_tag
+def dropfile(label, note="or click to choose it", accept=".csv,text/csv", button="Upload"):
+    """Goes inside <form data-dropform enctype="multipart/form-data">: drop a file or click; it uploads right away."""
+    return format_html(
+        '<label class="dropzone"><input type="file" name="file" accept="{}" required aria-label="{}">{}<b data-dropname>{}</b>'
+        '<span class="note">{}</span></label><button class="btn primary" type="submit">{}</button>', accept, label, UPLOAD, label, note, button)
+
+
+@register.simple_block_tag
+def tile(content, title, url, note="", art=None, plain=False):
+    """A picture with a name under it, in a <ul class="tiles">. ``plain`` leaves the picture out."""
+    return format_html('<li><a class="tile" href="{}">{}<span class="tile-body"><b>{}</b>{}{}</span></a></li>',
+                       url, "" if plain else _art(art), title, _if(note, "<small>{}</small>"), content)
+
+
+@register.simple_block_tag
+def banner(content, title, note="", art=None, back="", back_label="Back"):
+    """The top of a page about one deck: its art behind the name."""
+    src = card_img(art, "art_crop", 0) if art else ""
+    return format_html(
+        '<section class="banner">{}<div>{}<h1>{}</h1>{}{}</div></section>', _if(src, '<img src="{}" alt="" aria-hidden="true">'),
+        _if(back, '<a class="back" href="{}">‹ {}</a>', back, back_label), title, _if(note, '<p class="note">{}</p>'), content)
+
+
+@register.simple_block_tag
+def cardpic(content, card, printing=None, own=None, qty=1, price=None, finish="nonfoil", share=None, dim=False, link=True):
+    """A card's picture in a <ul class="cardgrid">, with its badges: copies you own, copies here, price, share of decks.
+    What stands inside the tag is the caption."""
+    finish = finish or "nonfoil"
+    printing = printing or card.default_printing
+    src = card_img(printing, "normal", 0)
+    pic = format_html('<img src="{}" alt="{}" loading="lazy" width="244" height="340">', src, card.name) if src else format_html('<span class="noimg">{}</span>', card.name)
+    url = reverse("cards:detail", args=[card.pk])
+    href = format_html('href="{}" data-panel="{}panel/"', url, url) if link else mark_safe('href="#"')
+    foil = finish != "nonfoil"
+    glow = format_html(' class="foilfx{}" data-foil="{}"', " etched" if finish == "etched" else "", finish) if foil else ""
+    return format_html(
+        '<li class="{}{}"><a {} title="{}"{}>{}</a>{}{}{}{}{}</li>', "foil " if foil else "", "dim" if dim else "", href, card.name, glow, pic,
+        _if(qty and qty > 1, '<b class="pqty">×{}</b>', qty), _if(own, '<b class="pown" title="You own {}">{}</b>', own, own),
+        _if(price is not None, '<span class="pprice">{}</span>', price_tag(price, finish) if price is not None else ""),
+        _if(share is not None, '<span class="pprice share">{}%</span>', share),
+        _if(content.strip(), '<span class="cap">{}</span>', content))
+
+
+@register.simple_tag
+def tabrow(label, *tabs, now=""):
+    """Tabs that swap the page in place: "key", "Label", "url" for each. ``now`` is the key of the current one."""
+    links = [format_html('<a href="{}"{}>{}</a>', url, mark_safe(' aria-current="page"') if key == now else "", text)
+             for key, text, url in zip(tabs[::3], tabs[1::3], tabs[2::3])]
+    return format_html('<nav class="xtabs" aria-label="{}" data-inplace>{}</nav>', label, mark_safe("".join(links)))

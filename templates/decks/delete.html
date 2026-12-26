@@ -2,7 +2,7 @@
 {% block title %}Delete {{ deck.name }}{% endblock %}
 {% block main_class %}page narrow-wide{% endblock %}
 {% block content %}
-<h1>Delete {{ deck.name }}?</h1>
+{% url 'decks:view' deck.pk as back %}{% head "Delete this deck?" back=back back_label=deck.name %}{% endhead %}
 <p>The deck and its list are deleted. Your collection doesn't change.{% if deck.source_binder %} Re-importing the “{{ deck.source_binder }}” binder as a deck would create it again.{% endif %}</p>
 <form method="post" class="row">{% csrf_token %}<button class="btn danger" type="submit">Delete deck</button> <a href="{% url 'decks:view' deck.pk %}">Cancel</a></form>
 {% endblock %}

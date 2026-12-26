@@ -4,8 +4,7 @@
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
 {% include "decks/_upgrade_nav.html" with sub="owned" %}
-<div class="pagehead"><div><h1>Better options from your collection</h1>
-<p class="note">Cards you own that do the same job (ramp, card draw, removal…) for the same mana or less, and that far more Commander decks play (EDHREC rank). Popularity isn't everything: read both cards before swapping.</p></div></div>
+{% head "Better options from your collection" level=2 note="Cards you own that do the same job (ramp, card draw, removal…) for the same mana or less, and that far more Commander decks play (EDHREC rank). Popularity isn't everything: read both cards before swapping." %}{% endhead %}
 <div class="seg popseg" role="group" aria-label="Which cards">
   <a href="?" {% if not include_used %}aria-current="true"{% endif %}>Spare cards only</a>
   <a href="?used=1" {% if include_used %}aria-current="true"{% endif %}>Include cards in other decks</a>

@@ -3,11 +3,9 @@
 {% block title %}Value history{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-{% if deck %}<nav class="crumbs"><a href="{% url 'decks:view' deck.pk %}">{{ deck.name }}</a> ›</nav>{% else %}<div class="pagehead"><h1>Collection</h1></div>
-{% include "collection/_tabs.html" with tab="value" %}
-{% endif %}<div class="pagehead"><div><h2>{% if deck %}{{ deck.name }}: value{% else %}Collection value{% endif %}</h2>
-<p class="note">Saved after every card-data sync and every import, one point a day, at Scryfall's retail prices.{% if deck %} <a href="{% url 'collection:value' %}">Whole collection</a>{% endif %}</p></div></div>
-
+{% if deck %}{% url 'decks:view' deck.pk as back %}{% head deck.name|add:": value" back=back back_label=deck.name %}<a class="btn" href="{% url 'collection:value' %}">Whole collection</a>{% endhead %}
+{% else %}{% head "Collection" %}{% endhead %}{% include "collection/_tabs.html" with tab="value" %}{% endif %}
+<p class="note">Saved after every card-data sync and every import, one point a day, at Scryfall's retail prices.</p>
 {% if now %}
 <section class="valhead">
   <div class="hero"><span class="muted small">Now</span><b>{{ now.value|usd }}</b><span class="muted small">{{ now.cards }} card{{ now.cards|pluralize }} · {{ now.taken_at|date:"M j, Y" }}</span></div>
@@ -31,10 +29,10 @@
 <div class="results-head"><h2 class="fmt-title" style="margin:0">Biggest price changes</h2>
   <nav class="seg small">{% for d, l in day_choices %}<a href="?days={{ d }}"{% if movers.days == d %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav></div>
 <div class="movers">
-  {% for title, rows in mover_lists %}<section class="sbox"><h2>{{ title }}</h2>
+  {% for title, rows in mover_lists %}{% box title %}
     <ol>{% for r in rows %}<li><span><a href="{% url 'cards:detail' r.card.pk %}" data-panel="{% url 'cards:detail' r.card.pk %}panel/">{{ r.card.name }}</a><br><small>{{ r.printing.set_code|upper }}{% if r.finish != "nonfoil" %} · {{ r.finish }}{% endif %} · {{ r.then|usd }} → {{ r.now|usd }}{% if r.quantity > 1 %} · you have {{ r.quantity }}{% endif %}</small></span>
       <b class="{% if r.total > 0 %}up{% else %}down{% endif %}">{% if r.total > 0 %}+{% else %}−{% endif %}{{ r.total|absval|usd }}{% if r.pct is not None %}<br><small>{{ r.pct|floatformat:0 }}%</small>{% endif %}</b></li>{% empty %}<li class="muted">None.</li>{% endfor %}</ol>
-  </section>{% endfor %}
+  {% endbox %}{% endfor %}
 </div>
 {% elif not deck %}
 <p class="note">Biggest price changes of your cards show here once there's a few days of price history (saved at each card-data sync).</p>

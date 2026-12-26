@@ -3,9 +3,9 @@
 {% block title %}Compare decks{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Decks</h1></div>
+{% head "Decks" %}{% endhead %}
 {% include "decks/_dtabs.html" with at="compare" %}
-<form method="get" class="row cmpbar">
+<form method="get" class="bar">
   <select name="a" aria-label="First deck" data-autosubmit><option value="">Pick a deck…</option>{% for d in decks %}<option value="{{ d.pk }}" {% if d == a %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
   <span class="muted">vs</span>
   <select name="b" aria-label="Second deck" data-autosubmit><option value="">Pick a deck…</option>{% for d in decks %}<option value="{{ d.pk }}" {% if d == b %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
@@ -52,6 +52,6 @@
   <section><h2 class="fmt-title">Only in {{ right.deck.name }} · {{ only_b|length }}</h2><ul class="plain">{% for s in only_b %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a></li>{% endfor %}</ul></section>
 </div>
 {% elif decks|length < 2 %}
-<p class="muted">You need two decks to compare.</p>
+{% blank "You need two decks to compare" %}<a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a>{% endblank %}
 {% endif %}
 {% endblock %}

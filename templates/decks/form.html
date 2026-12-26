@@ -5,7 +5,7 @@
 {% block sheet %}{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="settings" %}{% endblock %}
 {% block deck_body %}
-{% if not deck %}<nav class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</nav>{% endif %}
+{% if not deck %}<a class="back" href="{% url 'decks:list' %}">‹ Decks</a>{% endif %}
 <form method="post" class="dset" data-deckset>{% csrf_token %}
   {% if not deck %}<header class="dset-head">
     {% if cover %}{% card_img cover "art_crop" 0 as art %}<img src="{{ art }}" alt="" data-cover-art data-auto="{{ art }}">{% endif %}
@@ -14,7 +14,7 @@
   </header>{% endif %}
   {% if form.errors %}<div class="notice warn"><p>Something needs fixing below. Nothing is saved yet.</p></div>{% endif %}
 
-  <section class="card-panel">
+  <section class="box">
     <h2>Basics</h2>
     <div class="dset-row">
       <label class="grow2">Name {{ form.name }}{{ form.name.errors }}</label>
@@ -28,7 +28,7 @@
     {% if deck.source_binder %}<p class="note">Its cards are in the “{{ deck.source_binder }}” binder. Renaming the deck renames the binder too.</p>{% endif %}
   </section>
 
-  <section class="card-panel">
+  <section class="box">
     <h2>Themes</h2>
     <p class="note">What the deck is about, up to four. The upgrade planner builds toward them, and Ask AI is told about them. Leave it empty and the planner guesses from the cards.</p>
     <label class="dset-theme">Add a theme {{ form.theme }}{{ form.theme.errors }}</label>
@@ -37,7 +37,7 @@
       {% for t in theme_ideas %}<button class="popchip" type="button" data-set-field="theme" data-value="{{ t.name }}" title="{{ t.count }} decks on EDHREC" aria-pressed="{% if t.name in deck.theme_list %}true{% else %}false{% endif %}">{{ t.name }}</button>{% endfor %}</div>{% endif %}
   </section>
 
-  <section class="card-panel">
+  <section class="box">
     <h2>Power level</h2>
     <p class="note">The Commander bracket you're aiming for. The app warns when the cards go over it, and the planner stays inside it.</p>
     <div class="brackets" role="radiogroup" aria-label="Target bracket">
@@ -46,7 +46,7 @@
     </div>{{ form.target_bracket.errors }}
   </section>
 
-  <section class="card-panel">
+  <section class="box">
     <h2>Upgrades</h2>
     <div class="dset-row">
       <label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}{{ form.upgrade_budget.errors }}</label>
@@ -56,7 +56,7 @@
   </section>
 
   {% if covers %}
-  <section class="card-panel">
+  <section class="box">
     <h2>Cover art</h2>
     <label class="dset-find">Find a card <input type="search" data-cover-find placeholder="Type a name" autocomplete="off"></label>
     <div class="covers" role="radiogroup" aria-label="Cover art">
@@ -66,7 +66,7 @@
   </section>
   {% endif %}
 
-  <section class="card-panel">
+  <section class="box">
     <h2>Notes</h2>
     <label class="dset-notes"><span class="vh">Notes</span>{{ form.notes }}{{ form.notes.errors }}</label>
   </section>
@@ -75,5 +75,5 @@
     <a class="btn" href="{% if deck %}{% url 'decks:view' deck.pk %}{% else %}{% url 'decks:list' %}{% endif %}">Cancel</a>
     <button class="btn primary" type="submit">{% if deck %}Save{% else %}Create deck{% endif %}</button></div>
 </form>
-{% if deck %}<section class="card-panel dset-danger"><div><h2>Delete this deck</h2><p class="note">Your collection stays as it is. You'll be asked to confirm.</p></div><a class="btn danger" href="{% url 'decks:delete' deck.pk %}">Delete deck</a></section>{% endif %}
+{% if deck %}<section class="box dset-danger"><div><h2>Delete this deck</h2><p class="note">Your collection stays as it is. You'll be asked to confirm.</p></div><a class="btn danger" href="{% url 'decks:delete' deck.pk %}">Delete deck</a></section>{% endif %}
 {% endblock %}

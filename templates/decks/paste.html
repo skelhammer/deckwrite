@@ -1,8 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Paste a decklist{% endblock %}
 {% block content %}
-<p class="crumbs"><a href="{% url 'decks:list' %}">Decks</a> ›</p>
-<h1>Paste a decklist</h1>
+{% url 'decks:list' as back %}{% head "Paste a decklist" back=back back_label="Decks" %}{% endhead %}
 <form method="post" class="paste">
   {% csrf_token %}
   <div class="twocol">

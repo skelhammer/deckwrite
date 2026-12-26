@@ -3,20 +3,15 @@
 {% block title %}{{ wl.name }}{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Collection</h1></div>
+{% head "Collection" %}{% endhead %}
 {% include "collection/_tabs.html" with tab="wish" %}
-<nav class="crumbs"><a href="{% url 'collection:wishlists' %}">Wish lists</a> ›</nav>
-<div class="pagehead">
-  <div><h2>{{ wl.name }}</h2><p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p></div>
-  <div class="actions">
-    <a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">Download list</a>
-    <details class="popform"><summary class="btn">Rename</summary>
-      <form method="post" action="{% url 'collection:wishlist_rename' wl.pk %}" class="popbody">{% csrf_token %}<input name="name" value="{{ wl.name }}" required maxlength="100" aria-label="New name"><button class="btn primary" type="submit">Rename</button></form>
-    </details>
-    <form method="post" action="{% url 'collection:wishlist_delete' wl.pk %}" data-confirm="Delete the wish list {{ wl.name }}?">{% csrf_token %}<button class="btn" type="submit">Delete</button></form>
-  </div>
-</div>
-<form method="post" action="{% url 'collection:wishlist_add' wl.pk %}" class="panel addcard row" data-live data-refocus="name">{% csrf_token %}
+{% url 'collection:wishlists' as back %}{% head wl.name level=2 back=back back_label="Wish lists" %}
+<a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">Download list</a>
+{% popup "Rename" %}<form method="post" action="{% url 'collection:wishlist_rename' wl.pk %}">{% csrf_token %}<input name="name" value="{{ wl.name }}" required maxlength="100" aria-label="New name"><button class="btn primary" type="submit">Rename</button></form>{% endpopup %}
+<form method="post" action="{% url 'collection:wishlist_delete' wl.pk %}" data-confirm="Delete the wish list {{ wl.name }}?">{% csrf_token %}<button class="btn" type="submit">Delete</button></form>
+{% endhead %}
+<p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p>
+<form method="post" action="{% url 'collection:wishlist_add' wl.pk %}" class="box addcard row" data-live data-refocus="name">{% csrf_token %}
   <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
   <label>Qty<input type="number" name="quantity" value="1" min="1" max="99"></label>
   <label class="check"><input type="checkbox" name="foil"> Foil</label>
@@ -42,8 +37,7 @@
       <button class="btn sm" type="submit">Move to collection</button>
     </form>
   </li>
-  {% empty %}
-  <li class="muted">Nothing on this list yet.</li>
   {% endfor %}
 </ul>
+{% if not items %}{% blank "Nothing on this list yet" note="Add a card above, or from any card's page." %}{% endblank %}{% endif %}
 {% endblock %}

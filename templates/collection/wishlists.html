@@ -3,26 +3,14 @@
 {% block title %}Wish lists{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-<div class="pagehead"><h1>Collection</h1></div>
+{% head "Collection" %}{% endhead %}
 {% include "collection/_tabs.html" with tab="wish" %}
-<div class="pagehead">
-  <div><h2>Wish lists</h2><p class="note">Cards you want but don't own: ManaBox wish-list binders come in on import, a deck can put what it's missing here, and any card page can add one. When you get a card, move it into a binder.</p></div>
-  <div class="actions">
-    <details class="popform"><summary class="btn primary">+ New wish list</summary>
-      <form method="post" action="{% url 'collection:wishlist_new' %}" class="popbody">{% csrf_token %}<input name="name" placeholder="Name" required maxlength="100" aria-label="Wish list name"><button class="btn primary" type="submit">Make it</button></form>
-    </details>
-  </div>
-</div>
+{% head "Wish lists" level=2 note="Cards you want but don't own. When you get one, move it into a binder." %}
+{% popup "+ New wish list" css="primary" %}<form method="post" action="{% url 'collection:wishlist_new' %}">{% csrf_token %}<input name="name" placeholder="Name" required maxlength="100" aria-label="Wish list name"><button class="btn primary" type="submit">Make it</button></form>{% endpopup %}
+{% endhead %}
 {% if lists %}
-<ul class="wlgrid">
-  {% for wl in lists %}
-  <li><a class="wlcard" href="{% url 'collection:wishlist' wl.pk %}">
-    {% if wl.cover and wl.cover.images %}{% card_img wl.cover "art_crop" 0 as art %}<img class="crop" src="{{ art }}" alt="" loading="lazy">{% else %}<span class="crop"></span>{% endif %}
-    <span class="body"><b>{{ wl.name }}</b><span class="muted small">{{ wl.count }} card{{ wl.count|pluralize }} · {{ wl.total|usd }}</span></span>
-  </a></li>
-  {% endfor %}
-</ul>
+<ul class="tiles">{% for wl in lists %}{% url 'collection:wishlist' wl.pk as link %}{% tile wl.name url=link art=wl.cover %}<small>{{ wl.count }} card{{ wl.count|pluralize }} · {{ wl.total|usd }}</small>{% endtile %}{% endfor %}</ul>
 {% else %}
-<p class="muted">No wish lists yet.</p>
+{% blank "No wish lists yet" note="Make one here, add a card from its page, or let a deck put what it's missing on one. ManaBox wish lists come in when you import." %}{% endblank %}
 {% endif %}
 {% endblock %}
