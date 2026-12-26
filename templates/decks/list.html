@@ -29,7 +29,7 @@
         <h2><a href="{{ open }}" title="{{ r.deck.name }}">{{ r.deck.name }}</a> <span class="pips">{% for c in r.identity %}{{ c|pip }}{% endfor %}</span></h2>
         <p class="note hcmd" title="{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}">{% for c in r.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}No commander set{% endfor %}</p>
       </div>
-      {% if r.grade %}<p class="hgrade g-{{ r.grade.letter }}"><b class="gletter">{{ r.grade.letter }}</b><span>{% if r.weak %}<b>Weakest: {{ r.weak.label }}</b><small>{{ r.weak.note }}</small>{% else %}<b>No weak spots</b>{% endif %}</span></p>{% endif %}
+      {% if r.grade %}<p class="hgrade g-{{ r.grade.letter }}">{% gradering r.grade %}<span>{% if r.weak %}<b>Weakest: {{ r.weak.label }}</b><small>{{ r.weak.note }}</small>{% else %}<b>No weak spots</b>{% endif %}</span></p>{% endif %}
       <p class="dlfacts note">{{ r.deck.cards|default:0 }} cards{% if r.price %} · {{ r.price|usd }}{% endif %}{% if r.deck.target_bracket %} · Bracket {{ r.deck.target_bracket }}{% elif r.check.bracket %} · looks like bracket {{ r.check.bracket.label }}{% endif %}</p>
       {% if r.deck.on_arena or r.deck.theme_list or not r.check.legal or r.missing or r.warnings %}<p class="dchips">
         {% if r.deck.on_arena %}<span class="badge arena">Arena</span>{% endif %}

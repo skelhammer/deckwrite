@@ -26,7 +26,7 @@
           <h2><a href="{{ open }}" title="{{ d.deck.name }}">{{ d.deck.name }}</a> <span class="pips">{% for c in d.identity %}{{ c|pip }}{% endfor %}</span></h2>
           {% if not forloop.first or d.commanders|length != 1 or d.commanders.0.name != d.deck.name %}<p class="note hcmd" title="{% for c in d.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}">{% for c in d.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}{{ d.deck.format.name }}{% endfor %}</p>{% endif %}
           {% if d.grade %}
-          <p class="hgrade g-{{ d.grade.letter }}"><b class="gletter">{{ d.grade.letter }}</b><span>{% if d.weak %}<b>Weakest: {{ d.weak.label }}</b><small>{{ d.weak.note }}</small>{% else %}<b>No weak spots</b>{% endif %}</span></p>
+          <p class="hgrade g-{{ d.grade.letter }}">{% gradering d.grade %}<span>{% if d.weak %}<b>Weakest: {{ d.weak.label }}</b><small>{{ d.weak.note }}</small>{% else %}<b>No weak spots</b>{% endif %}</span></p>
           {% else %}<p class="note">No cards yet.</p>{% endif %}
           {% if d.check and not d.check.legal or d.missing or d.wildcards.total %}<p class="dchips">
             {% if d.check and not d.check.legal %}<a class="chip bad" href="{{ open }}#info">Not legal yet</a>{% endif %}

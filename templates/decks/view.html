@@ -99,7 +99,7 @@
       {% if group_by == "job" %}<p class="hint">A card that does more than one job shows in each of them.</p>{% elif group_by == "tag" %}<p class="hint">A card with more than one tag shows under each. Unlock the deck, then tap a card to tag it, or use Select to tag several.</p>{% endif %}
       <div class="dvbody">
         <aside class="dvside" aria-label="What this deck needs">
-          {% if grade %}<a class="sidegrade g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="See how it's graded"><b class="gletter">{{ grade.letter }}</b><span><b>Grade</b><small>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</small></span></a>{% endif %}
+          {% if grade %}<a class="sidegrade g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="See how it's graded">{% gradering grade %}<span><b>Grade</b><small>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</small></span></a>{% endif %}
           <div class="jobs needs">
             <span class="lbl">Running short</span>
             {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small><i style="--w:{{ j.width }}%"></i></div>
@@ -144,7 +144,7 @@
         {% if grade %}
         <section class="box gradebox g-{{ grade.letter }}" id="grade">
           <h2>Grade</h2>
-          <p class="gtop"><b class="gletter">{{ grade.letter }}</b><span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></p>
+          <p class="gtop">{% gradering grade %}<span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></p>
           <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
           <p class="sfoot">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
         </section>

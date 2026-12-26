@@ -870,9 +870,6 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 /* Deck grade */
 .gradebox { min-width: 200px; border-radius: var(--r2); background: var(--panel2); box-shadow: var(--sh1); }
 .gradebox .lbl { margin: 0; }
-.gletter { font-size: var(--f-3xl); line-height: 1; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: color-mix(in srgb, var(--gold) 18%, transparent); color: var(--gold); }
-.g-S .gletter, .g-A .gletter { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.g-D .gletter, .g-F .gletter { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
 .gparts { list-style: none; margin: 0; padding: 4px 12px 8px; display: grid; gap: 4px; font-size: var(--f-sm); }
 .gparts li { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; }
 .gparts small { grid-column: 1 / -1; color: var(--muted); }
@@ -1641,7 +1638,6 @@ dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blu
 .hkick { color: var(--gold); font-weight: 600; }
 .hgrade { display: flex; gap: 12px; align-items: center; }
 .hgrade b { font-size: var(--f-sm); }
-.hgrade .gletter { flex: none; font-size: var(--f-xl); }
 .hgrade small { display: block; color: var(--muted); font-size: var(--f-sm); }
 .hgo { display: flex; gap: 8px; margin: auto 0 0; padding-top: 4px; }
 .homeside { display: grid; gap: 16px; }
@@ -1736,7 +1732,6 @@ main:has(> .csearch) > :not(.csearch, .csresults) { grid-column: 1 / -1; }
 .dlines .hbody h2 { font-size: var(--f-lg); justify-content: flex-start; }
 .dlines .dchips { grid-column: 1 / 4; grid-row: 2; }
 .dlines .hgo { grid-column: 4; grid-row: 1; margin: 0; padding: 0; }
-.dlines .gletter { width: 34px; height: 34px; font-size: var(--f-lg); }
 @media (max-width: 760px) {
   .dlines .hart { flex-basis: 76px; }
   .dlines .hbody { display: flex; align-items: stretch; }
@@ -1886,3 +1881,11 @@ button.chip { border: 0; cursor: pointer; }
 /* Deck cards: name and commander keep to one line each, so the cards line up (the whole text is in the title). */
 .hbody h2 > a, .hcmd, .hgrade small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .hbody h2 .pips { flex: none; }
 .hgrade > span, .dlname { min-width: 0; }
+/* Grade ring: --gc is the grade's color */
+.g-S { --gc: #b98bff; } .g-A { --gc: var(--ok); } .g-B { --gc: #5cb8e6; } .g-C { --gc: var(--gold); } .g-D { --gc: #f08c4a; } .g-F { --gc: var(--bad); }
+.gring { position: relative; display: inline-grid; place-items: center; flex: none; width: 48px; height: 48px; }
+.gring svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: var(--line2); stroke-width: 3.5; }
+.gring .gfill { stroke: var(--gc); stroke-linecap: round; }
+.gring b { font: 700 var(--f-xl)/1 var(--sans); color: var(--gc); }
+.gtop .gring { width: 72px; height: 72px; } .gtop .gring b { font-size: var(--f-3xl); }
+.dlines .gring { width: 38px; height: 38px; } .dlines .gring b { font-size: var(--f-lg); }

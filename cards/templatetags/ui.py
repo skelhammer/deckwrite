@@ -29,6 +29,18 @@ def icon(name):
     return _icon(name)
 
 
+@register.simple_tag
+def gradering(grade):
+    """A deck's grade: the letter, in a ring filled as far as its score out of 100."""
+    if not grade:
+        return ""
+    letter, score = grade["letter"], grade["score"]
+    return format_html(
+        '<span class="gring g-{}" role="img" aria-label="Grade {}, {} out of 100" title="{} out of 100"><svg viewBox="0 0 44 44" aria-hidden="true">'
+        '<circle cx="22" cy="22" r="19"/><circle class="gfill" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="{} 100" transform="rotate(-90 22 22)"/></svg><b>{}</b></span>',
+        letter, letter, score, score, score, letter)
+
+
 def _if(value, markup, *args):
     return format_html(markup, *(args or (value,))) if value not in (None, "", False) else ""
 

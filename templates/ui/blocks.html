@@ -63,6 +63,9 @@
 {% banner "A deck's own page" note="Commander · 100 cards" art=printings.0 %}<div class="actions"><button class="btn primary" type="button">Copy to my decks</button></div>{% endbanner %}
 <pre class="pre">{% filter force_escape %}{% verbatim %}{% banner "Name" note="…" art=printing back=url back_label="Decks" %}…{% endbanner %}{% endverbatim %}{% endfilter %}</pre></section>
 </div>
+<section><h2 class="lbl">Grades</h2>
+<div class="box"><p class="row">{% for g in grades %}{% gradering g %}{% endfor %}</p></div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% gradering grade %}{% endverbatim %}{% endfilter %}</pre></section>
 <section><h2 class="lbl">Icons</h2>
 <div class="box"><ul class="iconlist">{% for name in icons %}<li>{% icon name %}{{ name }}</li>{% endfor %}</ul></div>
 <div class="box"><p>{{ "{W}{U}{B}{R}{G}{C}{0}{1}{2}{10}{X}{T}{Q}{S}{E}{W/U}{B/G}{2/R}{G/P}{R/G/P}"|mana }}</p>

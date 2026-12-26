@@ -423,4 +423,4 @@ def search_forget(request, pk):
 def building_blocks(request):
     """Every piece the pages are made of (cards/templatetags/ui.py), shown with its code."""
     printings = Printing.objects.exclude(images=[]).filter(price_retail__gt=0, card__default_printing=F("pk")).select_related("card").order_by("card__edhrec_rank")
-    return render(request, "ui/blocks.html", {"printings": list(printings[:4]), "icons": ICONS, "sampletext": "+1: Draw a card.\n−3: Destroy target creature.\nI, II — Create a Food token.", "types": TYPE_GLYPH})
+    return render(request, "ui/blocks.html", {"printings": list(printings[:4]), "icons": ICONS, "grades": [{"letter": g, "score": n} for g, n in (("S", 96), ("A", 88), ("B", 80), ("C", 70), ("D", 57), ("F", 39))], "sampletext": "+1: Draw a card.\n−3: Destroy target creature.\nI, II — Create a Food token.", "types": TYPE_GLYPH})
