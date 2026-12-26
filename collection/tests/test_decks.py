@@ -149,7 +149,7 @@ class DeckPageTests(DeckTestBase):
         self.assertContains(response, 'data-hl="mv:')  # the mana curve
         self.assertContains(response, "Running short")
         short = {n["key"]: n for n in response.context["needs"]}
-        self.assertEqual((short["removal"]["count"], short["removal"]["range"]), (0, "8–12"))
+        self.assertEqual((short["removal"]["count"], short["removal"]["range"]), (0, "7–12"))
         self.assertIn("lands", short)
         self.assertContains(self.client.get(reverse("decks:edit", args=[deck.pk])), "Add a card")
         self.assertContains(self.client.get(reverse("decks:list")), "Alpha")
