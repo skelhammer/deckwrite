@@ -38,10 +38,10 @@
   </section>
 
   <section class="box">
-    <h2>Power level</h2>
+    <h2>Bracket</h2>
     <p class="note">The Commander bracket you're aiming for. The app warns when the cards go over it, and the planner stays inside it.</p>
     <div class="brackets" role="radiogroup" aria-label="Target bracket">
-      <label><input type="radio" name="target_bracket" value="" {% if not form.target_bracket.value %}checked{% endif %}><span><b>Not set</b><small>No target. The planner assumes 3.</small></span></label>
+      <label><input type="radio" name="target_bracket" value="" {% if not form.target_bracket.value %}checked{% endif %}><span><b>Not set</b><small>No target. The planner keeps the deck in the bracket it's in now.</small></span></label>
       {% for b in brackets %}<label><input type="radio" name="target_bracket" value="{{ b.n }}" {% if b.on %}checked{% endif %}><span><b><i>{{ b.n }}</i> {{ b.name }}</b><small>{{ b.text }}</small></span></label>{% endfor %}
     </div>{{ form.target_bracket.errors }}
   </section>

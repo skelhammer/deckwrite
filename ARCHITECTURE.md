@@ -196,7 +196,7 @@ All local and rule-based, from synced data; only a commander's popular cards (ED
 **Upgrade planner (done, `collection/planner.py`):** picks swaps, a card in and a card out, within a budget and a most-per-card price.
 
 1. Themes: a creature type at least 30% of the deck's creatures share, and Scryfall tags on 5 or more of its cards and 6 times as common as usual.
-2. Candidates: the commander's popular cards (EDHREC), spare owned cards, and much-played cards for the jobs the deck is short of and for its themes. All must be legal, in the commander's colors, and inside the target bracket (3 when none is set).
+2. Candidates: the commander's popular cards (EDHREC), spare owned cards, and much-played cards for the jobs the deck is short of and for its themes. All must be legal, in the commander's colors, and inside the target bracket (the one the deck is in now when none is set).
 3. Fit: the share of the commander's decks that run the card, its synergy, its general popularity and its themes, less a little for a high mana value.
 4. A swap is worth the difference in fit plus what it does for the deck's jobs, less a share for its price. The best one is taken, the counts updated, and so on, up to 15.
 5. Lands come first, up to the mana check's target inside the usual range, using at most 35% of the budget; basics fill the rest.

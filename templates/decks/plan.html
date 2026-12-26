@@ -17,7 +17,7 @@
   <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}</label>{% endif %}
   <label>{{ form.target_bracket.label }} {{ form.target_bracket }}</label>
   <button class="btn primary" type="submit">{% icon "sync" %}Update plan</button>
-  {% if not deck.target_bracket %}<small class="muted">No bracket set, so this plans for bracket 3.</small>{% endif %}
+  {% if not deck.target_bracket %}<small class="muted">No bracket set, so this stays in bracket {{ plan.bracket }}, where the deck is now.</small>{% endif %}
 </form>
 {% if theme_ideas %}<div class="planthemes"><span class="note">Themes played with {% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
   {% for t in theme_ideas %}<button class="popchip" type="button" data-plan-set="theme" data-value="{{ t.name }}" {% if t.name in deck.theme_list %}aria-pressed="true"{% endif %}>{{ t.name }} <small>{{ t.count }}</small></button>{% endfor %}</div>{% endif %}

@@ -20,7 +20,7 @@ from django.db.models import Count, Q, prefetch_related_objects
 
 from cards.models import Card, CardTag, Combo, ComboCard, OracleTag
 
-from . import ai, combos, edhrec, history, ownership, wishlists
+from . import ai, combos, edhrec, history, ownership, rules, wishlists
 from .mana import enters_tapped, mana_check, produces
 from .models import DeckSlot
 from .roles import BY_KEY, SHOWN, card_roles, is_land, role_tags
@@ -118,9 +118,10 @@ class Planner:
         self.budget = DEFAULT_BUDGET if budget is None else Decimal(budget)
         self.cap = cap
         self.left = self.budget
-        self.bracket = deck.target_bracket or 3
         self.key = deck.format.legality_key
         self.slots = self.real_slots = list(deck.slots.select_related("card", "card__default_printing"))
+        # Without a target the deck stays in the bracket its cards are in now.
+        self.bracket = deck.target_bracket or (rules.check_deck(deck, self.real_slots).bracket or {}).get("low", 2)
         self.old_commanders = [s.card for s in self.slots if s.board == DeckSlot.Board.COMMANDER]
         self.commanders, self.new_commander = self.old_commanders, None
         if commander and commander not in self.old_commanders:

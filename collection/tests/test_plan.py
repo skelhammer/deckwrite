@@ -14,7 +14,7 @@ from django.urls import reverse
 from cards.combos import import_combos, read_variants
 from cards.models import Card, Combo, ComboCard, Printing
 from collection import combos, edhrec, planner, themes
-from collection.models import DeckSlot, DeckVersion, WishItem
+from collection.models import Deck, DeckSlot, DeckVersion, WishItem
 
 from .test_decks import DeckTestBase
 
@@ -97,6 +97,7 @@ class PlanTests(DeckTestBase):
         super().setUp()
         self.built = self.deck("Plan", self.bolt)
         DeckSlot.objects.create(deck=self.built, card=self.legend, board=DeckSlot.Board.COMMANDER)
+        Deck.objects.filter(pk=self.built.pk).update(target_bracket=3)  # Test Rock is a Game Changer
         Printing.objects.filter(card=self.rock).update(price_retail=Decimal("4.00"))
         page = edhrec_page(("Test Rock", 90))
         patcher = mock.patch("collection.edhrec.fetch", return_value=(page, time.time()))
@@ -116,6 +117,12 @@ class PlanTests(DeckTestBase):
         self.assertLessEqual(plan.spent, 50)
         self.assertNotIn(self.rock, self.adds(self.plan(budget=3)))
         self.assertNotIn(self.rock, self.adds(self.plan(cap=Decimal(1))))
+
+    def test_without_a_target_the_deck_stays_in_its_bracket(self):
+        Deck.objects.filter(pk=self.built.pk).update(target_bracket=None)
+        plan = self.plan()
+        self.assertEqual(plan.bracket, 2)
+        self.assertNotIn(self.rock, self.adds(plan))
 
     def test_a_spare_copy_is_free(self):
         self.own(self.rock)
