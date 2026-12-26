@@ -3,7 +3,7 @@
   <div class="combotext">
     <b>{% for c in f.cards %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}{% for n in f.combo.needs %} + any {{ n }}{% endfor %}</b>
     <p>{{ f.combo.produces|join:", " }}</p>
-    {% if low_bracket and f.combo.two_card_infinite %}<p class="warn">Two-card infinite combos don't belong in bracket {{ deck.target_bracket }}.</p>{% endif %}
+    {% if low_bracket and f.combo.two_card %}<p class="warn">Two-card combos don't belong in bracket {{ deck.target_bracket }}.</p>{% endif %}
     <details><summary>How it works</summary>
       {% if f.combo.prerequisites %}<p><b>Before you start:</b></p>{{ f.combo.prerequisites|linebreaks }}{% endif %}
       {% if f.combo.mana_needed %}<p><b>Mana needed:</b> {{ f.combo.mana_needed|mana }}</p>{% endif %}

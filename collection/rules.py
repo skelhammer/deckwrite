@@ -101,30 +101,60 @@ def needed_partner(commander, cards):
     return fits[0] if len(fits) == 1 else None
 
 
-def estimate_bracket(game_changers, land_denial, extra_turns):
-    """The lowest bracket the deck's cards fit, and why. Combos aren't checked yet."""
-    reasons = []
-    low = 1
-    gc = len(game_changers)
-    for bracket in sorted(settings.COMMANDER_BRACKET_GAME_CHANGERS):
-        limit = settings.COMMANDER_BRACKET_GAME_CHANGERS[bracket]
-        if limit is None or gc <= limit:
-            low = max(low, bracket)
-            break
-    if gc:
-        reasons.append(f"{gc} Game Changer{'s' if gc != 1 else ''}")
-    if land_denial:
-        low = max(low, settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL + 1)
-        reasons.append("mass land denial")
-    if extra_turns:
-        reasons.append(f"{len(extra_turns)} extra-turn card{'s' if len(extra_turns) != 1 else ''}")
-    if low <= 2 and not gc and not land_denial:
-        label = "1–2"
-    elif low >= 4:
-        label = "4+"
-    else:
-        label = str(low)
-    return {"low": low, "label": label, "reasons": reasons}
+# Wizards' names, what each is about, and about how many turns a deck sets up before it can win.
+BRACKETS = [
+    (1, "Exhibition", "Theme before power. About nine turns of setup."),
+    (2, "Battlecruiser", "Big, slower games with little early pressure. About eight turns of setup."),
+    (3, "Clash", "More power and disruption. Up to 3 Game Changers, no fast mana. About seven turns."),
+    (4, "High-Power", "Fast, well-tuned decks. Up to 6 Game Changers, combos allowed. About five turns."),
+    (5, "Unlimited", "The strongest deck you can build, cEDH included. No limits."),
+]
+
+
+def _under(limits, n):
+    """The lowest bracket whose limit allows ``n``."""
+    return min((b for b, limit in limits.items() if limit is None or n <= limit), default=max(limits))
+
+
+def two_card_combos(deck, slots):
+    """The deck's combos of two named cards that win, loop or lock the game."""
+    from . import combos
+
+    return [f for f in combos.find(deck, slots, near=False)[0] if f.combo.two_card]
+
+
+def estimate_bracket(game_changers, land_denial=(), extra_turns=(), fast_mana=(), pairs=()):
+    """The lowest bracket that allows the deck's cards, and each thing that counts with the bracket it needs."""
+    def banned_to(highest, n):
+        return highest + 1 if n else 1
+
+    facts = [
+        ("Game Changers", game_changers, _under(settings.COMMANDER_BRACKET_GAME_CHANGERS, len(game_changers))),
+        ("Fast mana", fast_mana, _under(settings.COMMANDER_BRACKET_FAST_MANA, len(fast_mana))),
+        ("Two-card combos", pairs, banned_to(settings.COMMANDER_BRACKET_NO_TWO_CARD_COMBOS, len(pairs))),
+        ("Extra turns", extra_turns, banned_to(settings.COMMANDER_BRACKET_NO_EXTRA_TURNS, len(extra_turns) > 1)),
+        ("Mass land denial", land_denial, banned_to(settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL, len(land_denial))),
+    ]
+    low = max(needs for _, _, needs in facts)
+    return {
+        "low": low, "label": "1–2" if low <= 2 else str(low),
+        "facts": [{"label": label, "count": len(cards), "cards": list(cards), "needs": needs if needs > 2 else None} for label, cards, needs in facts],
+        "reasons": [f"{label.lower().replace('game changers', 'Game Changers')}: {len(cards)}" for label, cards, _ in facts if cards],
+    }
+
+
+def _bracket_problems(target, bracket):
+    """What puts the deck over the bracket it aims for."""
+    problems = []
+    for fact in bracket["facts"]:
+        if fact["needs"] and fact["needs"] > target:
+            limits = {"Game Changers": settings.COMMANDER_BRACKET_GAME_CHANGERS, "Fast mana": settings.COMMANDER_BRACKET_FAST_MANA}.get(fact["label"])
+            most = limits.get(target) if limits else 1 if fact["label"] == "Extra turns" else 0
+            what = {"Fast mana": "fast-mana Game Changers", "Game Changers": "Game Changers", "Extra turns": "extra-turn cards"}.get(fact["label"], fact["label"].lower())
+            text = f"Bracket {target} allows {f'up to {most}' if most else 'no'} {what}; this deck has {fact['count']}"
+            cards = sorted({name for entry in fact["cards"] for name in entry.split(" + ")})
+            problems.append(Problem("bracket", text, cards, "warn"))
+    return problems
 
 
 def check_deck(deck, slots=None):
@@ -202,17 +232,14 @@ def check_deck(deck, slots=None):
     bracket = None
     if is_commander:
         roles = card_roles({s.card for s in played})
-        land_denial = sorted({s.card.name for s in played if "land-denial" in roles.get(s.card_id, ())})
-        extra_turns = sorted({s.card.name for s in played if "extra-turns" in roles.get(s.card_id, ())})
-        bracket = estimate_bracket(game_changers, land_denial, extra_turns)
-        target = deck.target_bracket
-        if target:
-            limit = settings.COMMANDER_BRACKET_GAME_CHANGERS.get(target)
-            if limit is not None and len(game_changers) > limit:
-                allowed_text = "no Game Changers" if limit == 0 else f"up to {limit} Game Changers"
-                problems.append(Problem("bracket", f"Bracket {target} allows {allowed_text}; this deck has {len(game_changers)}", game_changers, "warn"))
-            if land_denial and target <= settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL:
-                problems.append(Problem("bracket", f"Bracket {target} doesn't allow mass land denial", land_denial, "warn"))
-            if extra_turns and target <= settings.COMMANDER_BRACKET_NO_CHAINED_EXTRA_TURNS:
-                problems.append(Problem("extra_turns", f"Extra turns are fine in bracket {target} if they're not chained or looped", extra_turns, "info"))
+        fast = set(settings.COMMANDER_FAST_MANA)
+        bracket = estimate_bracket(
+            game_changers,
+            sorted({s.card.name for s in played if "land-denial" in roles.get(s.card_id, ())}),
+            sorted({s.card.name for s in played if "extra-turns" in roles.get(s.card_id, ())}),
+            [name for name in game_changers if name in fast],
+            [" + ".join(c.name for c in f.cards) for f in two_card_combos(deck, played)],
+        )
+        if deck.target_bracket:
+            problems += _bracket_problems(deck.target_bracket, bracket)
     return DeckCheck(problems=problems, game_changers=game_changers, bracket=bracket, allowed=sorted(set(allowed)))

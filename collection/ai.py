@@ -273,7 +273,9 @@ def deck_context(deck):
     statuses = ownership.slot_statuses(deck)
     lines = [f"Deck: {deck.name}", f"Format: {deck.format.name} ({'MTG Arena' if deck.on_arena else 'paper'})"]
     if deck.target_bracket:
-        lines.append(f"Target bracket: {deck.target_bracket}")
+        n, name, text = rules.BRACKETS[deck.target_bracket - 1]
+        lines.append(f"Target bracket: {n}, {name} (Wizards' December 2026 rules). {text}"
+                     + (" No two-card combos, mass land denial or more than one extra-turn card." if n <= 3 else " No mass land denial." if n == 4 else ""))
     if deck.plan_theme:
         lines.append(f"Themes the player wants: {deck.plan_theme}")
     if deck.upgrade_budget:

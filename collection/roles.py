@@ -62,6 +62,14 @@ def _closure(slugs, children, by_slug):
 _cache = {}
 
 
+def tags_under(slugs):
+    """The ids of these tags and every tag below them."""
+    by_slug, children = dict(OracleTag.objects.values_list("slug", "id")), defaultdict(list)
+    for child, parent in OracleTag.parents.through.objects.values_list("from_oracletag_id", "to_oracletag_id"):
+        children[parent].append(child)
+    return _closure(slugs, children, by_slug)
+
+
 def role_tags():
     """{role key: (tag ids that count, tag ids that rule a card out)}, rebuilt when the tags change."""
     stamp = (OracleTag.objects.count(), OracleTag.parents.through.objects.count())

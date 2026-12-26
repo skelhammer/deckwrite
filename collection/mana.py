@@ -14,6 +14,7 @@ from cards.models import COLORS
 from .models import DeckSlot
 from .roles import card_roles, is_land
 
+MOST_LANDS = 42  # past this a deck wants cheaper spells and more ramp, not more lands
 # Sources needed in a 99-card deck: (other mana, pips of one color) -> sources. Karsten 2022.
 SOURCES_99 = {
     (0, 1): 19, (1, 1): 19, (2, 1): 18, (3, 1): 16, (4, 1): 15, (5, 1): 14,
@@ -114,12 +115,13 @@ def mana_check(deck, slots, identity):
         target = 31.42 + 3.13 * avg - 0.28 * cheap
     else:
         target = 19.59 + 1.90 * avg - 0.28 * cheap
-    target = round(target)
+    target = min(round(target), MOST_LANDS) if size >= 90 else round(target)
 
-    rows = []
+    rows, cast, wants = [], 0.0, 0
     for color in deck_colors:
         land_sources = sum(s.quantity for s in lands if color in produces(s.card, deck_colors))
         other_sources = [s for s in spells if "ramp" in roles.get(s.card_id, ()) and color in produces(s.card, deck_colors)]
+        sources = land_sources + sum(s.quantity for s in other_sources) / 2
         hardest, need = None, 0
         for s in spells:
             if color not in cost_needs(s.card):
@@ -127,6 +129,8 @@ def mana_check(deck, slots, identity):
             pips, other = cost_needs(s.card)[color]
             gold = len(cost_needs(s.card)) > 1
             n = sources_needed(other, pips, size) + (1 if gold else 0)
+            cast += s.quantity * min(1.0, sources / n)
+            wants += s.quantity
             if n > need:
                 hardest, need = s.card, n
         status = "" if not need else "ok" if land_sources >= need else "close" if land_sources + len(other_sources) // 2 >= need else "low"
@@ -143,6 +147,7 @@ def mana_check(deck, slots, identity):
         "target": target,
         "land_status": "ok" if abs(land_count - target) <= 1 else "low" if land_count < target else "high",
         "colors": rows,
+        "castable": cast / wants if wants else 1.0,  # 1 when every colored spell has the sources it wants
         "tapped": tapped,
         "colorless_lands": sorted(s.card.name for s in lands if not produces(s.card, deck_colors) and deck_colors),
     }

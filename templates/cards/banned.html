@@ -13,7 +13,7 @@
   <label class="check"><input type="checkbox" name="owned" value="1" {% if owned_only %}checked{% endif %} data-autosubmit> Only cards I own</label>
   <noscript><button class="btn" type="submit">Show</button></noscript>
 </form>
-<p class="note">{% if show == "gc" %}Game Changers are cards that swing games hard. Bracket 1–2 decks run none and bracket 3 up to three (each deck page counts them). The list comes from Scryfall and updates when you sync card data.{% else %}From Scryfall's legality data; it updates when you sync card data. A deck can keep a banned card as a house rule from its edit screen.{% endif %}</p>
+<p class="note">{% if show == "gc" %}Game Changers are cards that swing games hard. Brackets 1 and 2 allow none, bracket 3 up to three (no fast mana) and bracket 4 up to six (at most three fast mana); each deck page counts them. The list comes from Scryfall and updates when you sync card data.{% else %}From Scryfall's legality data; it updates when you sync card data. A deck can keep a banned card as a house rule from its edit screen.{% endif %}</p>
 
 {% if in_decks %}
 <section class="notice {% if show == 'gc' %}warn{% else %}bad{% endif %} inyourdecks">

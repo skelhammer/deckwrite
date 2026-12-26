@@ -18,6 +18,7 @@ from cards.templatetags.mtg import card_img
 from . import decklist, history, importing, ownership, rules, themes
 from .grade import grade as deck_grade
 from .mana import mana_check
+from .synergy import synergy
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from . import ai, arena, deck_page
 from . import binders as binder_ops
@@ -221,22 +222,12 @@ def deck_list(request):
     })
 
 
-# Wizards' Commander brackets, in short.
-BRACKETS = [
-    (1, "Exhibition", "Theme over power. Long, relaxed games."),
-    (2, "Core", "About as strong as a current precon."),
-    (3, "Upgraded", "Stronger than a precon. Up to 3 Game Changers."),
-    (4, "Optimized", "As strong as you can make it. No limits."),
-    (5, "cEDH", "Built for competitive tables."),
-]
-
-
 def _deck_form(request, form, deck=None):
     """The settings page of a deck, or the page for a new one."""
     chosen = {name: str(form[name].value() or "") for name in ("target_bracket", "platform", "format")}
     context = {
         "form": form, "deck": deck, "folder_names": folder_names(request.user), "theme_names": themes.all_names(),
-        "brackets": [{"n": n, "name": name, "text": text, "on": chosen["target_bracket"] == str(n)} for n, name, text in BRACKETS],
+        "brackets": [{"n": n, "name": name, "text": text, "on": chosen["target_bracket"] == str(n)} for n, name, text in rules.BRACKETS],
         "platforms": [{"value": v, "label": label, "on": (chosen["platform"] or Deck.Platform.PAPER) == v} for v, label in Deck.Platform.choices],
         "formats": [{"f": f, "on": chosen["format"] == str(f.pk)} for f in FormatProfile.objects.all()],
     }
@@ -494,6 +485,7 @@ def deck_view(request, pk):
             **checks,
             "mana": mana,
             "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana),
+            "synergy": synergy(deck, slots),
             "add_form": AddSlotForm(),
             "odds_roles": [("land", "Lands")] + [(k, BY_KEY[k].label) for k in SHOWN],
             "hand_cards": [

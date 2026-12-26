@@ -3,6 +3,7 @@ from django.urls import reverse
 
 from cards.models import Card
 from cards.tests import factories as f
+from cards.models import Combo, ComboCard
 from collection import rules
 from collection.models import DeckSlot
 from collection.roles import card_roles
@@ -73,10 +74,19 @@ class RuleCheckTests(DeckTestBase):
         self.assertTrue(rules._background(background, chooser))
 
     def test_bracket_estimate_and_target(self):
-        self.assertEqual(rules.estimate_bracket([], [], [])["label"], "1–2")
-        self.assertEqual(rules.estimate_bracket(["A"], [], [])["label"], "3")
-        self.assertEqual(rules.estimate_bracket(["A", "B", "C", "D"], [], [])["label"], "4+")
-        self.assertEqual(rules.estimate_bracket([], ["Wipe"], [])["label"], "4+")
+        def label(*args, **kwargs):
+            return rules.estimate_bracket(*args, **kwargs)["label"]
+
+        self.assertEqual(label([]), "1–2")
+        self.assertEqual(label(list("ABC")), "3")
+        self.assertEqual(label(list("ABCD")), "4")
+        self.assertEqual(label(list("ABCDEFG")), "5")
+        self.assertEqual(label(["A"], fast_mana=["A"]), "4")
+        self.assertEqual(label(list("ABCD"), fast_mana=list("ABCD")), "5")
+        self.assertEqual(label([], land_denial=["Wipe"]), "5")
+        self.assertEqual(label([], extra_turns=["One"]), "1–2")
+        self.assertEqual(label([], extra_turns=["One", "Two"]), "4")
+        self.assertEqual(label([], pairs=["X + Y"]), "4")
         deck = self.deck("Bracket", self.rock)
         deck.target_bracket = 2
         deck.save()
@@ -84,6 +94,20 @@ class RuleCheckTests(DeckTestBase):
         bracket = next(p for p in check.problems if p.key == "bracket")
         self.assertEqual(bracket.level, "warn")
         self.assertEqual(check.game_changers, ["Test Rock"])
+
+    def test_a_two_card_combo_is_over_bracket_3(self):
+        combo = Combo.objects.create(id="pair", size=2, produces=["Infinite damage"])
+        for card in (self.bolt, self.rock):
+            ComboCard.objects.create(combo=combo, card=card)
+        deck = self.deck("Pair", self.bolt, self.rock)
+        deck.target_bracket = 3
+        deck.save()
+        check = rules.check_deck(deck)
+        self.assertEqual(check.bracket["low"], 4)
+        self.assertTrue(any("two-card combos" in p.text for p in check.problems))
+        combo.needs = ["Sacrifice outlet"]
+        combo.save()
+        self.assertEqual(rules.check_deck(deck).bracket["low"], 3)  # the Game Changer alone
 
     @override_settings(COMMANDER_BRACKET_GAME_CHANGERS={1: 0, 2: 1, 3: 3, 4: None, 5: None})
     def test_bracket_limits_are_settings(self):

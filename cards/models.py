@@ -1,5 +1,7 @@
 """Card knowledge synced from Scryfall's bulk data. Nothing here is edited by hand."""
 
+import re
+
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
 from django.db import models
@@ -320,6 +322,9 @@ class PricePoint(models.Model):
         return {"foil": self.usd_foil, "etched": self.usd_etched}.get(finish, self.usd)
 
 
+TWO_CARD_END = re.compile(r"infinite|wins? the game|\block\b|(?:opponent|player) loses the game", re.I)
+
+
 class Combo(models.Model):
     """A combo from Commander Spellbook (https://commanderspellbook.com), downloaded at sync time."""
 
@@ -342,9 +347,9 @@ class Combo(models.Model):
         return f"https://commanderspellbook.com/combo/{self.id}/"
 
     @property
-    def two_card_infinite(self):
-        """What brackets 1 and 2 leave out: two cards that win or go infinite by themselves."""
-        return self.size <= 2 and not self.needs and any("infinite" in p.lower() or "wins the game" in p.lower() or "win the game" in p.lower() for p in self.produces)
+    def two_card(self):
+        """What brackets 1 to 3 leave out: two cards that win, loop or lock the game by themselves."""
+        return self.size <= 2 and not self.needs and any(TWO_CARD_END.search(p) for p in self.produces)
 
 
 class ComboCard(models.Model):

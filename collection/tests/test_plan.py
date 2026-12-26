@@ -48,7 +48,7 @@ class ComboTests(DeckTestBase):
         n = self.load(variant("a", [self.bolt.pk, self.rock.pk]), variant("b", [self.bolt.pk, unknown]),
                       variant("c", [self.bolt.pk], status="E"), variant("d", [self.rock.pk], spoiler=True))
         self.assertEqual((n, list(Combo.objects.values_list("id", flat=True))), (1, ["a"]))
-        self.assertTrue(Combo.objects.get().two_card_infinite)
+        self.assertTrue(Combo.objects.get().two_card)
         self.assertEqual(self.load(variant("e", [self.rock.pk]), packed=False), 1)  # replaces the old ones
         self.assertEqual(ComboCard.objects.count(), 1)
 

@@ -100,6 +100,7 @@
       <div class="dvbody">
         <aside class="dvside" aria-label="What this deck needs">
           {% if grade %}<a class="sidegrade g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="See how it's graded">{% gradering grade %}<span><b>Grade</b><small>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</small></span></a>{% endif %}
+          {% if synergy %}<a class="sidegrade g-{{ synergy.letter }}" href="#stats" data-tab-link="stats" title="How well the cards work together">{% gradering synergy %}<span><b>Synergy</b><small>{{ synergy.score }}/100</small></span></a>{% endif %}
           <div class="jobs needs">
             <span class="lbl">Running short</span>
             {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small><i style="--w:{{ j.width }}%"></i></div>
@@ -146,7 +147,15 @@
           <h2>Grade</h2>
           <p class="gtop">{% gradering grade %}<span>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</span></p>
           <ul class="gparts">{% for p in grade.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
-          <p class="sfoot">Scores the basics (lands, colors, jobs, answers, curve), not power or synergy. A deck that breaks the rules gets F.</p>
+          <p class="sfoot">Is it built soundly? Lands follow Frank Karsten's math and the ranges follow common deck-building guides. A deck that breaks the rules gets F.</p>
+        </section>
+        {% endif %}
+        {% if synergy %}
+        <section class="box gradebox g-{{ synergy.letter }}" id="synergy">
+          <h2>Synergy</h2>
+          <p class="gtop">{% gradering synergy %}<span>{{ synergy.score }}/100</span></p>
+          <ul class="gparts">{% for p in synergy.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
+          <p class="sfoot">Do the cards work together? {% if synergy.looked_up %}Compared with other players' decks on EDHREC.{% else %}Open <a href="{% url 'decks:popular' deck.pk %}">Popular cards</a> once to also compare it with other players' decks.{% endif %} {% if deck.theme_list %}Uses the themes you picked.{% else %}The themes are guessed; <a href="{% url 'decks:settings' deck.pk %}">pick your own</a>.{% endif %}</p>
         </section>
         {% endif %}
         <section class="box">
@@ -304,9 +313,8 @@
         {% if check.bracket %}
         {% box "Bracket" %}
           <p class="bbig"><b>{{ check.bracket.label }}</b>{% if deck.target_bracket %} <span class="muted">· you aim for {{ deck.target_bracket }}</span>{% endif %}</p>
-          <p class="note">{% if check.bracket.reasons %}{{ check.bracket.reasons|join:"; "|capfirst }}.{% else %}No Game Changers, mass land denial or extra turns.{% endif %}
-          The bracket from the cards is only a minimum: combos and how hard the deck plays are up to you. <a href="{% url 'decks:settings' deck.pk %}">Set the bracket you aim for</a></p>
-          {% if check.game_changers %}<p class="note">Game Changers: {% for n in check.game_changers %}<a href="#" data-hl="gc">{{ n }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+          <ul class="gparts bfacts">{% for f in check.bracket.facts %}<li><span>{{ f.label }}</span><b>{{ f.count }}</b>{% if f.cards or f.needs %}<small>{{ f.cards|join:", " }}{% if f.needs %} · needs bracket {{ f.needs }}{% endif %}</small>{% endif %}</li>{% endfor %}</ul>
+          <p class="note">The lowest bracket these cards are allowed in, by Wizards' December 2026 rules. How fast and hard the deck plays can put it higher. <a href="{% url 'decks:settings' deck.pk %}">Set the bracket you aim for</a></p>
         {% endbox %}
         {% endif %}
 

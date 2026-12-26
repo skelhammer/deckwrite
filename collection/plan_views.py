@@ -1,5 +1,6 @@
 """The upgrade planner and combo pages of a deck."""
 
+from django.conf import settings
 from django import forms
 from django.contrib import messages
 from django.db import transaction
@@ -13,6 +14,7 @@ from . import combos, ownership, planner, themes, wishlists
 from .deck_views import _get_deck, annotate_slot, deck_check, deck_identity
 from .forms import ThemeForm
 from .grade import grade
+from .synergy import synergy
 from .mana import mana_check
 from .models import Deck
 from .params import as_uuid
@@ -70,7 +72,7 @@ def _summary(deck, slots, identity=None):
     checks = deck_check(deck, {"all": slots})
     mana = mana_check(deck, slots, deck_identity(deck) if identity is None else identity)
     return {"jobs": checks["jobs"], "mana": mana,
-            "grade": grade(deck, checks["check"], checks["jobs"], checks["answers"], mana)}
+            "grade": grade(deck, checks["check"], checks["jobs"], checks["answers"], mana), "synergy": synergy(deck, slots)}
 
 
 def deck_plan(request, pk):
@@ -178,7 +180,7 @@ def deck_combos(request, pk):
     return render(request, "decks/combos.html", {
         "deck": deck, "have": [f for f in have if f.certain], "have_maybe": [f for f in have if not f.certain], "loaded": Combo.objects.exists(), "limit": NEAR_LIMIT, "capped": sum(f.certain for f in close) >= NEAR_LIMIT,
         "near": rows(near), "maybe": rows(maybe),
-        "low_bracket": bool(deck.target_bracket and deck.target_bracket <= 2),
+        "low_bracket": bool(deck.target_bracket and deck.target_bracket <= settings.COMMANDER_BRACKET_NO_TWO_CARD_COMBOS),
     })
 
 

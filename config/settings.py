@@ -170,20 +170,29 @@ LOGGING = {
     },
 }
 
-# Commander brackets (https://magic.wizards.com/en/content/commander-format). Settings, not
-# code, so they can follow rule changes: the most Game Changers a bracket allows (None = any),
-# and the highest bracket that still bans mass land denial and chained extra turns.
-COMMANDER_BRACKET_GAME_CHANGERS = {1: 0, 2: 0, 3: 3, 4: None, 5: None}
-COMMANDER_BRACKET_NO_MASS_LAND_DENIAL = 3
-COMMANDER_BRACKET_NO_CHAINED_EXTRA_TURNS = 3
+# Commander brackets (https://magic.wizards.com/en/content/commander-format), as of December 14, 2026.
+# Settings, not code, so they can follow rule changes. First, the most Game Changers a bracket
+# allows, and how many of those may be fast mana (None = any).
+COMMANDER_BRACKET_GAME_CHANGERS = {1: 0, 2: 0, 3: 3, 4: 6, 5: None}
+COMMANDER_BRACKET_FAST_MANA = {1: 0, 2: 0, 3: 0, 4: 3, 5: None}
+# The Game Changers Wizards files under "Permanent Fast Mana" (card data doesn't say which they are).
+COMMANDER_FAST_MANA = [
+    "Ancient Tomb", "Chrome Mox", "Gaea's Cradle", "Gemstone Caverns", "Grim Monolith", "Lion's Eye Diamond",
+    "Mana Vault", "Mishra's Workshop", "Mox Amber", "Mox Diamond", "Mox Opal", "Serra's Sanctum",
+]
+# The highest bracket that still bans each of these. One extra-turn card is fine anywhere; two or more count.
+COMMANDER_BRACKET_NO_MASS_LAND_DENIAL = 4
+COMMANDER_BRACKET_NO_EXTRA_TURNS = 3
+COMMANDER_BRACKET_NO_TWO_CARD_COMBOS = 3
 
 # What a 100-card deck usually wants of each job: (low, high). Counted from Scryfall's
-# oracle tags; the deck page shows each count against these.
+# oracle tags; the deck page shows each count against these. The ranges span what common guides
+# say (EDHREC's "How to Build a Commander Deck", the Command Zone's template).
 COMMANDER_DECK_TARGETS = {
     "lands": (36, 38),
-    "ramp": (10, 12),
-    "draw": (10, 12),
-    "removal": (8, 12),
+    "ramp": (8, 12),
+    "draw": (8, 12),
+    "removal": (7, 12),
     "wipes": (2, 4),
     "protection": (3, 6),
     # Answers to a permanent already on the battlefield.

@@ -18,7 +18,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.db.models import Count, Q, prefetch_related_objects
 
-from cards.models import Card, CardTag, OracleTag
+from cards.models import Card, CardTag, Combo, ComboCard, OracleTag
 
 from . import ai, combos, edhrec, history, ownership, wishlists
 from .mana import enters_tapped, mana_check, produces
@@ -231,17 +231,13 @@ class Planner:
                 options.setdefault(c.pk, c)
 
         skip = set(self.deck.plan_skip)
-        limit = settings.COMMANDER_BRACKET_GAME_CHANGERS.get(self.bracket) if self.key == "commander" else None
-        self.changers_left = None if limit is None else limit - len({s.card_id for s in self.played if s.card.is_game_changer})
         options = {pk: c for pk, c in options.items()
                    if pk not in in_deck and str(pk) not in skip and not c.is_basic_land and self._legal(c)}
-        if self.bracket <= 2:  # these brackets leave out two-card infinite combos
-            for c, found in self.near.items():
-                if any(f.combo.two_card_infinite for f in found):
-                    options.pop(c.pk, None)
         self.roles.update(card_roles(options.values()))
         if self.key == "commander" and self.bracket <= settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL:
             options = {pk: c for pk, c in options.items() if "land-denial" not in self.roles.get(pk, ())}
+        self.now = {s.card_id: s.card for s in self.played}
+        self.pairs = self._pairs(options) if self.key == "commander" and self.bracket <= settings.COMMANDER_BRACKET_NO_TWO_CARD_COMBOS else {}
 
         prices = {} if self.deck.on_arena else wishlists.cheapest(list(options))
         used = {} if self.deck.on_arena else ownership.usage(self.deck.owner, [str(pk) for pk in options])
@@ -259,6 +255,37 @@ class Planner:
             else:
                 del options[pk]
         self.options = options
+
+    def _pairs(self, options):
+        """{card id: ids of the cards it makes a two-card combo with}, among these options and the deck's cards."""
+        cards, pairs = {*options, *self.now}, defaultdict(set)
+        links = defaultdict(set)
+        for combo, card in ComboCard.objects.filter(combo__size__lte=2, combo__needs=[], card__in=cards).values_list("combo", "card"):
+            links[combo].add(card)
+        for combo in Combo.objects.filter(pk__in=links).only("size", "produces", "needs"):
+            found = links[combo.pk]
+            if combo.two_card and len(found) == combo.size:
+                for card in found:
+                    pairs[card] |= found
+        return pairs
+
+    def _within_bracket(self, card):
+        """Whether the deck, as it stands after the swaps so far, can take this card and stay in its bracket."""
+        if self.key != "commander":
+            return True
+        changers = {c.name for c in self.now.values() if c.is_game_changer}
+        if card.is_game_changer:
+            most = settings.COMMANDER_BRACKET_GAME_CHANGERS.get(self.bracket)
+            if most is not None and len(changers) >= most:
+                return False
+            fast, most = set(settings.COMMANDER_FAST_MANA), settings.COMMANDER_BRACKET_FAST_MANA.get(self.bracket)
+            if card.name in fast and most is not None and len(changers & fast) >= most:
+                return False
+        if self.bracket <= settings.COMMANDER_BRACKET_NO_EXTRA_TURNS and "extra-turns" in self.roles.get(card.pk, ()):
+            if any("extra-turns" in self.roles.get(pk, ()) for pk in self.now):
+                return False
+        pairs = self.pairs.get(card.pk, set())
+        return pairs != {card.pk} and not (pairs - {card.pk}) & set(self.now)
 
     def _score(self, cards):
         """Fill self.fit, self.share and self.theme for these cards."""
@@ -313,7 +340,7 @@ class Planner:
         none, memo = frozenset(), {}
         jobs = {c.pk: frozenset(self.roles.get(c.pk, ())) for c in [*adds, *cuts] if c}
         for a in adds:
-            if a and (self.price[a.pk] > self.left or (a.is_game_changer and self.changers_left is not None and self.changers_left <= 0)):
+            if a and (self.price[a.pk] > self.left or not self._within_bracket(a)):
                 continue
             up = self.fit[a.pk] - self._cost(a.pk) if a else 0
             ja = jobs[a.pk] if a else none
@@ -346,12 +373,13 @@ class Planner:
             swap.why_add = self._why_add(add, land, ja)
             self.left -= swap.price
             self.options.pop(add.pk, None)
-            if add.is_game_changer and self.changers_left is not None:
-                self.changers_left -= 1
+            self.now[add.pk] = add
             self.protected |= {c.pk for f in self.near.get(add, []) for c in f.others}
         if cut:
             swap.why_cut = self._why_cut(cut, jc)
             self.spells.pop(cut.pk, None)
+            if not cut.is_basic_land:
+                self.now.pop(cut.pk, None)
         self.count.update(ja)
         self.count.subtract(jc)
         self.swaps.append(swap)
@@ -412,7 +440,7 @@ class Planner:
                 if is_land(c) and self.left - self.price[c.pk] >= allowance and self.price[c.pk] <= self.left:
                     v = (self.fit[c.pk] + 6 * len(produces(c, self.identity)) - self._cost(c.pk)
                          - (12 if enters_tapped(c) else 0))
-                    if v > value and not (c.is_game_changer and self.changers_left is not None and self.changers_left <= 0):
+                    if v > value and self._within_bracket(c):
                         best, value = c, v
             add = best or self.basics.get(weakest())
             cuts = [None] if open_slots > 0 else self._cuttable()
