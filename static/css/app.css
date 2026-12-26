@@ -1883,3 +1883,6 @@ button.chip { border: 0; cursor: pointer; }
 .loy > i { grid-area: 1 / 1; font: 400 27px/1 Mana; color: color-mix(in srgb, var(--text) 24%, var(--panel)); } .loy > b { grid-area: 1 / 1; z-index: 1; font: 700 11px/1 var(--sans); color: var(--text); }
 .btn .ti { margin: 0; color: inherit; opacity: .8; }
 .ditem .dpips .dot-pip { width: 15px; height: 15px; font-size: 11px; border-radius: 50%; }
+/* Deck cards: name and commander keep to one line each, so the cards line up (the whole text is in the title). */
+.hbody h2 > a, .hcmd, .hgrade small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .hbody h2 .pips { flex: none; }
+.hgrade > span, .dlname { min-width: 0; }
