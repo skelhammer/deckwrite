@@ -1895,3 +1895,23 @@ button.chip { border: 0; cursor: pointer; }
 /* Floating save bars are only as wide as what's in them */
 .dset-save, .actionbar { width: fit-content; max-width: 100%; margin-left: auto; justify-self: end; padding: 8px; }
 .dset-save [data-dirty] { padding: 0 4px 0 8px; }
+/* Hover: buttons and deck cards lift a little. Nothing around them moves. */
+.btn, .iconbtn { transition: transform .16s var(--ease), box-shadow .16s var(--ease), background-color .16s, color .16s, filter .16s; }
+.hdeck, .tile { position: relative; transition: transform .22s var(--ease), box-shadow .22s var(--ease); }
+/* A deck card opens the deck wherever it's clicked; its own buttons and chips stay on top. */
+.hdeck h2 a::after { content: ""; position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.hdeck :is(.hgo .btn, a.chip, .hgrade small a) { position: relative; z-index: 2; }
+@media (hover: hover) {
+  .btn:hover:not(:disabled, :active) { transform: translateY(-1px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent), 0 6px 16px -4px rgba(0, 0, 0, .45); }
+  .btn.primary:hover:not(:disabled, :active) { filter: brightness(1.08); box-shadow: 0 1px 0 rgba(255, 255, 255, .35) inset, 0 8px 24px -2px color-mix(in srgb, var(--gold) 50%, transparent); }
+  .btn.danger:hover:not(:disabled, :active) { background: color-mix(in srgb, var(--bad) 14%, transparent); box-shadow: 0 0 0 1px var(--bad), 0 6px 16px -4px rgba(0, 0, 0, .45); }
+  .iconbtn:hover:not(:active) { box-shadow: 0 0 0 1px color-mix(in srgb, var(--gold) 55%, transparent); }
+  .hdeck:hover, .tile:hover { transform: translateY(-4px); box-shadow: 0 0 0 1.5px var(--gold), 0 18px 36px -14px rgba(0, 0, 0, .7); }
+  .dlines .hdeck:hover { transform: none; }
+  .hdeck .hart img { transition: opacity .55s ease, filter .7s ease, transform .6s var(--ease); }
+  .hdeck:hover .hart img { transform: scale(1.05); }
+  .hdeck:hover h2 a { color: var(--gold); text-decoration: none; }
+}
+.hdeck:has(h2 a:focus-visible) { box-shadow: 0 0 0 2px var(--gold); }
+@media (prefers-reduced-motion: reduce) { .btn:hover, .hdeck:hover, .tile:hover, .hdeck:hover .hart img { transform: none !important; } }
+.hgrade small a { color: inherit; text-decoration: none; }
