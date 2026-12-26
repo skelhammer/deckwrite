@@ -5,8 +5,9 @@ loaded in every template, no {% load %} needed. Anything passed as an argument i
 the opening and closing tag is template markup.
 """
 from django import template
+from django.template import Variable
 from django.urls import reverse
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 
 from cards.icons import ICONS
@@ -50,13 +51,58 @@ def _art(printing):
     return format_html('<span class="tile-art">{}</span>', _if(src, '<img src="{}" alt="" loading="lazy">'))
 
 
+# Where a page sits, for the way back on top of it: {page: (the page above it, its name)}. A name with a dot is looked
+# up on the page. The pages in the main menu, and those behind their tabs, have nothing above them.
+CARDS, DECKS, DECK = "cards:search", "decks:list", "decks:view"
+TOP = {CARDS: "Cards", "collection:list": "Collection", DECKS: "Decks", "collection:import": "Import", "cards:settings": "Settings"}
+TABS = {"collection:wishlists": ("collection:list", "Wish lists"), "decks:explore": (DECKS, "Explore precons")}
+ABOVE = {
+    "cards:detail": (CARDS, ".card.name"), "cards:sets": (CARDS, "Sets"), "cards:set": ("cards:sets", ".set.name"),
+    "cards:banned": (CARDS, "Ban list"), "cards:glossary": (CARDS, "Glossary"),
+    "collection:copy_edit": ("collection:list", ".card.name"), "collection:import_preview": ("collection:import", "Preview"),
+    "collection:reset": ("cards:settings", "Delete my collection"), "collection:wishlist": ("collection:wishlists", ".wl.name"),
+    "blocks": ("cards:settings", "Building blocks"),
+    DECK: (DECKS, ".deck.name"), "decks:new": (DECKS, "New deck"), "decks:paste": (DECKS, "Paste a list"), "decks:precon": ("decks:explore", ".precon.name"),
+    "decks:plan": (DECK, "Upgrade"), "decks:upgrades": (DECK, "Better options"), "decks:popular": (DECK, "Popular cards"), "decks:ask": (DECK, "Ask AI"),
+    "decks:combos": (DECK, "Combos"), "decks:history": (DECK, "History"), "decks:settings": (DECK, "Settings"), "decks:edit": (DECK, "Edit"),
+    "decks:play": (DECK, "Practice game"), "decks:delete": (DECK, "Delete"),
+}
+
+
+@register.simple_tag(takes_context=True)
+def crumbs(context):
+    """The way back on top of a page: a Back button, and the pages above this one. Worked out from ABOVE."""
+    match = getattr(context.get("request"), "resolver_match", None)
+    page = match.view_name if match else ""
+    if page == "collection:list" and context.get("binder"):
+        name = context["binder"]
+        trail = [(reverse(page), "Collection"), ("", "No binder" if name == "-" else getattr(context.get("binder_deck"), "name", name))]
+    elif page == "collection:value" and context.get("deck"):
+        deck = context["deck"]
+        trail = [(reverse(DECKS), "Decks"), (reverse(DECK, args=[deck.pk]), deck.name), ("", "Value")]
+    elif page in ABOVE:
+        trail = []
+        while page:
+            above, name = ABOVE.get(page) or TABS.get(page) or ("", TOP[page])
+            if name.startswith("."):
+                name = Variable(name[1:]).resolve(context)
+            args = [context["deck"].pk] if page == DECK else []
+            trail.insert(0, (reverse(page, args=args) if trail else "", name))
+            page = above
+    else:
+        return ""
+    return format_html(
+        '<nav class="crumbs" aria-label="Where you are"><a class="btn sm" href="{}" data-back>{}Back</a><ol>{}<li aria-current="page">{}</li></ol></nav>',
+        trail[-2][0], _icon("back"), format_html_join("", '<li><a href="{}">{}</a></li>', trail[:-1]), trail[-1][1])
+
+
 @register.simple_block_tag
-def head(content, title, note="", level=1, back="", back_label="Back"):
+def head(content, title, note="", level=1):
     """The top of a page (level 1) or of a part of it (level 2): title, a line about it, and its buttons."""
     tag = "h2" if int(level) == 2 else "h1"
     return format_html(
-        '<header class="pagehead"><div>{}<{}>{}</{}>{}</div>{}</header>',
-        _if(back, '<a class="back" href="{}">‹ {}</a>', back, back_label), mark_safe(tag), title, mark_safe(tag),
+        '<header class="pagehead"><div><{}>{}</{}>{}</div>{}</header>',
+        mark_safe(tag), title, mark_safe(tag),
         _if(note, '<p class="note">{}</p>'), _if(content.strip(), '<div class="actions">{}</div>', content))
 
 
@@ -107,12 +153,12 @@ def tile(content, title, url, note="", art=None, plain=False):
 
 
 @register.simple_block_tag
-def banner(content, title, note="", art=None, back="", back_label="Back"):
+def banner(content, title, note="", art=None):
     """The top of a page about one deck: its art behind the name."""
     src = card_img(art, "art_crop", 0) if art else ""
     return format_html(
-        '<section class="banner">{}<div>{}<h1>{}</h1>{}{}</div></section>', _if(src, '<img src="{}" alt="" aria-hidden="true">'),
-        _if(back, '<a class="back" href="{}">‹ {}</a>', back, back_label), title, _if(note, '<p class="note">{}</p>'), content)
+        '<section class="banner">{}<div><h1>{}</h1>{}{}</div></section>', _if(src, '<img src="{}" alt="" aria-hidden="true">'),
+        title, _if(note, '<p class="note">{}</p>'), content)
 
 
 @register.simple_block_tag

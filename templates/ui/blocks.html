@@ -3,7 +3,7 @@
 {% block main_class %}page wide{% endblock %}
 {% block content %}
 {% url 'cards:settings' as settings_url %}{% url 'decks:list' as decks_url %}{% url 'cards:search' as cards_url %}
-{% head "Building blocks" note="Every page is made of these. To change how something looks, change it here once." back=settings_url back_label="Settings" %}<button class="btn" type="button" data-theme-toggle>Light or dark</button>{% endhead %}
+{% head "Building blocks" note="Every page is made of these. To change how something looks, change it here once." %}<button class="btn" type="button" data-theme-toggle>Light or dark</button>{% endhead %}
 <div class="sink">
 
 <section><h2 class="fmt-title">Text</h2>
@@ -11,8 +11,8 @@
 </section>
 
 <section><h2 class="fmt-title">Page header</h2>
-<div class="box">{% head "A page or part of it" note="One line about it." level=2 back=decks_url back_label="Where it belongs" %}<a class="btn" href="#">Second</a> <a class="btn primary" href="#">Main thing</a>{% endhead %}</div>
-<pre class="pre">{% filter force_escape %}{% verbatim %}{% head "Title" note="One line." level=2 back=url back_label="Decks" %}buttons{% endhead %}{% endverbatim %}{% endfilter %}</pre></section>
+<div class="box">{% head "A page or part of it" note="One line about it." level=2 %}<a class="btn" href="#">Second</a> <a class="btn primary" href="#">Main thing</a>{% endhead %}</div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% head "Title" note="One line." level=2 %}buttons{% endhead %}{% endverbatim %}{% endfilter %}</pre></section>
 
 <section><h2 class="fmt-title">Tabs, and a choice of a few</h2>
 <div class="box">{% tabrow "Example" "a" "First" settings_url "b" "Second" decks_url "c" "Third" cards_url now="a" %}
@@ -61,7 +61,7 @@
 
 <section class="wide"><h2 class="fmt-title">Banner</h2>
 {% banner "A deck's own page" note="Commander · 100 cards" art=printings.0 %}<div class="actions"><button class="btn primary" type="button">Copy to my decks</button></div>{% endbanner %}
-<pre class="pre">{% filter force_escape %}{% verbatim %}{% banner "Name" note="…" art=printing back=url back_label="Decks" %}…{% endbanner %}{% endverbatim %}{% endfilter %}</pre></section>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% banner "Name" note="…" art=printing %}…{% endbanner %}{% endverbatim %}{% endfilter %}</pre></section>
 </div>
 <section><h2 class="lbl">Grades</h2>
 <div class="box"><p class="row">{% for g in grades %}{% gradering g %}{% endfor %}</p></div>

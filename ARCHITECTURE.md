@@ -261,3 +261,9 @@ Done means every deck owned is in the app, legal or flagged, and the sell list c
 ## Privacy
 
 This repository is public. Nothing personal goes into it: no names, emails, home paths, collection contents or credentials. Secrets live only in `.env`; tests use made-up cards; commits use a no-reply address.
+
+## Glossary and breadcrumbs
+
+- `cards/glossary.py` puts the glossary together from Scryfall's keyword lists (`DATA_DIR/scryfall/keywords.json`, fetched at every sync, so new keywords appear by themselves), the explanations printed in brackets on cards, and `cards/glossary_text.py`, which holds our own wording, the rules guide and the slang. Our wording wins. A new ability word needs a line there; until then it shows without an explanation. The result is cached until the next sync.
+- `{{ text|rules:card.keywords }}` links the first mention of each keyword in a card's text; the pop-up's text is in the link (`data-tip`), escaped by the server. Without keywords, `|rules` only formats.
+- `{% crumbs %}` in `base.html` draws the Back button and breadcrumbs on every page listed in `ABOVE` (`cards/templatetags/ui.py`). A new page below a main one needs a line there and no back link of its own.

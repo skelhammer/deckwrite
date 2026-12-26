@@ -67,6 +67,14 @@ class ScryfallClient:
             raise ScryfallError(f"Scryfall set list returned HTTP {response.status_code}")
         return response.json()["data"]
 
+    def catalog(self, name):
+        """One of Scryfall's word lists, such as "keyword-abilities"."""
+        self._throttle()
+        response = self.http.get(f"{API_ROOT}/catalog/{name}")
+        if response.status_code != 200:
+            raise ScryfallError(f"Scryfall catalog {name} returned HTTP {response.status_code}")
+        return response.json()["data"]
+
     def download(self, url, dest: Path, progress=None):
         """Stream a file to disk (atomically, via a .part file). Returns the path."""
         dest.parent.mkdir(parents=True, exist_ok=True)

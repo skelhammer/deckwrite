@@ -62,12 +62,30 @@ def _chapters(match):
     return "".join(f'<i class="loy saga" role="img" aria-label="Chapter {n}"><i>&#xe92a;</i><b>{n}</b></i>' for n in match[1].split(", ")) + " "
 
 
+def _keyword(entry, words):
+    """A keyword in a card's text: hover or tap it for what it means."""
+    from django.urls import reverse
+
+    tip = f"<b>{escape(entry['name'])}</b><p>{mana(entry['text'])}</p>"
+    tab = "?tab=names" if entry["kind"] == "name" else ""
+    return f'<a class="kw" href="{reverse("cards:glossary")}{tab}#{entry["slug"]}" data-tip="{escape(tip)}">{escape(words)}</a>'
+
+
 @register.filter
-def rules(text):
-    """Oracle text: symbols as pips, reminder text in italics, one paragraph per line."""
+def rules(text, keywords=None):
+    """Oracle text: symbols as pips, reminder text in italics, one paragraph per line.
+    Given the card's keywords, each is explained on hover."""
     if not text:
         return ""
-    html = SYMBOL.sub(_symbol, REMINDER.sub(r'<i class="rem">(\1)</i>', escape(text)))
+    markup = []
+    if keywords is None:
+        html = escape(text)
+    else:
+        from cards.glossary import mark
+
+        html, markup = mark(text, keywords, _keyword)
+    html = SYMBOL.sub(_symbol, REMINDER.sub(r'<i class="rem">(\1)</i>', html))
+    html = re.sub("\x00(\\d+)\x00", lambda m: markup[int(m[1])], html)
     paragraphs = [CHAPTERS.sub(_chapters, LOYALTY.sub(_loyalty, p)) for p in html.split("\n") if p.strip()]
     return mark_safe("".join(f"<p>{p}</p>" if p != "//" else '<hr class="face-break">' for p in paragraphs))
 
@@ -92,6 +110,11 @@ def typeicon(name):
     words = str(name).lower().split("—")[0].split("//")[0].split()
     code = next((TYPE_GLYPH[w.removesuffix("s")] for w in reversed(words) if w.removesuffix("s") in TYPE_GLYPH), None)
     return mark_safe(f'<i class="ti" aria-hidden="true">&#x{code};</i>') if code else ""
+
+
+@register.filter
+def is_list(value):
+    return isinstance(value, (list, tuple))
 
 
 @register.filter

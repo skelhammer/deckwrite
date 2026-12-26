@@ -3,7 +3,7 @@
 {% block title %}Cards{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-{% head "Cards" %}<a class="btn" href="{% url 'cards:sets' %}">{% icon "sets" %}Sets</a><a class="btn" href="{% url 'cards:banned' %}">{% icon "ban" %}Ban list</a>{% endhead %}
+{% head "Cards" %}<a class="btn" href="{% url 'cards:sets' %}">{% icon "sets" %}Sets</a><a class="btn" href="{% url 'cards:banned' %}">{% icon "ban" %}Ban list</a><a class="btn" href="{% url 'cards:glossary' %}">{% icon "book" %}Glossary</a>{% endhead %}
 <form method="get" class="csearch" id="cardSearch" role="search" data-livesearch="#cardResults">
   <div class="csbar">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">
@@ -31,8 +31,9 @@
     </div>
     <label class="check">{{ form.owned }} {{ form.owned.label }}</label>
     <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
-    <details class="csmore"{% if form.tag.value or form.format.value or form.rarity.value or form.since.value or form.game_changer.value or form.arena.value or form.paper.value %} open{% endif %}>
+    <details class="csmore"{% if form.keyword.value or form.tag.value or form.format.value or form.rarity.value or form.since.value or form.game_changer.value or form.arena.value or form.paper.value %} open{% endif %}>
       <summary>More filters</summary>
+      <label>{{ form.keyword.label }}<input type="text" name="keyword" list="keyword-options" value="{{ form.keyword.value|default:'' }}" placeholder="e.g. flying"></label>
       <label>Format{{ form.format }}</label>
       <label>{{ form.rarity.label }}{{ form.rarity }}</label>
       <label>{{ form.tag.label }}<input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. mana-rock"></label>
@@ -45,6 +46,7 @@
   </div>
   {% if form.not_in.value %}<input type="hidden" name="not_in" value="{{ form.not_in.value }}">{% endif %}
   <input type="hidden" name="view" value="{{ view }}">
+  <datalist id="keyword-options">{% for k in keyword_options %}<option value="{{ k }}">{% endfor %}</datalist>
   <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
 </form>
 

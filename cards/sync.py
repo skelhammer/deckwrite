@@ -21,6 +21,7 @@ from django.conf import settings
 from django.db import connection, transaction
 from django.utils import timezone
 
+from . import glossary
 from .models import Card, CardTag, OracleTag, Printing, Ruling, Set, SyncLog, Token
 from . import backups
 from .scryfall import ScryfallClient, iter_jsonl
@@ -511,6 +512,11 @@ def run_sync(sync_log, client=None, force=False, auto=False):
         if missing:
             raise RuntimeError(f"Scryfall bulk index is missing {', '.join(missing)}")
         versions = {t: index[t]["updated_at"] for t in BULK_TYPES + OPTIONAL_BULK_TYPES if t in index}
+        if owns_client:  # a nice-to-have, and small enough to fetch every time
+            try:
+                glossary.save_lists(client)
+            except Exception as exc:
+                log.warning("Keyword lists not updated: %s", exc)
         if not force and versions == _last_versions():
             sync_log.status = SyncLog.Status.SUCCESS
             sync_log.message = "Already up to date"

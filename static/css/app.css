@@ -1749,8 +1749,6 @@ main:has(> .csearch) > :not(.csearch, .csresults) { grid-column: 1 / -1; }
 @media (max-width: 760px) { .impcols { grid-template-columns: minmax(0, 1fr); } }
 
 /* ---------- building blocks (cards/templatetags/ui.py; all shown on /building-blocks/) ---------- */
-.back { display: inline-block; margin: 0 0 6px; color: var(--muted); font-size: var(--f-sm); font-weight: 500; }
-.back:hover { color: var(--text); }
 .pagehead { align-items: center; margin-bottom: 14px; }
 .pagehead > div:first-child { min-width: 0; flex: 1 1 320px; }
 .pagehead h2 { margin: 0 0 2px; }
@@ -1915,3 +1913,38 @@ button.chip { border: 0; cursor: pointer; }
 .hdeck:has(h2 a:focus-visible) { box-shadow: 0 0 0 2px var(--gold); }
 @media (prefers-reduced-motion: reduce) { .btn:hover, .hdeck:hover, .tile:hover, .hdeck:hover .hart img { transform: none !important; } }
 .hgrade small a { color: inherit; text-decoration: none; }
+
+/* ---- the way back, on top of every page below the main ones ---- */
+.crumbs { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; min-width: 0; }
+.crumbs .btn { flex: none; }
+.crumbs ol { display: flex; min-width: 0; margin: 0; padding: 0; list-style: none; font-size: var(--f-sm); color: var(--muted); }
+.crumbs li { white-space: nowrap; flex: none; }
+.crumbs li:last-child { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--text); font-weight: 600; }
+.crumbs li + li::before { content: "›"; margin: 0 8px; color: var(--faint); font-weight: 400; }
+.crumbs a:not(.btn) { color: var(--muted); }
+.crumbs a:not(.btn):hover { color: var(--text); }
+@media (max-width: 560px) { .crumbs li:not(:last-child) a { display: inline-block; max-width: 34vw; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; } }
+
+/* ---- keywords explained in a card's text ---- */
+.kw { color: inherit; text-decoration: underline dotted; text-decoration-color: var(--gold); text-underline-offset: 3px; cursor: help; }
+.kw:hover { color: var(--gold); text-decoration: underline dotted; text-underline-offset: 3px; }
+.kwtip { position: fixed; z-index: 120; width: max-content; max-width: min(320px, calc(100vw - 16px)); padding: 11px 13px; border-radius: 12px; pointer-events: none;
+  background: var(--raise); color: var(--text); font-size: var(--f-sm); line-height: 1.45; box-shadow: var(--sh3), 0 0 0 1px var(--line); }
+.kwtip.pinned { pointer-events: auto; }
+.kwtip p { margin: 3px 0 0; }
+.kwtip > a { display: inline-block; margin-top: 8px; font-weight: 600; }
+
+/* ---- glossary ---- */
+.gbar input[type=search] { flex: 1 1 220px; max-width: 360px; }
+.gbar .seg small { margin-left: 5px; color: var(--faint); font-size: var(--f-xs); }
+.gloss { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 10px; margin: 0; }
+.gword { padding: 13px 15px; border-radius: 12px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); scroll-margin-top: 90px; }
+.gword:target { box-shadow: 0 0 0 2px var(--gold); }
+.gword dt { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 600; }
+.gword dd { margin: 4px 0 0; font-size: var(--f-sm); line-height: 1.5; }
+.gword dd p { margin: 0 0 4px; }
+.gword dd .note { margin: 0; font-size: var(--f-xs); }
+.gjump { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; }
+.gguide { scroll-margin-top: 90px; }
+.gguide p, .gguide li { max-width: 78ch; line-height: 1.6; }
+.gguide ul { margin: 0 0 12px; padding-left: 20px; } .gguide li { margin: 4px 0; }

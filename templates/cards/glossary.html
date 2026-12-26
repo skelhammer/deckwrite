@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Glossary{% endblock %}
+{% block content %}
+{% head "Glossary" note="What the words on the cards mean, and how the game works." %}{% endhead %}
+{% url 'cards:glossary' as here %}{% tabrow "Glossary" "keywords" "Keywords" here "rules" "How to play" here|add:"?tab=rules" "terms" "Player slang" here|add:"?tab=terms" "names" "Card names" here|add:"?tab=names" now=tab %}
+
+{% if tab == "rules" %}
+<nav class="gjump" aria-label="Topics">{% for id, title, parts in guide %}<a class="chip" href="#{{ id }}">{{ title }}</a>{% endfor %}<a class="chip" href="#brackets">Brackets</a></nav>
+{% for id, title, parts in guide %}
+<section class="box gguide" id="{{ id }}"><h2>{{ title }}</h2>
+  {% for part in parts %}{% if part|is_list %}<ul>{% for line in part %}<li>{{ line|mana }}</li>{% endfor %}</ul>{% else %}<p>{{ part|mana }}</p>{% endif %}{% endfor %}
+</section>
+{% endfor %}
+<section class="box gguide" id="brackets"><h2>Brackets</h2>
+  <p>Commander decks are sorted into five brackets, so everyone at the table brings a deck of about the same strength.</p>
+  <ul>{% for n, name, text in brackets %}<li><b>{{ n }}. {{ name }}</b>: {{ text }}</li>{% endfor %}</ul>
+  <p><a href="{% url 'cards:banned' %}?show=gc">See the Game Changers</a> · <a href="{% url 'cards:banned' %}">See the ban list</a></p>
+</section>
+<p class="note">This is a short guide, not the whole rulebook. <a href="https://magic.wizards.com/en/rules" target="_blank" rel="noopener">Wizards' official rules ↗</a> settle anything it leaves out.</p>
+
+{% else %}
+<div class="bar gbar">
+  <input type="search" placeholder="Find a word" aria-label="Find a word" data-filter=".gword" value="{{ q }}">
+  {% if tab == "keywords" %}<div class="seg" role="group" aria-label="Kind">{% for key, label, n in kinds %}<a href="?kind={{ key }}"{% if kind == key %} aria-current="true"{% endif %}>{{ label }} <small>{{ n }}</small></a>{% endfor %}</div>{% endif %}
+</div>
+{% if tab == "names" %}<p class="note">Some cards give an ability a name of its own, just for flavor. The name has no meaning in the rules: what the ability does is written behind it.</p>
+{% elif tab == "keywords" %}<p class="note">{% if kind == "ability" %}Abilities a card has.{% elif kind == "action" %}Things a card tells you to do.{% elif kind == "word" %}Labels for cards that care about the same thing. The card always spells out the rest.{% else %}Abilities are things a card has, actions are things it tells you to do, and ability words are labels for cards that care about the same thing.{% endif %} Where an explanation comes from a card, the numbers and costs are that card's; others have their own.</p>{% endif %}
+<dl class="gloss{% if tab == 'names' %} names{% endif %}">
+{% for e in words %}
+<div class="gword" id="{{ e.slug }}" data-find="{{ e.name|lower }}{% if tab == 'terms' %} {{ e.text|lower }}{% endif %}">
+  <dt>{{ e.name }}{% if e.kind and tab == "keywords" and not kind %} <span class="badge">{{ e.label }}</span>{% endif %}</dt>
+  <dd>{% if e.text %}<p>{{ e.text|mana }}</p>{% endif %}
+    {% if e.source %}<p class="note">As worded on {% url 'cards:detail' e.source.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ e.source.name }}</a></p>{% endif %}
+    {% if e.count == 1 and not e.source or tab == "names" and e.card %}<p class="note">On {% url 'cards:detail' e.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ e.card.name }}</a>{% if e.count > 1 %} and {{ e.count|add:"-1" }} more{% endif %}</p>
+    {% elif e.count > 1 %}<a class="small" href="{% url 'cards:search' %}?keyword={{ e.name|urlencode }}&sort=popular">See {{ e.count }} cards</a>
+    {% endif %}</dd>
+</div>
+{% endfor %}
+</dl>
+{% endif %}
+{% endblock %}

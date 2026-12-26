@@ -2,7 +2,6 @@
 {% load mtg %}
 {% block title %}Import preview{% endblock %}
 {% block content %}
-<a class="back" href="{% url 'collection:import' %}">‹ Import</a>
 <h1>Preview: {{ batch.filename }}</h1>
 <p class="muted">{{ row_count }} row{{ row_count|pluralize }} read. Nothing is saved until you press <strong>Import</strong>.</p>
 {% if cutoff and plan.scope != scope_new %}<p class="notice warn">This file is treated as a full copy of your collection, so binders and cards you organized here will be changed back to match it. Choose “Only cards scanned since my last import” to keep your changes.</p>{% endif %}

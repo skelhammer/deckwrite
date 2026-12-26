@@ -2,7 +2,6 @@
 {% load mtg %}
 {% block title %}{{ set.name }}{% endblock %}
 {% block content %}
-<a class="back" href="{% url 'cards:sets' %}">‹ Sets</a>
 <div class="pagehead sethead">
   <div class="row">{% if set.icon_url %}<img class="seticon big" src="{% url 'cards:set_icon' set.code %}" alt="" width="44" height="44">{% endif %}
   <div><h1>{{ set.name }}</h1><p class="note">{{ set.code|upper }}{% if set.released_at %} · {{ set.released_at|date:"M j, Y" }}{% endif %} · <b>{{ have }}/{{ total }}</b> collected ({{ pct_label }}%) · yours worth {{ owned_value|usd }} · the rest about {{ missing_value|usd }}</p></div></div>

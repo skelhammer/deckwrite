@@ -597,6 +597,47 @@
     if (window.mtgCharts) window.mtgCharts(root);
   }
 
+  /* Back: to the page you came from, if that was in this app; else the link's own page, one level up. */
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("[data-back]");
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const from = document.referrer.split("#")[0], here = location.href.split("#")[0];
+    if (history.length > 1 && from.startsWith(location.origin + "/") && from !== here && !/\/login\//.test(from)) { e.preventDefault(); history.back(); }
+  });
+
+  /* Keywords in a card's text: hover for what one means, or click to keep it open with a link to the glossary. */
+  const kwTip = $("#kwTip");
+  let kwPinned = null;
+  function showKw(a, pin) {
+    kwTip.innerHTML = a.dataset.tip;  // escaped by the server
+    if (pin) {
+      const more = document.createElement("a");
+      more.href = a.href; more.textContent = "Open the glossary";
+      kwTip.append(more);
+    }
+    kwTip.classList.toggle("pinned", !!pin);
+    kwPinned = pin ? a : null;
+    kwTip.hidden = false;
+    const b = a.getClientRects()[0] || a.getBoundingClientRect(), w = kwTip.offsetWidth, h = kwTip.offsetHeight;
+    kwTip.style.left = Math.max(8, Math.min(innerWidth - w - 8, b.left)) + "px";
+    kwTip.style.top = (b.bottom + 6 + h > innerHeight - 8 ? Math.max(8, b.top - h - 6) : b.bottom + 6) + "px";
+  }
+  function hideKw() { kwTip.hidden = true; kwPinned = null; }
+  if (kwTip) {
+    const kwOf = e => e.target.closest && e.target.closest(".kw[data-tip]");
+    document.addEventListener("mouseover", e => { const a = kwOf(e); if (a && !kwPinned) showKw(a); });
+    document.addEventListener("mouseout", e => { if (kwOf(e) && !kwPinned) hideKw(); });
+    document.addEventListener("focusin", e => { const a = kwOf(e); if (a && !kwPinned && a.matches(":focus-visible")) showKw(a); });
+    document.addEventListener("focusout", e => { if (kwOf(e) && !kwPinned) hideKw(); });
+    document.addEventListener("click", e => {
+      const a = kwOf(e);
+      if (a && !e.button && !e.ctrlKey && !e.metaKey && !e.shiftKey) { e.preventDefault(); if (kwPinned === a) hideKw(); else showKw(a, true); }
+      else if (!kwTip.contains(e.target)) hideKw();
+    });
+    document.addEventListener("scroll", e => { if (!kwTip.hidden && !kwTip.contains(e.target)) hideKw(); }, { capture: true, passive: true });
+    document.addEventListener("keydown", e => { if (e.key === "Escape" && !kwTip.hidden) { e.stopImmediatePropagation(); hideKw(); } }, true);
+  }
+
   /* Tab rows marked data-inplace swap the page's content without loading a new page. */
   let tabRequest;
   document.addEventListener("click", async e => {

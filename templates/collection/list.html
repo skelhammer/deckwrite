@@ -16,8 +16,7 @@
     <a class="btn primary" href="{% url 'collection:import' %}">{% icon "import" %}Import from ManaBox</a>
   </div>
 </div>
-{% if binder %}<a class="back" href="{% url 'collection:list' %}">‹ Whole collection</a>
-{% else %}{% include "collection/_tabs.html" with tab="cards" %}{% endif %}
+{% if not binder %}{% include "collection/_tabs.html" with tab="cards" %}{% endif %}
 
 {% if totals.copies %}
 <form method="get" class="csearch" id="collSearch" role="search" data-livesearch="#collResults">

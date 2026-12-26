@@ -9,6 +9,7 @@ from django.http import FileResponse, Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.cache import patch_cache_control
+from django.utils.text import slugify
 from django.views.decorators.http import require_POST
 
 from collection.arena import owned_on_arena
@@ -16,7 +17,7 @@ from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
 from .icons import ICONS
-from . import backups, images
+from . import backups, glossary, glossary_text, images
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
@@ -74,6 +75,7 @@ def search(request):
         "query": query.urlencode(),
         "view": "list" if request.GET.get("view") == "list" else "grid",
         "tag_options": popular_tags(),
+        "keyword_options": [e["name"] for e in glossary.entries().values() if e["kind"] != "name" and e["count"]],
         "newest_owned": newest_owned(request.user),
         "saved": list(SavedSearch.objects.filter(owner=request.user)),
     }
@@ -207,6 +209,27 @@ def detail(request, oracle_id):
         Precon.objects.filter(cards__card=card).distinct().order_by("-released_at")[:40]
     )
     return render(request, "cards/detail.html", context)
+
+
+def glossary_page(request):
+    """Every keyword explained, a short guide to the rules, and the words players use."""
+    from collection.rules import BRACKETS
+
+    tab = request.GET.get("tab", "")
+    tab = tab if tab in ("rules", "terms", "names") else "keywords"
+    kind = request.GET.get("kind", "")
+    context = {"tab": tab, "kind": kind, "q": request.GET.get("q", "")}
+    if tab == "rules":
+        context.update(guide=glossary_text.GUIDE, brackets=BRACKETS)
+    elif tab == "terms":
+        context["words"] = [{"name": name, "text": text, "slug": slugify(name)} for name, text in glossary_text.TERMS]
+    else:
+        every = [{**e, "label": glossary.ONE[e["kind"]]} for e in glossary.entries().values()]
+        keywords = [e for e in every if e["kind"] != "name"]
+        context["kinds"] = [("", "All", len(keywords))] + [
+            (k, label, sum(e["kind"] == k for e in keywords)) for k, label in glossary.KINDS.items() if k != "name"]
+        context["words"] = [e for e in every if e["kind"] == "name"] if tab == "names" else [e for e in keywords if kind in ("", e["kind"])]
+    return render(request, "cards/glossary.html", context)
 
 
 def price_history(card, owned):

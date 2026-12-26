@@ -8,6 +8,7 @@ from django.core.cache import cache
 from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When
 from django.db.models.functions import Least
 
+from . import glossary
 from .models import Card, CardTag, OracleTag, Printing, SyncLog
 
 COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green"), ("C", "Colorless")]
@@ -40,6 +41,7 @@ class CardSearchForm(forms.Form):
     q = forms.CharField(label="Name", required=False)
     text = forms.CharField(label="Rules text", required=False)
     type = forms.CharField(label="Type", required=False)
+    keyword = forms.CharField(label="Keyword", required=False)
     colors = forms.MultipleChoiceField(
         label="Color identity within", choices=COLOR_CHOICES, required=False, widget=forms.CheckboxSelectMultiple
     )
@@ -90,7 +92,7 @@ class CardSearchForm(forms.Form):
         data, out = self.cleaned_data, []
         choice = lambda k: dict(self.fields[k].choices).get(data[k], data[k])  # noqa: E731
         labels = {
-            "text": lambda v: f"Says “{v}”", "type": lambda v: f"Type: {v}", "tag": lambda v: f"Tag: {v}",
+            "text": lambda v: f"Says “{v}”", "type": lambda v: f"Type: {v}", "tag": lambda v: f"Tag: {v}", "keyword": lambda v: f"Keyword: {v}",
             "mv_min": lambda v: f"Mana value {v:g} or more", "mv_max": lambda v: f"Mana value {v:g} or less",
             "max_price": lambda v: f"Up to ${v:g}", "since": lambda v: f"New since {v:%b} {v.day}, {v.year}",
             "not_in": lambda v: f"Not in {choice('not_in')}", "deck": lambda v: f"Fits {choice('deck')}",
@@ -286,6 +288,8 @@ def search_cards(data, owner=None):
         qs = qs.filter(mana_value__lte=data["mv_max"])
     if data.get("format"):
         qs = qs.filter(legalities__contains={data["format"]: "legal"})
+    if data.get("keyword"):
+        qs = qs.filter(keywords__overlap=glossary.spellings(data["keyword"]))
     if data.get("tag"):
         tag = find_tag(data["tag"])
         if tag:

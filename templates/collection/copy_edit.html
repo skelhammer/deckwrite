@@ -3,7 +3,7 @@
 {% block title %}Edit {{ copy.printing.card.name }}{% endblock %}
 {% block main_class %}page narrow-wide{% endblock %}
 {% block content %}
-{% url 'collection:list' as back %}{% head card.name back=back back_label="Collection" %}{% endhead %}
+{% head card.name %}{% endhead %}
 <div class="editcopy">
   <div class="ecpic">
     {% card_img original.printing "normal" 0 as src %}

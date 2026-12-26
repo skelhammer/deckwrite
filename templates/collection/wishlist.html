@@ -5,7 +5,7 @@
 {% block content %}
 {% head "Collection" %}{% endhead %}
 {% include "collection/_tabs.html" with tab="wish" %}
-{% url 'collection:wishlists' as back %}{% head wl.name level=2 back=back back_label="Wish lists" %}
+{% head wl.name level=2 %}
 <a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">{% icon "export" %}Download list</a>
 {% popup "Rename" icon="edit" %}<form method="post" action="{% url 'collection:wishlist_rename' wl.pk %}">{% csrf_token %}<input name="name" value="{{ wl.name }}" required maxlength="100" aria-label="New name"><button class="btn primary" type="submit">{% icon "edit" %}Rename</button></form>{% endpopup %}
 <form method="post" action="{% url 'collection:wishlist_delete' wl.pk %}" data-confirm="Delete the wish list {{ wl.name }}?">{% csrf_token %}<button class="btn" type="submit">{% icon "trash" %}Delete</button></form>

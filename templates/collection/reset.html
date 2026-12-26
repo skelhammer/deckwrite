@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Delete my collection{% endblock %}
 {% block content %}
-{% url 'cards:settings' as back %}{% head "Delete my collection" back=back back_label="Settings" %}{% endhead %}
+{% head "Delete my collection" %}{% endhead %}
 {% box %}
   <p>This deletes <strong>all {{ counts.cards }} cards</strong> in your paper collection and your import history, so the next import starts from scratch. The whole app is backed up first, but going back to that backup also undoes everything done since.</p>
   <p><a class="btn" href="{% url 'collection:export' %}">{% icon "export" %}Export a backup CSV first</a></p>

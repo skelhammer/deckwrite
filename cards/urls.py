@@ -13,6 +13,7 @@ urlpatterns = [
     path("img/token/<uuid:scryfall_id>/<str:size>.jpg", views.token_image, name="token_image"),
     path("autocomplete/", views.autocomplete, name="autocomplete"),
     path("banned/", views.banlist, name="banned"),
+    path("glossary/", views.glossary_page, name="glossary"),
     path("saved/", views.search_save, name="search_save"),
     path("saved/<int:pk>/forget/", views.search_forget, name="search_forget"),
     path("sets/", set_views.set_list, name="sets"),

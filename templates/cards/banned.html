@@ -2,7 +2,7 @@
 {% load mtg %}
 {% block title %}{% if show == "gc" %}Game Changers{% else %}Banned in {{ profile.name }}{% endif %}{% endblock %}
 {% block content %}
-{% url 'cards:search' as back %}{% if show == "gc" %}{% head "Game Changers" back=back back_label="Cards" %}{% endhead %}{% else %}{% head "Banned in "|add:profile.name back=back back_label="Cards" %}{% endhead %}{% endif %}
+{% if show == "gc" %}{% head "Game Changers" %}{% endhead %}{% else %}{% head "Banned in "|add:profile.name %}{% endhead %}{% endif %}
 <form method="get" class="bar">
   <div class="seg" role="group" aria-label="List">
     <a href="?format={{ profile.slug }}" {% if show == "banned" %}aria-current="true"{% endif %}>Banned</a>
