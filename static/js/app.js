@@ -899,7 +899,7 @@
       if (k === "c") return COLOR_WORDS[v] + " cards";
       if (k === "gc") return "Game Changers";
       const head = el.querySelector("b") && k === "p" ? el.querySelector("b") : el.querySelector("span") || el;
-      const text = [...head.childNodes].filter(n => n.nodeType === 3 || !n.classList.contains("jfind")).map(n => n.textContent).join("");
+      const text = [...head.childNodes].filter(n => n.nodeType === 3 || !n.matches(".jfind, .ti")).map(n => n.textContent).join("");
       return text.trim().slice(0, 60) || v;
     };
     if (hlBar) $("[data-hl-clear]", hlBar).addEventListener("click", () => { pinned = null; show(null); });
