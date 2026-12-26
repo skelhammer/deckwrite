@@ -251,7 +251,7 @@ class CollectionPageTests(DeckTestBase):
         self.assertContains(response, "conic-gradient(")
         filtered = self.client.get(reverse("collection:list"), {"location": "Box"})
         self.assertEqual(filtered.context["binders"], [])  # a filtered view drops the binder tiles
-        self.assertContains(filtered, "Whole collection")
+        self.assertContains(filtered, 'class="crumbs"')
         grid = self.client.get(reverse("collection:list"), {"view": "grid"})
         self.assertContains(grid, 'class="cardgrid"')
         self.assertContains(grid, 'class="ptag pt-mid foil"')
