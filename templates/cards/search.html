@@ -3,12 +3,12 @@
 {% block title %}Cards{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-{% head "Cards" %}<a class="btn" href="{% url 'cards:sets' %}">Sets</a><a class="btn" href="{% url 'cards:banned' %}">Ban list</a>{% endhead %}
+{% head "Cards" %}<a class="btn" href="{% url 'cards:sets' %}">{% icon "sets" %}Sets</a><a class="btn" href="{% url 'cards:banned' %}">{% icon "ban" %}Ban list</a>{% endhead %}
 <form method="get" class="csearch" id="cardSearch" role="search" data-livesearch="#cardResults">
   <div class="csbar">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="Card name" aria-label="Card name">
-    <button class="btn csfilter" type="button" data-csfilter aria-expanded="false" aria-controls="cardFilters">Filters</button>
-    <button class="btn primary" type="submit">Search</button>
+    <button class="btn csfilter" type="button" data-csfilter aria-expanded="false" aria-controls="cardFilters">{% icon "filter" %}Filters</button>
+    <button class="btn primary" type="submit">{% icon "search" %}Search</button>
   </div>
   <div class="csfields" id="cardFilters" aria-label="Filters">
     <label>{{ form.deck.label }}{{ form.deck }}</label>
@@ -41,7 +41,7 @@
       <label class="check">{{ form.arena }} {{ form.arena.label }}</label>
       <label class="check">{{ form.paper }} {{ form.paper.label }}</label>
     </details>
-    <a class="btn sm" href="{% url 'cards:search' %}">Clear all</a>
+    <a class="btn sm" href="{% url 'cards:search' %}">{% icon "x" %}Clear all</a>
   </div>
   {% if form.not_in.value %}<input type="hidden" name="not_in" value="{{ form.not_in.value }}">{% endif %}
   <input type="hidden" name="view" value="{{ view }}">
@@ -75,7 +75,7 @@
     <tr>
       <td>{% url 'cards:detail' card.pk as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/" data-name="{{ card.name }}"{% if card.default_printing.images %} data-img="{% card_img card.default_printing 'normal' 0 %}"{% endif %}>{{ card.name }}</a>{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}</td>
       <td class="cost">{{ card.mana_cost|mana }}</td>
-      <td class="hide-sm">{{ card.type_line }}</td>
+      <td class="hide-sm">{{ card.type_line|typeicon }}{{ card.type_line }}</td>
       <td class="num">{{ card.cheapest|usd }}</td>
     </tr>
   {% endfor %}

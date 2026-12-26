@@ -3,7 +3,7 @@
 {% block title %}Decks{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-{% head "Decks" %}<a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a>{% endhead %}
+{% head "Decks" %}<a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a>{% endhead %}
 {% include "decks/_dtabs.html" with at="mine" %}
 {% if short %}
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>
@@ -38,7 +38,7 @@
         {% if r.missing %}<a class="chip warn" href="{{ open }}?group=own">{{ r.missing }} not owned</a>{% endif %}
         {% if r.warnings %}<a class="chip warn" href="{{ open }}#info">{{ r.warnings }} short</a>{% endif %}
       </p>{% endif %}
-      <p class="hgo"><a class="btn sm" href="{% url 'decks:plan' r.deck.pk %}">Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
+      <p class="hgo"><a class="btn sm" href="{% url 'decks:plan' r.deck.pk %}">{% icon "up" %}Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
     </div>
   </li>
   {% endfor %}
@@ -47,6 +47,6 @@
 {% endfor %}
 <p class="muted dnone">No deck matches.</p>
 {% else %}
-{% blank "No decks yet" note="Start one, paste a list, or import your ManaBox binders as decks." %}<a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn" href="{% url 'collection:import' %}">Import</a>{% endblank %}
+{% blank "No decks yet" note="Start one, paste a list, or import your ManaBox binders as decks." %}<a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a> <a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn" href="{% url 'collection:import' %}">{% icon "import" %}Import</a>{% endblank %}
 {% endif %}
 {% endblock %}

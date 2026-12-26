@@ -16,7 +16,7 @@
   {% if not deck.on_arena %}<label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}</label>
   <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}</label>{% endif %}
   <label>{{ form.target_bracket.label }} {{ form.target_bracket }}</label>
-  <button class="btn primary" type="submit">Update plan</button>
+  <button class="btn primary" type="submit">{% icon "sync" %}Update plan</button>
   {% if not deck.target_bracket %}<small class="muted">No bracket set, so this plans for bracket 3.</small>{% endif %}
 </form>
 {% if theme_ideas %}<div class="planthemes"><span class="note">Themes played with {% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
@@ -48,8 +48,8 @@
 <form method="post" id="planform" action="{% url 'decks:plan_apply' deck.pk %}" data-plan>{% csrf_token %}
   <div class="planbar">
     <span data-plan-total>{% if deck.on_arena %}{{ buys|length }} to craft{% else %}{{ buys|length }} to buy, about ${{ plan.spent|floatformat:2 }}{% endif %}</span>
-    <button class="btn primary" name="do" value="wish">Put the buys on a wish list</button>
-    <button class="btn" name="do" value="swap" title="Changes the deck now; the old list stays in History">Make the swaps in the deck</button>
+    <button class="btn primary" name="do" value="wish">{% icon "heart" %}Put the buys on a wish list</button>
+    <button class="btn" name="do" value="swap" title="Changes the deck now; the old list stays in History">{% icon "swap" %}Make the swaps in the deck</button>
   </div>
 </form>
 <ul class="swaps plan">

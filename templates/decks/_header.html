@@ -26,20 +26,20 @@
       <div class="actions">
         {% if inpage %}<button class="btn lockbtn" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><span data-lock-text>Unlock</span></button>{% else %}<a class="btn" href="{% url 'decks:view' deck.pk %}" data-unlock="{{ deck.pk }}" title="Unlock to edit the deck's cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Unlock</a>{% endif %}
         <details class="more">
-          <summary class="btn" aria-label="More">More</summary>
+          <summary class="btn" aria-label="More">{% icon "more" %}More</summary>
           <div class="morelist">
-            <a href="{% url 'decks:edit' deck.pk %}">Edit cards</a>
-            <button type="button" data-copy="#deckText" data-copied="Deck list copied">Copy list</button>
-            {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button type="submit" title="Make the deck match the cards your collection has in it">Update from collection</button></form>{% endif %}
+            <a href="{% url 'decks:edit' deck.pk %}">{% icon "edit" %}Edit cards</a>
+            <button type="button" data-copy="#deckText" data-copied="Deck list copied">{% icon "copy" %}Copy list</button>
+            {% if deck.source_binder %}<form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ deck.source_binder }}"><button type="submit" title="Make the deck match the cards your collection has in it">{% icon "sync" %}Update from collection</button></form>{% endif %}
             <hr>
-            <a href="{% url 'decks:history' deck.pk %}">History</a>
-            <a href="{% url 'decks:compare' %}?a={{ deck.pk }}">Compare with another deck</a>
+            <a href="{% url 'decks:history' deck.pk %}">{% icon "history" %}History</a>
+            <a href="{% url 'decks:compare' %}?a={{ deck.pk }}">{% icon "compare" %}Compare with another deck</a>
             <hr>
-            <a href="{% url 'cards:search' %}?{{ find_query }}">Find cards for this deck</a>
-            <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button type="submit">Put the cards I'm missing on a wish list</button></form>
-            {% if not deck.on_arena %}<a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value history</a>{% endif %}
-            <a href="{% url 'decks:export' deck.pk 'txt' %}">Download list (.txt)</a>
-            <a href="{% url 'decks:export' deck.pk 'csv' %}">Download spreadsheet (.csv)</a>
+            <a href="{% url 'cards:search' %}?{{ find_query }}">{% icon "search" %}Find cards for this deck</a>
+            <form method="post" action="{% url 'collection:wishlist_from_deck' deck.pk %}">{% csrf_token %}<button type="submit">{% icon "heart" %}Put the cards I'm missing on a wish list</button></form>
+            {% if not deck.on_arena %}<a href="{% url 'collection:value' %}?deck={{ deck.pk }}">{% icon "chart" %}Value history</a>{% endif %}
+            <a href="{% url 'decks:export' deck.pk 'txt' %}">{% icon "export" %}Download list (.txt)</a>
+            <a href="{% url 'decks:export' deck.pk 'csv' %}">{% icon "export" %}Download spreadsheet (.csv)</a>
           </div>
         </details>
       </div>

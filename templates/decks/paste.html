@@ -17,8 +17,8 @@
       <label>{{ form.platform.label }}{{ form.platform }}</label>
       <label>{{ form.deck.label }}{{ form.deck }}{% for e in form.deck.errors %}<span class="error">{{ e }}</span>{% endfor %}</label>
       <div class="row">
-        <button class="btn" type="submit" name="action" value="preview">Check list</button>
-        <button class="btn primary" type="submit" name="action" value="save">Save deck</button>
+        <button class="btn" type="submit" name="action" value="preview">{% icon "check" %}Check list</button>
+        <button class="btn primary" type="submit" name="action" value="save">{% icon "save" %}Save deck</button>
       </div>
     </div>
   </div>

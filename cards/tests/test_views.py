@@ -1,9 +1,11 @@
+from django.test import SimpleTestCase
 from unittest import mock
 
 import httpx
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
+from cards.templatetags.mtg import mana, rules, typeicon
 from cards import images
 from cards.models import Card, SyncLog
 from cards.scryfall import ScryfallClient
@@ -173,3 +175,15 @@ class ImageCacheTests(LoadedTestCase):
         printing = Card.objects.get(name="Test Bolt").default_printing
         self.assertEqual(self.client.get(reverse("cards:image", args=[printing.pk, "huge", 0])).status_code, 404)
         self.assertEqual(self.client.get(reverse("cards:image", args=[printing.pk, "small", 3])).status_code, 404)
+
+
+class SymbolTests(SimpleTestCase):
+    def test_symbols_use_the_magic_font_and_stay_escaped(self):
+        self.assertIn("&#xe61a;", mana("{T}: Add {G}"))
+        self.assertIn("&#xe618;", mana("{G/P}"))
+        self.assertIn("ZZ</i>", mana("{ZZ}"))  # not in the font: the letters
+        self.assertNotIn("<script", mana("{<script>}<script>"))
+        self.assertIn("+1 loyalty", rules("+1: Draw a card."))
+        self.assertEqual(rules("I, II — Draw.").count("Chapter"), 2)
+        self.assertIn("e61f", typeicon("Legendary Artifact Creature — Golem"))
+        self.assertEqual(typeicon("Ramp"), "")

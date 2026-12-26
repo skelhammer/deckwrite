@@ -11,7 +11,7 @@
       {% if running %}<div id="sync-status" class="status is-running" aria-live="polite"><span class="spinner" aria-hidden="true"></span> {{ running.message|default:"Starting" }}</div>{% endif %}
       {% if not running and logs.0.status == "failed" %}<p class="error">The last sync didn't finish: {{ logs.0.message }}</p>{% endif %}
     </div>
-    {% if user.is_staff %}<form method="post" action="{% url 'cards:sync' %}" id="syncform">{% csrf_token %}<button class="btn primary" type="submit" {% if running %}disabled{% endif %}>Sync card data</button></form>{% endif %}
+    {% if user.is_staff %}<form method="post" action="{% url 'cards:sync' %}" id="syncform">{% csrf_token %}<button class="btn primary" type="submit" {% if running %}disabled{% endif %}>{% icon "sync" %}Sync card data</button></form>{% endif %}
   </div>
   <div class="row-item nums">
     <span><b>{{ card_count }}</b> cards</span><span><b>{{ printing_count }}</b> versions</span><span><b>{{ tagging_count }}</b> tags</span>
@@ -32,13 +32,13 @@
       <p class="note">Everything in the app is backed up each time you sync, and before a collection is deleted.</p>
       {% if backup_error %}<p class="error">The last backup didn't work: {{ backup_error }}</p>{% endif %}
     </div>
-    <form method="post" action="{% url 'cards:backup' %}">{% csrf_token %}<button class="btn" type="submit">Back up now</button></form>
+    <form method="post" action="{% url 'cards:backup' %}">{% csrf_token %}<button class="btn" type="submit">{% icon "save" %}Back up now</button></form>
   </div>
   {% if backups %}<details class="row-more"><summary>Restore a backup ({{ backups|length }})</summary>
     <p class="note">Restoring replaces everything in the app, after backing up what you have now. If the app won't open, double-click <code>restore.cmd</code> instead.</p>
     <div class="tablewrap"><table>
       <thead><tr><th>Made</th><th>Why</th><th>Size</th><th></th></tr></thead>
-      <tbody>{% for b in backups %}<tr><td class="when">{{ b.made_at|date:"M j, Y g:i A" }}</td><td>{{ b.label }}</td><td>{{ b.size|filesizeformat }}</td><td><details class="restore"><summary>Restore…</summary><form method="post" action="{% url 'cards:backup_restore' %}" class="stack">{% csrf_token %}<input type="hidden" name="backup" value="{{ b.path.name }}"><label>Type RESTORE to confirm (takes about 15 seconds)<input type="text" name="confirm" autocomplete="off" required></label><button class="btn danger" type="submit">Restore</button></form></details></td></tr>{% endfor %}</tbody>
+      <tbody>{% for b in backups %}<tr><td class="when">{{ b.made_at|date:"M j, Y g:i A" }}</td><td>{{ b.label }}</td><td>{{ b.size|filesizeformat }}</td><td><details class="restore"><summary>Restore…</summary><form method="post" action="{% url 'cards:backup_restore' %}" class="stack">{% csrf_token %}<input type="hidden" name="backup" value="{{ b.path.name }}"><label>Type RESTORE to confirm (takes about 15 seconds)<input type="text" name="confirm" autocomplete="off" required></label><button class="btn danger" type="submit">{% icon "undo" %}Restore</button></form></details></td></tr>{% endfor %}</tbody>
     </table></div>
     <p class="muted small">Kept in <code>{{ backup_dir }}</code></p>
   </details>{% endif %}
@@ -46,9 +46,9 @@
 {% endif %}
 
 {% rows "You" %}
-  {% row "Look" note="Light or dark." %}<button class="btn" type="button" data-theme-toggle>Switch</button>{% endrow %}
+  {% row "Look" note="Light or dark." %}<button class="btn" type="button" data-theme-toggle>{% icon "look" %}Switch</button>{% endrow %}
   <div class="row-item"><div><b>Players and password</b><p class="note">Change your password{% if user.is_staff %}, or add someone with their own collection and decks{% endif %}.</p></div><a class="btn" href="{% url 'players' %}">Open</a></div>
-  {% row "Export your collection" note="A CSV file that ManaBox and this app can read." %}<a class="btn" href="{% url 'collection:export' %}">Export CSV</a>{% endrow %}
+  {% row "Export your collection" note="A CSV file that ManaBox and this app can read." %}<a class="btn" href="{% url 'collection:export' %}">{% icon "export" %}Export CSV</a>{% endrow %}
 {% endrows %}
 
 {% rows "Under the hood" %}
@@ -56,7 +56,7 @@
 {% endrows %}
 
 {% rows "Start over" %}
-  {% row "Delete my collection" note="Every card in it, and your decks too if you want. You're asked to confirm first." %}<a class="btn danger" href="{% url 'collection:reset' %}">Delete…</a>{% endrow %}
+  {% row "Delete my collection" note="Every card in it, and your decks too if you want. You're asked to confirm first." %}<a class="btn danger" href="{% url 'collection:reset' %}">{% icon "trash" %}Delete…</a>{% endrow %}
 {% endrows %}
 {% endblock %}
 

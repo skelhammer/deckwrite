@@ -4,7 +4,7 @@
 {% url 'cards:settings' as back %}{% head "Delete my collection" back=back back_label="Settings" %}{% endhead %}
 {% box %}
   <p>This deletes <strong>all {{ counts.cards }} cards</strong> in your paper collection and your import history, so the next import starts from scratch. The whole app is backed up first, but going back to that backup also undoes everything done since.</p>
-  <p><a class="btn" href="{% url 'collection:export' %}">Export a backup CSV first</a></p>
+  <p><a class="btn" href="{% url 'collection:export' %}">{% icon "export" %}Export a backup CSV first</a></p>
   <form method="post" class="stack">{% csrf_token %}
     {% if counts.decks %}<label class="check"><input type="checkbox" name="decks" value="1"> Also delete my {{ counts.decks }} deck{{ counts.decks|pluralize }}, with their notes and history</label>{% endif %}
     {% if counts.wishlists %}<label class="check"><input type="checkbox" name="wishlists" value="1"> Also delete my {{ counts.wishlists }} wish list{{ counts.wishlists|pluralize }}</label>{% endif %}
@@ -12,7 +12,7 @@
     <p class="muted small">Decks you keep still have their lists; their cards show as not owned until you import again.</p>
     {% if backup_failed %}<label class="check"><input type="checkbox" name="no_backup" value="1"> Delete without a backup</label>{% endif %}
     <label>Type DELETE to confirm<input type="text" name="confirm" autocomplete="off" required></label>
-    <div><button class="btn danger" type="submit">Delete my collection</button></div>
+    <div><button class="btn danger" type="submit">{% icon "trash" %}Delete my collection</button></div>
   </form>
 {% endbox %}
 {% endblock %}

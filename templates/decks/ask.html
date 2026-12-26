@@ -15,7 +15,7 @@
   <div class="row askrow">
     {% if backends|length > 1 %}<label class="askvia">Answer with <select name="backend">{% for key, label in backends %}<option value="{{ key }}">{{ label }}</option>{% endfor %}</select></label>
     {% else %}<input type="hidden" name="backend" value="{{ backends.0.0 }}"><span class="note">Answered by {{ backends.0.1 }}</span>{% endif %}
-    <button class="btn primary" type="submit" {% if pending %}disabled{% endif %}>{% if pending %}Thinking…{% else %}Ask{% endif %}</button>
+    <button class="btn primary" type="submit" {% if pending %}disabled{% endif %}>{% if pending %}Thinking…{% else %}{% icon "ask" %}Ask{% endif %}</button>
   </div>
   {% if not questions %}<div class="asktry">{% for s in suggestions %}<button type="button" class="chip" data-fill="{{ s }}">{{ s }}</button>{% endfor %}</div>{% endif %}
 </form>

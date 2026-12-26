@@ -15,11 +15,12 @@ from collection.arena import owned_on_arena
 from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
+from .icons import ICONS
 from . import backups, images
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
-from .templatetags.mtg import card_img
+from .templatetags.mtg import TYPE_GLYPH, card_img
 
 PAGE_SIZE = 60
 
@@ -422,4 +423,4 @@ def search_forget(request, pk):
 def building_blocks(request):
     """Every piece the pages are made of (cards/templatetags/ui.py), shown with its code."""
     printings = Printing.objects.exclude(images=[]).filter(price_retail__gt=0, card__default_printing=F("pk")).select_related("card").order_by("card__edhrec_rank")
-    return render(request, "ui/blocks.html", {"printings": list(printings[:4])})
+    return render(request, "ui/blocks.html", {"printings": list(printings[:4]), "icons": ICONS, "sampletext": "+1: Draw a card.\n−3: Destroy target creature.\nI, II — Create a Food token.", "types": TYPE_GLYPH})

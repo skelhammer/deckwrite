@@ -6,7 +6,7 @@
 <header class="arthero t-{{ tint }}">
   {% if printing.images %}{% card_img printing "art_crop" 0 as art %}<img src="{{ art }}" alt="" class="arthero-bg"><img src="{{ art }}" alt="" class="arthero-img">{% endif %}
   <div class="arthero-text">
-    <div><h1>{{ card.name }}</h1><p>{{ card.type_line }}</p></div>
+    <div><h1>{{ card.name }}</h1><p>{{ card.type_line|typeicon }}{{ card.type_line }}</p></div>
     <div class="arthero-side"><span class="cost">{{ card.mana_cost|mana }}</span>{% if card.power or card.toughness %}<b>{{ card.power }}/{{ card.toughness }}</b>{% elif card.loyalty %}<b>◈ {{ card.loyalty }}</b>{% endif %}</div>
   </div>
 </header>
@@ -32,7 +32,7 @@
         <label>Condition{{ add_form.condition }}</label>
         <label>Finish{{ add_form.finish }}</label>
         <label>Binder or box{{ add_form.location }}</label>
-        <button class="btn primary" type="submit">Add</button>
+        <button class="btn primary" type="submit">{% icon "plus" %}Add</button>
       </form>
     </details>
     {% endif %}
@@ -44,7 +44,7 @@
         <datalist id="wishlist-names">{% for n in wishlist_names %}<option value="{{ n }}">{% endfor %}</datalist>
         <label>Quantity<input type="number" name="quantity" value="1" min="1" max="99"></label>
         <label class="check"><input type="checkbox" name="foil"> Foil</label>
-        <button class="btn primary" type="submit">Add</button>
+        <button class="btn primary" type="submit">{% icon "plus" %}Add</button>
       </form>
     </details>{% endif %}
   </section>

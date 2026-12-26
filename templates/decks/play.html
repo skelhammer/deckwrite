@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load mtg %}
 {% load static %}
 {% block title %}Play {{ deck.name }}{% endblock %}
 {% block main_class %}page wide{% endblock %}
@@ -20,12 +20,12 @@
     </div>
     <div class="pacts">
       <button class="btn primary" type="button" data-act="next" title="Untap everything and draw a card (N)">Next turn</button>
-      <button class="btn" type="button" data-act="draw" title="Draw a card (D)">Draw</button>
-      <button class="btn" type="button" data-act="untap" title="Untap everything (U)">Untap all</button>
-      <button class="btn" type="button" data-act="mulligan" title="Shuffle your hand back and draw 7; then put one card on the bottom per mulligan">Mulligan</button>
-      <button class="btn" type="button" data-act="shuffle">Shuffle library</button>
+      <button class="btn" type="button" data-act="draw" title="Draw a card (D)">{% icon "card" %}Draw</button>
+      <button class="btn" type="button" data-act="untap" title="Untap everything (U)">{{ "untap"|typeicon }}Untap all</button>
+      <button class="btn" type="button" data-act="mulligan" title="Shuffle your hand back and draw 7; then put one card on the bottom per mulligan">{% icon "sync" %}Mulligan</button>
+      <button class="btn" type="button" data-act="shuffle">{% icon "shuffle" %}Shuffle library</button>
       {% if play_tokens %}<select data-token aria-label="Make a token"><option value="">Make a token…</option>{% for t in play_tokens %}<option value="{{ forloop.counter0 }}">{{ t.n }}</option>{% endfor %}</select>{% endif %}
-      <button class="btn" type="button" data-act="new">New game</button>
+      <button class="btn" type="button" data-act="new">{% icon "play" %}New game</button>
     </div>
     <p class="pnote" data-note></p>
   </header>

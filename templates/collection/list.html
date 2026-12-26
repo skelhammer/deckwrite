@@ -7,13 +7,13 @@
 <div class="pagehead">
   <h1>{% if binder %}{% if binder == "-" %}No binder{% elif binder_deck %}{{ binder_deck.name }} <span class="kindchip">deck</span>{% else %}{{ binder }}{% endif %}{% else %}Collection{% endif %}</h1>
   <div class="actions">
-    <a class="btn" href="{% url 'collection:export' %}{% if binder %}?binder={{ binder|urlencode }}{% endif %}" title="A CSV ManaBox and this app can import">Export CSV</a>
+    <a class="btn" href="{% url 'collection:export' %}{% if binder %}?binder={{ binder|urlencode }}{% endif %}" title="A CSV ManaBox and this app can import">{% icon "export" %}Export CSV</a>
     {% if not binder %}
-    {% popup "+ New binder" %}<form method="post" action="{% url 'collection:binder_new' %}">{% csrf_token %}
+    {% popup "New binder" icon="plus" %}<form method="post" action="{% url 'collection:binder_new' %}">{% csrf_token %}
         <label>Binder name<input type="text" name="name" required maxlength="100" placeholder="e.g. Trade binder" autocomplete="off"></label>
         <button class="btn primary" type="submit">Create</button></form>{% endpopup %}
     {% endif %}
-    <a class="btn primary" href="{% url 'collection:import' %}">Import from ManaBox</a>
+    <a class="btn primary" href="{% url 'collection:import' %}">{% icon "import" %}Import from ManaBox</a>
   </div>
 </div>
 {% if binder %}<a class="back" href="{% url 'collection:list' %}">‹ Whole collection</a>
@@ -23,8 +23,8 @@
 <form method="get" class="csearch" id="collSearch" role="search" data-livesearch="#collResults">
   <div class="csbar">
     <input type="search" name="q" value="{{ form.q.value|default:'' }}" placeholder="{% if binder_deck %}Find in this deck{% elif binder %}Find in this binder{% else %}Find a card you own{% endif %}" aria-label="Card name">
-    <button class="btn csfilter" type="button" data-csfilter aria-expanded="false" aria-controls="collFilters">Filters</button>
-    <button class="btn primary" type="submit">Search</button>
+    <button class="btn csfilter" type="button" data-csfilter aria-expanded="false" aria-controls="collFilters">{% icon "filter" %}Filters</button>
+    <button class="btn primary" type="submit">{% icon "search" %}Search</button>
   </div>
   <div class="csfields" id="collFilters" aria-label="Filters">
     <label>Binder or deck
@@ -65,7 +65,7 @@
       <label>Added{{ form.added }}</label>
       <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
     </details>
-    <a class="btn sm" href="{% url 'collection:list' %}{% if binder %}?location={{ binder|urlencode }}{% endif %}">Clear all</a>
+    <a class="btn sm" href="{% url 'collection:list' %}{% if binder %}?location={{ binder|urlencode }}{% endif %}">{% icon "x" %}Clear all</a>
   </div>
   <input type="hidden" name="view" value="{{ view }}">
 </form>
@@ -78,31 +78,31 @@
     <span class="muted">{% if binder_deck %}The cards in your deck <a href="{% url 'decks:view' binder_deck.pk %}"><b>{{ binder_deck.name }}</b></a>{% else %}Binder{% endif %}</span>
     <div class="actions">
       <details class="popform">
-        <summary class="btn">Rename</summary>
+        <summary class="btn">{% icon "edit" %}Rename</summary>
         <form method="post" action="{% url 'collection:binder_rename' %}" class="popbody">{% csrf_token %}
           <input type="hidden" name="binder" value="{{ binder }}">
           <label>New name<input type="text" name="name" required maxlength="100" value="{% if binder != '-' %}{{ binder }}{% endif %}" autocomplete="off"></label>
           <p class="note">{% if binder_deck %}Renames the deck too.{% else %}Renaming to another binder's name merges the two.{% endif %}</p>
-          <button class="btn primary" type="submit">Rename</button>
+          <button class="btn primary" type="submit">{% icon "edit" %}Rename</button>
         </form>
       </details>
       <details class="popform">
-        <summary class="btn">Delete</summary>
+        <summary class="btn">{% icon "trash" %}Delete</summary>
         <form method="post" action="{% url 'collection:binder_delete' %}" class="popbody" data-confirm="Delete this binder?">{% csrf_token %}
           <input type="hidden" name="binder" value="{{ binder }}">
           <label class="check"><input type="radio" name="then" value="move" checked> Move its cards to</label>
           {% include "collection/_binder_pick.html" with exclude=binder %}
           <label class="check"><input type="radio" name="then" value="remove"> Remove its cards from my collection</label>
           {% if binder_deck %}<p class="note">The deck {{ binder_deck.name }} keeps its cards.</p>{% endif %}
-          <button class="btn danger" type="submit">Delete binder</button>
+          <button class="btn danger" type="submit">{% icon "trash" %}Delete binder</button>
         </form>
       </details>
       {% if binder_deck %}
-      <form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ binder }}"><button class="btn" type="submit" title="Make the deck match this binder exactly">Resync deck</button></form>
+      <form method="post" action="{% url 'decks:from_binder' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ binder }}"><button class="btn" type="submit" title="Make the deck match this binder exactly">{% icon "sync" %}Resync deck</button></form>
       {% elif binder != "-" and shown.copies %}
       <form method="post" action="{% url 'decks:from_binder' %}" class="inlineform">{% csrf_token %}<input type="hidden" name="binder" value="{{ binder }}">
         <select name="format" aria-label="Deck format">{% for f in formats %}<option value="{{ f.pk }}" {% if f == default_format %}selected{% endif %}>{{ f.name }}</option>{% endfor %}</select>
-        <button class="btn primary" type="submit">Make a deck</button>
+        <button class="btn primary" type="submit">{% icon "deck" %}Make a deck</button>
       </form>
       {% endif %}
     </div>
@@ -112,7 +112,7 @@
     <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
     <label>Qty<input type="number" name="quantity" value="1" min="1" max="999" class="qty"></label>
     <label class="check foilcheck"><input type="checkbox" name="foil" value="1"> Foil</label>
-    <button class="btn primary" type="submit">Add</button>
+    <button class="btn primary" type="submit">{% icon "plus" %}Add</button>
   </form>
   {% if binder_deck %}<p class="note">Cards added here or moved in join the deck; cards moved out or removed leave it.</p>{% endif %}
 </section>
@@ -199,8 +199,8 @@
   <span class="bulkcount" data-bulk-count>Tick cards to move or remove them</span>
   <span class="row">
     {% include "collection/_binder_pick.html" with exclude=binder %}
-    <button class="btn primary" type="submit" name="action" value="move">Move</button>
-    <button class="btn danger" type="submit" name="action" value="remove" data-confirm="Remove the ticked cards from your collection?">Remove</button>
+    <button class="btn primary" type="submit" name="action" value="move">{% icon "swap" %}Move</button>
+    <button class="btn danger" type="submit" name="action" value="remove" data-confirm="Remove the ticked cards from your collection?">{% icon "trash" %}Remove</button>
   </span>
 </form>
 {% endif %}

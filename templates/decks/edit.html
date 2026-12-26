@@ -9,7 +9,7 @@
     <p class="muted">{{ deck.format.name }} · <b>{{ total }}</b>{% if deck.format.deck_size_exact %}/{{ deck.format.deck_size }}{% endif %} cards{% if deck.source_binder %} · <a href="{% url 'collection:list' %}?location={{ deck.source_binder|urlencode }}">its cards in your collection</a>{% endif %}</p>
   </div>
   <div class="actions">
-    <a class="btn" href="{% url 'decks:paste' %}?deck={{ deck.pk }}">Paste a list</a>
+    <a class="btn" href="{% url 'decks:paste' %}?deck={{ deck.pk }}">{% icon "paste" %}Paste a list</a>
     <a class="btn primary" href="{% url 'decks:view' deck.pk %}">Done</a>
   </div>
 </div>
@@ -19,7 +19,7 @@
   <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
   <label>Qty<input type="number" name="quantity" value="1" min="1" class="qty"></label>
   <label>Board{{ add_form.board }}</label>
-  <button class="btn primary" type="submit">Add</button>
+  <button class="btn primary" type="submit">{% icon "plus" %}Add</button>
 </form>
 
 {% if short %}

@@ -9,6 +9,7 @@ from django.urls import reverse
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
+from cards.icons import ICONS
 from cards.templatetags.mtg import card_img, price_tag
 
 register = template.Library()
@@ -16,6 +17,16 @@ register = template.Library()
 UPLOAD = mark_safe(
     '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" '
     'aria-hidden="true"><path d="M12 15V3m0 0L8 7m4-4 4 4M4 15v3a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-3"/></svg>')
+
+
+def _icon(name):
+    return format_html('<svg class="ic" viewBox="0 0 24 24" aria-hidden="true">{}</svg>', mark_safe(ICONS[name])) if name else ""
+
+
+@register.simple_tag
+def icon(name):
+    """A small line icon, before a button's words. The names are in cards/icons.py."""
+    return _icon(name)
 
 
 def _if(value, markup, *args):
@@ -63,9 +74,9 @@ def blank(content, title, note=""):
 
 
 @register.simple_block_tag
-def popup(content, label, css="", align=""):
+def popup(content, label, css="", align="", icon=""):
     """A button that opens a small form."""
-    return format_html('<details class="popform {}"><summary class="btn {}">{}</summary><div class="popbody">{}</div></details>', align, css, label, content)
+    return format_html('<details class="popform {}"><summary class="btn {}">{}{}</summary><div class="popbody">{}</div></details>', align, css, _icon(icon), label, content)
 
 
 @register.simple_tag

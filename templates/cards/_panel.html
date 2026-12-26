@@ -21,7 +21,7 @@
     {% for face in faces %}
     <section class="mface">
       {% if faces|length > 1 %}<div class="fhead"><b>{{ face.name }}</b><span class="cost">{{ face.mana_cost|mana }}</span></div>{% endif %}
-      <div class="mtype">{{ face.type_line }}</div>
+      <div class="mtype">{{ face.type_line|typeicon }}{{ face.type_line }}</div>
       <div class="otext">{{ face.oracle_text|rules|default:'<p class="rem">(no rules text)</p>' }}</div>
       {% if face.power or face.toughness or face.loyalty %}<div class="mstat">{% if face.power or face.toughness %}<span title="Power / toughness">{{ face.power }}/{{ face.toughness }}</span>{% endif %}{% if face.loyalty %}<span title="Starting loyalty">◈ {{ face.loyalty }}</span>{% endif %}</div>{% endif %}
     </section>

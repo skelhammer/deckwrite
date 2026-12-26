@@ -73,7 +73,7 @@
 
   <div class="dset-save"><span data-dirty hidden>Unsaved changes</span>
     <a class="btn" href="{% if deck %}{% url 'decks:view' deck.pk %}{% else %}{% url 'decks:list' %}{% endif %}">Cancel</a>
-    <button class="btn primary" type="submit">{% if deck %}Save{% else %}Create deck{% endif %}</button></div>
+    <button class="btn primary" type="submit">{% icon "save" %}{% if deck %}Save{% else %}Create deck{% endif %}</button></div>
 </form>
-{% if deck %}<section class="box dset-danger"><div><h2>Delete this deck</h2><p class="note">Your collection stays as it is. You'll be asked to confirm.</p></div><a class="btn danger" href="{% url 'decks:delete' deck.pk %}">Delete deck</a></section>{% endif %}
+{% if deck %}<section class="box dset-danger"><div><h2>Delete this deck</h2><p class="note">Your collection stays as it is. You'll be asked to confirm.</p></div><a class="btn danger" href="{% url 'decks:delete' deck.pk %}">{% icon "trash" %}Delete deck</a></section>{% endif %}
 {% endblock %}

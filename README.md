@@ -112,4 +112,4 @@ This project is unofficial Fan Content permitted under the Wizards of the Coast 
 
 ## License
 
-[MIT](LICENSE). Card data, prices and images belong to their providers and are not covered by this license.
+[MIT](LICENSE). Card data, prices and images belong to their providers and are not covered by this license. Mana and card type symbols use the [Mana font](https://github.com/andrewgioia/mana) (SIL OFL, see `static/fonts/LICENSE-mana.txt`); the symbols are © Wizards of the Coast.

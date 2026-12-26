@@ -6,12 +6,12 @@
 {% head "Collection" %}{% endhead %}
 {% include "collection/_tabs.html" with tab="arena" %}
 {% if totals.cards %}
-{% head "MTG Arena" level=2 %}{% popup "Update from a file" css="primary" %}<form method="post" action="{% url 'collection:arena_import' %}" enctype="multipart/form-data" class="dropform" data-dropform>{% csrf_token %}{% dropfile "Drop your Arena collection here" note="A CSV with a Name and a Count column, from an Arena collection exporter." %}</form><p class="note">Replaces the Arena cards here. Paper cards aren't touched.</p>{% endpopup %}{% endhead %}
+{% head "MTG Arena" level=2 %}{% popup "Update from a file" css="primary" icon="import" %}<form method="post" action="{% url 'collection:arena_import' %}" enctype="multipart/form-data" class="dropform" data-dropform>{% csrf_token %}{% dropfile "Drop your Arena collection here" note="A CSV with a Name and a Count column, from an Arena collection exporter." %}</form><p class="note">Replaces the Arena cards here. Paper cards aren't touched.</p>{% endpopup %}{% endhead %}
 <p class="note">{{ totals.cards }} different cards · {{ totals.copies }} copies{% if updated %} · imported {{ updated|date:"M j, Y" }}{% endif %}{% if arena_decks %} · Decks: {% for d in arena_decks %}<a href="{% url 'decks:view' d.pk %}">{{ d.name }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</p>
 <form method="get" class="bar">
   <input type="search" name="q" value="{{ q }}" placeholder="Find a card" aria-label="Find a card">
   <select name="rarity" aria-label="Rarity" data-autosubmit><option value="">Any rarity</option>{% for r, n in by_rarity %}<option value="{{ r }}"{% if rarity == r %} selected{% endif %}>{{ r|capfirst }} ({{ n }})</option>{% endfor %}</select>
-  <button class="btn" type="submit">Find</button>{% if q or rarity %} <a href="?">Show all</a>{% endif %}
+  <button class="btn" type="submit">{% icon "search" %}Find</button>{% if q or rarity %} <a href="?">Show all</a>{% endif %}
 </form>
 {% if page.object_list %}
 <ul class="cardgrid">{% for a in page %}{% cardpic a.card qty=a.count %}{{ a.card.name }}{% endcardpic %}{% endfor %}</ul>

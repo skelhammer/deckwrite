@@ -8,7 +8,7 @@
   <div class="ecpic">
     {% card_img original.printing "normal" 0 as src %}
     {% if src %}<img src="{{ src }}" alt="{{ card.name }}" width="244" height="340" data-version-img>{% endif %}
-    {% if printings|length > 1 %}<button class="btn" type="button" data-version-toggle aria-haspopup="dialog" aria-controls="versionPick">Change version</button>{% endif %}
+    {% if printings|length > 1 %}<button class="btn" type="button" data-version-toggle aria-haspopup="dialog" aria-controls="versionPick">{% icon "image" %}Change version</button>{% endif %}
   </div>
   <div>
     <p class="muted"><span data-version-label>{{ original.printing.set_name }} ({{ original.printing.set_code|upper }} #{{ original.printing.collector_number }})</span> · {{ original.printing|price_for:original.finish|usd }} each</p>

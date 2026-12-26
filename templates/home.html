@@ -11,7 +11,7 @@
 <div class="pagehead hometop">
   <h1>Your decks</h1>
   <form class="homefind" action="{% url 'cards:search' %}" method="get" role="search"><input type="search" name="q" placeholder="Find any card" aria-label="Find any card"></form>
-  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a></div>
+  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a></div>
 </div>
 
 <div class="homecols">
@@ -32,14 +32,14 @@
             {% if d.check and not d.check.legal %}<a class="chip bad" href="{{ open }}#info">Not legal yet</a>{% endif %}
             {% if d.deck.on_arena %}{% if d.wildcards.total %}<a class="chip warn" href="{{ open }}#info">{{ d.wildcards.total }} to craft</a>{% endif %}{% elif d.missing %}<a class="chip warn" href="{{ open }}?group=own">{{ d.missing }} not owned</a>{% endif %}
           </p>{% endif %}
-          <p class="hgo"><a class="btn sm{% if forloop.first %} primary{% endif %}" href="{% url 'decks:plan' d.deck.pk %}">Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
+          <p class="hgo"><a class="btn sm{% if forloop.first %} primary{% endif %}" href="{% url 'decks:plan' d.deck.pk %}">{% icon "up" %}Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
         </div>
       </li>
       {% endfor %}
     </ul>
     {% if deck_count > decks|length %}<p><a href="{% url 'decks:list' %}">All {{ deck_count }} decks</a></p>{% endif %}
     {% else %}
-    {% blank "No decks yet" note="Import your ManaBox collection to bring in your binders as decks, paste a list, or start a new one." %}<a class="btn primary" href="{% url 'collection:import' %}">Import</a> <a class="btn" href="{% url 'decks:paste' %}">Paste a list</a>{% endblank %}
+    {% blank "No decks yet" note="Import your ManaBox collection to bring in your binders as decks, paste a list, or start a new one." %}<a class="btn primary" href="{% url 'collection:import' %}">{% icon "import" %}Import</a> <a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a>{% endblank %}
     {% endif %}
   </section>
 
@@ -52,10 +52,10 @@
         <span class="note">{{ owned_count }} card{{ owned_count|pluralize }}{% if change and change.amount %} · <span class="{% if change.amount > 0 %}up{% else %}down{% endif %}">{% if change.amount > 0 %}+{% else %}−{% endif %}{{ change.amount|absval|usd }}</span> since {{ change.since|date:"M j" }}{% endif %}</span>
         {% if chart %}<svg viewBox="0 0 {{ chart.w }} {{ chart.h }}" preserveAspectRatio="none" aria-hidden="true"><path d="{{ chart.path }}"/></svg>{% endif %}
       </a>
-      <p class="hgo"><a class="btn sm" href="{% url 'collection:import' %}">Import</a> <a class="btn sm" href="{% url 'collection:list' %}">Browse</a></p>
+      <p class="hgo"><a class="btn sm" href="{% url 'collection:import' %}">{% icon "import" %}Import</a> <a class="btn sm" href="{% url 'collection:list' %}">{% icon "deck" %}Browse</a></p>
       {% else %}
       <p class="note">Nothing here yet. Upload a ManaBox export to know what you own.</p>
-      <p class="hgo"><a class="btn sm primary" href="{% url 'collection:import' %}">Import from ManaBox</a></p>
+      <p class="hgo"><a class="btn sm primary" href="{% url 'collection:import' %}">{% icon "import" %}Import from ManaBox</a></p>
       {% endif %}
     </section>
     {% if pending or short or alerts %}

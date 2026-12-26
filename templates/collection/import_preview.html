@@ -110,7 +110,7 @@
 
   <div class="actionbar">
     <button class="btn" type="submit" name="action" value="preview">Update preview</button>
-    <button class="btn primary" type="submit" name="action" value="apply">Import</button>
+    <button class="btn primary" type="submit" name="action" value="apply">{% icon "import" %}Import</button>
   </div>
 </form>
 <form method="post" action="{% url 'collection:import_cancel' batch.pk %}" class="cancel">{% csrf_token %}<button class="linklike" type="submit">Cancel this import</button></form>

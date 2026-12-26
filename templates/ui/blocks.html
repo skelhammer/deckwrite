@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load mtg %}
 {% block title %}Building blocks{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
@@ -23,7 +23,8 @@
 <section><h2 class="fmt-title">Buttons, chips and badges</h2>
 <div class="box"><p class="row"><button class="btn primary" type="button">Main</button><button class="btn" type="button">Normal</button><button class="btn danger" type="button">Danger</button><button class="btn sm" type="button">Small</button><button class="linkbtn" type="button">Link</button>{% popup "Opens a form" align="left" %}<label>Name<input type="text"></label><button class="btn primary" type="button">Save</button>{% endpopup %}</p>
 <p class="row"><a class="chip" href="#">Chip</a><span class="chip ok">good</span><span class="chip warn">careful</span><span class="chip bad">problem</span><span class="badge">badge</span></p></div>
-<pre class="pre">{% filter force_escape %}{% verbatim %}{% popup "Rename" css="primary" align="left" %}form{% endpopup %}{% endverbatim %}{% endfilter %}</pre></section>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% popup "Rename" css="primary" align="left" icon="edit" %}form{% endpopup %}
+<button class="btn">{% icon "plus" %}Add</button>{% endverbatim %}{% endfilter %}</pre></section>
 
 <section><h2 class="fmt-title">Box</h2>
 {% box "A title" note="What it is about." %}<p>Anything.</p>{% endbox %}
@@ -62,4 +63,10 @@
 {% banner "A deck's own page" note="Commander · 100 cards" art=printings.0 %}<div class="actions"><button class="btn primary" type="button">Copy to my decks</button></div>{% endbanner %}
 <pre class="pre">{% filter force_escape %}{% verbatim %}{% banner "Name" note="…" art=printing back=url back_label="Decks" %}…{% endbanner %}{% endverbatim %}{% endfilter %}</pre></section>
 </div>
+<section><h2 class="lbl">Icons</h2>
+<div class="box"><ul class="iconlist">{% for name in icons %}<li>{% icon name %}{{ name }}</li>{% endfor %}</ul></div>
+<div class="box"><p>{{ "{W}{U}{B}{R}{G}{C}{0}{1}{2}{10}{X}{T}{Q}{S}{E}{W/U}{B/G}{2/R}{G/P}{R/G/P}"|mana }}</p>
+<div class="otext">{{ sampletext|rules }}</div>
+<ul class="iconlist">{% for t in types %}<li>{{ t|typeicon }}{{ t }}</li>{% endfor %}</ul></div>
+<pre class="pre">{% filter force_escape %}{% verbatim %}{% icon "plus" %}  {{ card.mana_cost|mana }}  {{ "Creature"|typeicon }}  {{ "W"|pip }}{% endverbatim %}{% endfilter %}</pre></section>
 {% endblock %}

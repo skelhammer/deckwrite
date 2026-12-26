@@ -1,3 +1,4 @@
+@font-face { font-family: Mana; src: url("../fonts/mana.woff2") format("woff2"); font-display: block; }
 /* MTG Deck Builder: one responsive stylesheet. Dark by default, light on request (data-theme on <html>). */
 :root {
   --art-at: 50% 0; /* cropped art starts at the top, so heads stay in */
@@ -76,8 +77,7 @@ code { font-family: var(--mono); font-size: .88em; background: var(--code-bg); b
 }
 .brand { display: flex; align-items: center; gap: 10px; color: var(--text); font: 600 var(--f-lg)/1 var(--sans); letter-spacing: -.2px; white-space: nowrap; border-radius: 10px; padding: 4px 6px 4px 2px; }
 .brand:hover { text-decoration: none; }
-.logo { width: 30px; height: 30px; border-radius: 9px; background: var(--panel); box-shadow: var(--sh1); display: grid; grid-template-columns: repeat(2, 8px); gap: 3px; place-content: center; }
-.logo i { width: 8px; height: 8px; border-radius: 50%; }
+.logo { width: 32px; height: 32px; flex: none; }
 nav.tabs { display: flex; gap: 2px; margin-left: 8px; padding: 3px; border-radius: 12px; background: color-mix(in srgb, var(--panel) 60%, transparent); box-shadow: var(--sh1); }
 nav.tabs a { padding: 7px 13px; border-radius: 9px; color: var(--muted); font-weight: 500; display: flex; gap: 7px; align-items: center; transition: background var(--t), color var(--t); white-space: nowrap; }
 nav.tabs a:hover { color: var(--text); text-decoration: none; }
@@ -139,7 +139,8 @@ legend { font-size: var(--f-sm); font-weight: 600; color: var(--muted); margin-b
 .btn.ghost { background: transparent; box-shadow: none; color: var(--muted); }
 .btn.ghost:hover { color: var(--text); background: var(--bg2); }
 .btn:disabled { opacity: .55; cursor: progress; filter: none; transform: none; }
-.btn svg { width: 16px; height: 16px; }
+.btn svg { width: 16px; height: 16px; flex: none; }
+.ic { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .danger { color: var(--bad); }
 .seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); flex-wrap: wrap; }
 .seg button, .seg a { border: 0; background: none; padding: 6px 13px; min-height: 32px; border-radius: 9px; cursor: pointer; color: var(--muted); font-weight: 500; display: inline-flex; align-items: center; transition: all var(--t); }
@@ -237,7 +238,6 @@ td a:hover { color: var(--gold); text-decoration: none; }
 /* ---------- mana symbols ---------- */
 .cost, .mana { display: inline-flex; gap: 2px; align-items: center; vertical-align: -3px; }
 .pp { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 10px/1 var(--sans); font-style: normal; color: #18181b; box-shadow: inset 0 -1px 2px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.18); vertical-align: middle; margin: 0 1px; flex: none; }
-.pp.cU, .pp.cB, .pp.cR, .pp.cG { color: #fff; }
 .otext .pp, .oracle .pp { width: 15px; height: 15px; font-size: 9.5px; }
 h1 .pp, .mhead .pp { width: 19px; height: 19px; font-size: var(--f-2xs); }
 .dot-pip, .pip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
@@ -332,7 +332,7 @@ ul.plain { padding-left: 18px; margin: 4px 0; }
 .ditem { display: flex; gap: 10px; align-items: center; padding: 8px 10px; border-radius: 10px; color: var(--text); transition: background var(--t); }
 .ditem:hover { background: var(--bg2); text-decoration: none; }
 .ditem[aria-current] { background: color-mix(in srgb, var(--gold) 12%, var(--bg2)); }
-.ditem .dpips { display: flex; gap: 2px; flex: none; width: 34px; flex-wrap: wrap; }
+.ditem .dpips { display: flex; gap: 2px; flex: none; width: 49px; flex-wrap: wrap; }
 .ditem .dpips i { width: 8px; height: 8px; border-radius: 50%; }
 .ditem b { display: block; font-size: var(--f-sm); font-weight: 600; line-height: 1.3; }
 .ditem small { color: var(--faint); font-size: var(--f-xs); }
@@ -1137,8 +1137,8 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .hbars li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 10px; padding: 2px 4px; font-size: var(--f-sm); }
 .hbars li b { font-weight: 600; font-variant-numeric: tabular-nums; }
 .hbars li b small { color: var(--faint); font-weight: 500; }
-.hbars li i { position: relative; grid-column: 1 / -1; height: 7px; border-radius: 99px; background: var(--raise); overflow: hidden; }
-.hbars li i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 99px; background: var(--gold); }
+.hbars li > i { position: relative; grid-column: 1 / -1; height: 7px; border-radius: 99px; background: var(--raise); overflow: hidden; }
+.hbars li > i::after { content: ""; position: absolute; inset: 0 auto 0 0; width: var(--w); border-radius: 99px; background: var(--gold); }
 .smore summary { margin-top: 12px; color: var(--gold); font-size: var(--f-sm); cursor: pointer; }
 .smore .hbars { margin-top: 10px; }
 .box.gradebox { min-width: 0; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); }
@@ -1859,9 +1859,27 @@ button.chip { border: 0; cursor: pointer; }
   .needs { flex: none; }
 }
 @media (max-width: 720px) { :is(.sidecurve, .sidetypes, .siderar) { display: none; } }
-.sidetypes { flex: 1 1 200px; } .dvside .hbars { gap: 5px; } .dvside .hbars li { gap: 3px 10px; } .dvside .hbars li i { height: 4px; }
+.sidetypes { flex: 1 1 200px; } .dvside .hbars { gap: 5px; } .dvside .hbars li { gap: 3px 10px; } .dvside .hbars li > i { height: 4px; }
 .rarrow { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: var(--f-sm); font-variant-numeric: tabular-nums; }
 .rarrow > span { display: inline-flex; align-items: center; gap: 6px; }
 :is(.dhead-art, .tile, .hdeck, .hart, .binder, .arthero) img { transform-origin: 50% 0; }
 #deckText { max-height: 420px; overflow: auto; }
 @media (max-width: 1099px) { .sidetypes .hbars { grid-template-columns: 1fr 1fr; gap: 5px 14px; } }
+.btn .ic { opacity: .8; margin-left: -2px; } .btn.primary .ic, .btn.danger .ic { opacity: 1; } .btn.sm .ic { width: 14px; height: 14px; }
+.morelist :is(a, button) { display: flex; align-items: center; gap: 10px; } .morelist .ic { color: var(--muted); }
+.iconlist { display: flex; flex-wrap: wrap; gap: 10px 18px; margin: 0; padding: 0; list-style: none; font-size: var(--f-sm); color: var(--muted); }
+.iconlist li { display: flex; align-items: center; gap: 8px; min-width: 96px; } .iconlist .ic { width: 20px; height: 20px; color: var(--text); }
+/* Magic symbols, from the Mana font */
+.pp, .dot-pip, .ti, .pip-check .ms::before { font-family: Mana; font-style: normal; font-weight: 400; line-height: 1; text-transform: none; letter-spacing: 0; }
+.pp { font-size: 12.5px; } .otext .pp, .oracle .pp, .ename .pp { font-size: 11.5px; } h1 .pp, .mhead .pp, .arthero .pp { font-size: 15px; }
+.pp.txt { font-family: var(--sans); font-weight: 700; font-size: 8px; }
+.pp.hy { position: relative; } .pp.hy b { position: absolute; font-size: .56em; font-weight: 400; } .pp.hy b:first-child { left: 9%; top: 11%; } .pp.hy b:last-child { right: 9%; bottom: 9%; }
+.dot-pip { display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: 11.5px; color: #18181b; vertical-align: -3px; }
+.fcolors .dot-pip { font-size: 17px; }
+.pip-check .ms { font-size: 0; } .pip-check .ms::before { font-size: 21px; }
+.pip-check .ms-w::before { content: "\e600"; } .pip-check .ms-u::before { content: "\e601"; } .pip-check .ms-b::before { content: "\e602"; } .pip-check .ms-r::before { content: "\e603"; } .pip-check .ms-g::before { content: "\e604"; } .pip-check .ms-c::before { content: "\e904"; }
+.ti { display: inline-block; margin-right: 6px; font-size: 1.1em; color: var(--muted); vertical-align: -1px; }
+.loy { position: relative; display: inline-grid; place-items: center; min-width: 30px; height: 22px; margin-right: 4px; font-style: normal; vertical-align: middle; }
+.loy > i { grid-area: 1 / 1; font: 400 27px/1 Mana; color: color-mix(in srgb, var(--text) 24%, var(--panel)); } .loy > b { grid-area: 1 / 1; z-index: 1; font: 700 11px/1 var(--sans); color: var(--text); }
+.btn .ti { margin: 0; color: inherit; opacity: .8; }
+.ditem .dpips .dot-pip { width: 15px; height: 15px; font-size: 11px; border-radius: 50%; }

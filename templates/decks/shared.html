@@ -6,10 +6,10 @@
 {% banner deck.name art=cover %}
     <p class="note"><span class="pips">{% for c in identity %}{{ c|pip }}{% endfor %}</span> Shared by {{ deck.owner.username }} · {{ deck.format.name }} · {{ total }} cards{% if prices.usd %} · about {{ prices.usd|usd }}{% endif %}{% if deck.target_bracket %} · bracket {{ deck.target_bracket }}{% endif %}</p>
     <div class="actions">
-      <button class="btn" type="button" data-copy="#deckText">Copy list</button>
+      <button class="btn" type="button" data-copy="#deckText">{% icon "copy" %}Copy list</button>
       {% if user.is_authenticated %}
         {% if mine %}<a class="btn" href="{% url 'decks:view' deck.pk %}">Open in your decks</a>
-        {% else %}<form method="post" action="{% url 'shared_copy' deck.share_token %}">{% csrf_token %}<button class="btn primary" type="submit">Copy to my decks</button></form>{% endif %}
+        {% else %}<form method="post" action="{% url 'shared_copy' deck.share_token %}">{% csrf_token %}<button class="btn primary" type="submit">{% icon "copy" %}Copy to my decks</button></form>{% endif %}
       {% endif %}
     </div>
 {% endbanner %}

@@ -9,7 +9,7 @@
   <select name="a" aria-label="First deck" data-autosubmit><option value="">Pick a deck…</option>{% for d in decks %}<option value="{{ d.pk }}" {% if d == a %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
   <span class="muted">vs</span>
   <select name="b" aria-label="Second deck" data-autosubmit><option value="">Pick a deck…</option>{% for d in decks %}<option value="{{ d.pk }}" {% if d == b %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
-  <noscript><button class="btn primary" type="submit">Compare</button></noscript>
+  <noscript><button class="btn primary" type="submit">{% icon "compare" %}Compare</button></noscript>
 </form>
 
 {% if left and right %}
@@ -52,6 +52,6 @@
   <section><h2 class="fmt-title">Only in {{ right.deck.name }} · {{ only_b|length }}</h2><ul class="plain">{% for s in only_b %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a></li>{% endfor %}</ul></section>
 </div>
 {% elif decks|length < 2 %}
-{% blank "You need two decks to compare" %}<a class="btn primary" href="{% url 'decks:new' %}">+ New deck</a>{% endblank %}
+{% blank "You need two decks to compare" %}<a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a>{% endblank %}
 {% endif %}
 {% endblock %}

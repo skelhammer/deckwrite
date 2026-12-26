@@ -6,7 +6,7 @@
 {% head "Collection" %}{% endhead %}
 {% include "collection/_tabs.html" with tab="wish" %}
 {% head "Wish lists" level=2 note="Cards you want but don't own. When you get one, move it into a binder." %}
-{% popup "+ New wish list" css="primary" %}<form method="post" action="{% url 'collection:wishlist_new' %}">{% csrf_token %}<input name="name" placeholder="Name" required maxlength="100" aria-label="Wish list name"><button class="btn primary" type="submit">Make it</button></form>{% endpopup %}
+{% popup "New wish list" css="primary" icon="plus" %}<form method="post" action="{% url 'collection:wishlist_new' %}">{% csrf_token %}<input name="name" placeholder="Name" required maxlength="100" aria-label="Wish list name"><button class="btn primary" type="submit">{% icon "plus" %}Make it</button></form>{% endpopup %}
 {% endhead %}
 {% if lists %}
 <ul class="tiles">{% for wl in lists %}{% url 'collection:wishlist' wl.pk as link %}{% tile wl.name url=link art=wl.cover %}<small>{{ wl.count }} card{{ wl.count|pluralize }} · {{ wl.total|usd }}</small>{% endtile %}{% endfor %}</ul>

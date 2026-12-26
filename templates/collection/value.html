@@ -3,7 +3,7 @@
 {% block title %}Value history{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-{% if deck %}{% url 'decks:view' deck.pk as back %}{% head deck.name|add:": value" back=back back_label=deck.name %}<a class="btn" href="{% url 'collection:value' %}">Whole collection</a>{% endhead %}
+{% if deck %}{% url 'decks:view' deck.pk as back %}{% head deck.name|add:": value" back=back back_label=deck.name %}<a class="btn" href="{% url 'collection:value' %}">{% icon "chart" %}Whole collection</a>{% endhead %}
 {% else %}{% head "Collection" %}{% endhead %}{% include "collection/_tabs.html" with tab="value" %}{% endif %}
 <p class="note">Saved after every card-data sync and every import, one point a day, at Scryfall's retail prices.</p>
 {% if now %}

@@ -13,7 +13,7 @@
 {% box "Add a player" %}
   <form method="post">{% csrf_token %}
     {% for field in form %}<label>{{ field.label }}{{ field }}{% if field.errors %}<span class="error">{{ field.errors.0 }}</span>{% endif %}</label>{% endfor %}
-    <button class="btn primary" type="submit">Add player</button>
+    <button class="btn primary" type="submit">{% icon "plus" %}Add player</button>
   </form>
   <p class="note">They log in with this name and password on this computer or a phone on your Wi-Fi, then import their own ManaBox export.</p>
 {% endbox %}
@@ -21,7 +21,7 @@
 {% box "Change your password" %}
   <form method="post" action="{% url 'change_password' %}">{% csrf_token %}
     {% for field in password_form %}<label>{{ field.label }}{{ field }}</label>{% endfor %}
-    <button class="btn" type="submit">Change password</button>
+    <button class="btn" type="submit">{% icon "key" %}Change password</button>
   </form>
 {% endbox %}
 </div>
