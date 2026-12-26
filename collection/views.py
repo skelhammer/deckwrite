@@ -47,7 +47,7 @@ def owned_copies(owner):
         )
     )
 
-BINDER_COLORS = ["var(--U)", "var(--R)", "var(--G)", "var(--gold)", "var(--B)", "var(--W)", "var(--C)"]
+BINDER_COLORS = ["var(--U)", "var(--R)", "var(--G)", "var(--gold)", "#a78bdb", "var(--W)", "var(--C)"]
 
 
 def binder_summary(owner):

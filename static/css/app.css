@@ -6,7 +6,11 @@
   --line: rgba(255,255,255,.07); --line2: rgba(255,255,255,.13);
   --text: #ececef; --muted: #a1a1aa; --faint: #8b8b94;
   --gold: #f3c56b; --gold2: #e3a43f; --on-gold: #1d1404; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
-  --W: #f2e3b8; --U: #4c9be8; --B: #a78bdb; --R: #f06459; --G: #43b875; --C: #b8b3aa;
+  /* Rarities (.rar, .rbadge) use the set symbols' colors, from the Keyrune font. */
+  /* Mana symbols: the colors printed on cards, from Scryfall's symbol images. The same in both themes. Black and colorless
+     share one; the icon tells them apart. --W to --C are stronger shades of them, for charts and frames. */
+  --sW: #f8f6d8; --sU: #c1d7e9; --sB: #cac5c0; --sR: #e49977; --sG: #a3c095; --sC: #cac5c0; --sink: #0d0f0f;
+  --W: #f2e3b8; --U: #4c9be8; --B: #7a706b; --R: #f06459; --G: #43b875; --C: #b8b3aa;
   --code-bg: #0f0f13; --ring: 0 0 0 3px rgba(243,197,107,.28);
   --sh1: 0 1px 2px rgba(0,0,0,.4), 0 0 0 1px var(--line);
   --sh2: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.35), 0 0 0 1px var(--line);
@@ -24,7 +28,7 @@
   --line: rgba(9,9,11,.08); --line2: rgba(9,9,11,.16);
   --text: #18181b; --muted: #52525b; --faint: #63636b;
   --gold: #9a6708; --gold2: #b97d12; --ok: #15803d; --warn: #b45309; --bad: #dc2626;
-  --W: #cfae55; --U: #1d6fc4; --B: #6d54a8; --R: #d43d33; --G: #1f8a4c; --C: #8a857c;
+  --W: #cfae55; --U: #1d6fc4; --B: #4a4340; --R: #d43d33; --G: #1f8a4c; --C: #8a857c;
   --code-bg: #f4f4f6; --ring: 0 0 0 3px rgba(217,154,34,.25);
   --sh1: 0 1px 2px rgba(16,16,20,.06), 0 0 0 1px var(--line);
   --sh2: 0 1px 2px rgba(16,16,20,.05), 0 8px 24px rgba(16,16,20,.07), 0 0 0 1px var(--line);
@@ -206,7 +210,7 @@ details.notice[open] > summary { margin-bottom: 6px; }
 .pip-check .ms { width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; color: #18181b; opacity: .35; transition: all var(--t); }
 .pip-check input:checked + .ms { opacity: 1; box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--gold); }
 .pip-check input:focus-visible + .ms { box-shadow: var(--ring); }
-.ms-w { background: var(--W); } .ms-u { background: var(--U); } .ms-b { background: var(--B); } .ms-r { background: var(--R); } .ms-g { background: var(--G); } .ms-c { background: var(--C); }
+.ms-w { background: var(--sW); } .ms-u { background: var(--sU); } .ms-b { background: var(--sB); } .ms-r { background: var(--sR); } .ms-g { background: var(--sG); } .ms-c { background: var(--sC); }
 
 .results-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin: 6px 0 14px; color: var(--muted); flex-wrap: wrap; }
 .toggle { display: inline-flex; padding: 3px; gap: 2px; border-radius: 12px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); }
@@ -237,16 +241,16 @@ td a:hover { color: var(--gold); text-decoration: none; }
 
 /* ---------- mana symbols ---------- */
 .cost, .mana { display: inline-flex; gap: 2px; align-items: center; vertical-align: -3px; }
-.pp { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 10px/1 var(--sans); font-style: normal; color: #18181b; box-shadow: inset 0 -1px 2px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.18); vertical-align: middle; margin: 0 1px; flex: none; }
+.pp { width: 16px; height: 16px; border-radius: 50%; display: inline-grid; place-items: center; font: 700 10px/1 var(--sans); font-style: normal; color: var(--sink); box-shadow: inset 0 -1px 2px rgba(0,0,0,.28), 0 0 0 1px rgba(0,0,0,.18); vertical-align: middle; margin: 0 1px; flex: none; }
 .otext .pp, .oracle .pp { width: 15px; height: 15px; font-size: 9.5px; }
 h1 .pp, .mhead .pp { width: 19px; height: 19px; font-size: var(--f-2xs); }
 .dot-pip, .pip { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; }
 .pips { display: inline-flex; gap: 3px; align-items: center; }
 .rar { display: inline-block; width: 9px; height: 9px; border-radius: 2px; transform: rotate(45deg); flex: none; background: #8e8e96; }
-.rar.uncommon { background: linear-gradient(135deg, #d7e3ea, #8fb0c2); }
-.rar.rare { background: linear-gradient(135deg, #f6dc8a, #c99a2e); }
-.rar.mythic { background: linear-gradient(135deg, #ffb36b, #e0452e); }
-.rar.special, .rar.bonus { background: linear-gradient(135deg, #e9b8ff, #8b5cf6); }
+.rar.uncommon { background: linear-gradient(135deg, #5a6572, #9e9e9e 50%, #5a6572); }
+.rar.rare { background: linear-gradient(135deg, #876a3b, #dfbd6b 50%, #876a3b); }
+.rar.mythic { background: linear-gradient(135deg, #b21f0f, #f38300 50%, #b21f0f); }
+.rar.special, .rar.bonus { background: linear-gradient(135deg, #652978, #c09ac5 50%, #652978); }
 
 /* ---------- badges ---------- */
 .badge { display: inline-flex; align-items: center; font: 600 var(--f-2xs) var(--sans); padding: 2px 8px; border-radius: 999px; background: var(--bg2); color: var(--muted); box-shadow: 0 0 0 1px var(--line); vertical-align: middle; white-space: nowrap; }
@@ -259,9 +263,9 @@ h1 .pp, .mhead .pp { width: 19px; height: 19px; font-size: var(--f-2xs); }
 .badge.st-failed { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); box-shadow: none; }
 .badge.st-running { background: color-mix(in srgb, var(--U) 16%, transparent); color: var(--U); box-shadow: none; }
 .rbadge { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; font-size: var(--f-xs); font-weight: 600; color: #18181b; background: #a1a1aa; }
-.rbadge.uncommon { background: linear-gradient(135deg, #dfe9ef, #9db9c9); }
-.rbadge.rare { background: linear-gradient(135deg, #f7df92, #d4a53c); }
-.rbadge.mythic { background: linear-gradient(135deg, #ffbf80, #ea5a37); }
+.rbadge.uncommon { background: linear-gradient(100deg, #7d8894, #b4b9be 50%, #7d8894); }
+.rbadge.rare { background: linear-gradient(100deg, #b8944f, #dfbd6b 50%, #b8944f); }
+.rbadge.mythic { background: linear-gradient(100deg, #b21f0f, #cf4a0c 50%, #b21f0f); color: #fff; }
 .status { min-height: 24px; margin-bottom: 12px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
 .spinner { width: 14px; height: 14px; border: 2px solid var(--line2); border-top-color: var(--gold); border-radius: 50%; animation: spin .8s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
@@ -579,7 +583,7 @@ form.cancel { text-align: right; margin-top: 6px; }
 /* hover: 3D tilt toward the pointer, a light glare, and a glow in the card's color */
 .pcard { --glow: var(--gold); }
 .pcard[data-c=""] { --glow: #b9b4ad; }
-.pcard[data-c="W"] { --glow: var(--W); } .pcard[data-c="U"] { --glow: var(--U); } .pcard[data-c="B"] { --glow: #9a7fd1; }
+.pcard[data-c="W"] { --glow: var(--W); } .pcard[data-c="U"] { --glow: var(--U); } .pcard[data-c="B"] { --glow: #a39892; }
 .pcard[data-c="R"] { --glow: var(--R); } .pcard[data-c="G"] { --glow: var(--G); }
 .pcard .pimg { transition: transform .28s var(--ease), box-shadow .28s; }
 .deck-mode-grid .dc-pic { position: relative; transition: transform .35s var(--ease); }
@@ -910,9 +914,9 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .wilds li, .wilds a { display: inline-flex; gap: 6px; align-items: baseline; padding: 6px 12px; border-radius: 999px; background: var(--panel2); color: var(--text); text-transform: capitalize; }
 .wilds a { padding: 0; background: none; }
 .wilds a[aria-current] b { text-decoration: underline; }
-.wilds .w-mythic { box-shadow: inset 0 0 0 1.5px #e0702a; }
-.wilds .w-rare { box-shadow: inset 0 0 0 1.5px #c9a53a; }
-.wilds .w-uncommon { box-shadow: inset 0 0 0 1.5px #9fb2c4; }
+.wilds .w-mythic { box-shadow: inset 0 0 0 1.5px #f38300; }
+.wilds .w-rare { box-shadow: inset 0 0 0 1.5px #dfbd6b; }
+.wilds .w-uncommon { box-shadow: inset 0 0 0 1.5px #9e9e9e; }
 .wilds .w-common { box-shadow: inset 0 0 0 1.5px var(--line); }
 .wildbox { margin-bottom: 14px; }
 .wildbox h2 { font-size: var(--f-lg); margin: 0 0 8px; }
@@ -1318,7 +1322,7 @@ main:has(.dlgroup):not(:has(.dlgroup li:not(.findoff))) .dnone { display: block;
 .fcolors { display: flex; gap: 6px; }
 .fcolors label { flex-direction: row; align-items: center; gap: 3px; cursor: pointer; }
 .fcolors .dot-pip { width: 16px; height: 16px; }
-.fcolors label[title="C"] .dot-pip { background: #b9b4ad !important; }
+.fcolors label[title="C"] .dot-pip { background: var(--sC) !important; }
 .factions { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0; font-size: var(--f-sm); color: var(--muted); }
 @media (max-width: 720px) {
   .dfilters { grid-template-columns: 1fr 1fr; }
@@ -1871,7 +1875,7 @@ button.chip { border: 0; cursor: pointer; }
 .pp { font-size: 12.5px; } .otext .pp, .oracle .pp, .ename .pp { font-size: 11.5px; } h1 .pp, .mhead .pp, .arthero .pp { font-size: 15px; }
 .pp.txt { font-family: var(--sans); font-weight: 700; font-size: 8px; }
 .pp.hy { position: relative; } .pp.hy b { position: absolute; font-size: .56em; font-weight: 400; } .pp.hy b:first-child { left: 9%; top: 11%; } .pp.hy b:last-child { right: 9%; bottom: 9%; }
-.dot-pip { display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: 11.5px; color: #18181b; vertical-align: -3px; }
+.dot-pip { display: inline-grid; place-items: center; width: 16px; height: 16px; font-size: 11.5px; color: var(--sink); vertical-align: -3px; }
 .fcolors .dot-pip { font-size: 17px; }
 .pip-check .ms { font-size: 0; } .pip-check .ms::before { font-size: 21px; }
 .pip-check .ms-w::before { content: "\e600"; } .pip-check .ms-u::before { content: "\e601"; } .pip-check .ms-b::before { content: "\e602"; } .pip-check .ms-r::before { content: "\e603"; } .pip-check .ms-g::before { content: "\e604"; } .pip-check .ms-c::before { content: "\e904"; }

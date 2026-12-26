@@ -8,7 +8,7 @@ register = template.Library()
 
 SYMBOL = re.compile(r"\{([^}]+)\}")
 REMINDER = re.compile(r"\(([^()]*)\)")
-PIP = {c: f"var(--{c})" for c in "WUBRGC"}
+PIP = {c: f"var(--s{c})" for c in "WUBRGC"}
 # Characters of the Mana font (static/fonts/mana.woff2) for each symbol.
 GLYPH = {"W": "e600", "U": "e601", "B": "e602", "R": "e603", "G": "e604", "C": "e904", "X": "e615", "Y": "e616", "Z": "e617",
          "H": "e618", "P": "ea32", "S": "e619", "T": "e61a", "Q": "e61b", "E": "e907",
@@ -101,7 +101,7 @@ def legality_label(status):
 @register.filter
 def pip(color):
     """A colour on its own, e.g. in a deck's colour identity."""
-    return mark_safe(f'<i class="dot-pip" style="background:var(--{escape(color)})" title="{escape(color)}">{_glyph(str(color))}</i>')
+    return mark_safe(f'<i class="dot-pip" style="background:var(--s{escape(color)})" title="{escape(color)}">{_glyph(str(color))}</i>')
 
 
 @register.filter
