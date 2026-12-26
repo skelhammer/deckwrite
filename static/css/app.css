@@ -1892,3 +1892,6 @@ button.chip { border: 0; cursor: pointer; }
 /* Deck cards line up: every line of text stays one line */
 .hgrade > span:not(.gring) { flex: 1; min-width: 0; }
 .hgrade > span:not(.gring) > *, .dlfacts { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Floating save bars are only as wide as what's in them */
+.dset-save, .actionbar { width: fit-content; max-width: 100%; margin-left: auto; justify-self: end; padding: 8px; }
+.dset-save [data-dirty] { padding: 0 4px 0 8px; }
