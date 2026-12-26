@@ -919,8 +919,9 @@
       if (!el.matches("a, button")) { el.tabIndex = 0; el.setAttribute("role", "button"); }
       const inCards = cardsPane && cardsPane.contains(el);
       if (inCards) {
-        el.addEventListener("mouseenter", () => show(el.dataset.hl));
-        el.addEventListener("focus", () => show(el.dataset.hl));
+        /* With one picked, passing over another leaves the page as it is: a click switches. */
+        el.addEventListener("mouseenter", () => { if (!pinned) show(el.dataset.hl); });
+        el.addEventListener("focus", () => { if (!pinned) show(el.dataset.hl); });
         el.addEventListener("mouseleave", () => show(pinned));
         el.addEventListener("blur", () => show(pinned));
       }
@@ -938,7 +939,7 @@
         return hit ? "c:" + hit.k : null;
       };
       pie.style.cursor = "pointer";
-      pie.addEventListener("mousemove", e => show(at(e) || pinned));
+      pie.addEventListener("mousemove", e => { if (!pinned) show(at(e)); });
       pie.addEventListener("mouseleave", () => show(pinned));
       pie.addEventListener("click", e => { const hl = at(e); if (hl) toggle(hl, pie); });
     }
