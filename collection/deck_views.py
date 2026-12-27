@@ -382,11 +382,12 @@ def deck_check(deck, groups):
 
 
 def mark_foils(deck, groups):
-    """Set each slot's ``foil``, which its price goes by. Returns the deck's foils by card."""
+    """Set each slot's ``foil`` and the copies it stands for, which its price goes by. Returns the deck's foils by card."""
     foils = deck_foils(deck)
     for slots in groups.values():
         for slot in slots:
             slot.foil = slot.finish if slot.finish != Finish.NONFOIL else foils.get(slot.card_id, "")
+    deck_page.mark_box(deck, groups)
     return foils
 
 
@@ -885,7 +886,7 @@ def deck_value(groups):
         if name == "Sideboard":
             continue
         for slot in slots:
-            total += (deck_page.unit_price(slot) or 0) * slot.quantity
+            total += deck_page.slot_value(slot) or 0
     return total
 
 
@@ -893,9 +894,7 @@ def deck_summary(deck):
     """Everything the compare screen shows for one deck."""
     groups = grouped_slots(deck, ownership.slot_statuses(deck))
     slots = [s for g in groups.values() for s in g]
-    foils = deck_foils(deck)
-    for s in slots:
-        s.foil = foils.get(s.card_id, "")
+    mark_foils(deck, groups)
     checks = deck_check(deck, groups)
     return {
         "deck": deck,

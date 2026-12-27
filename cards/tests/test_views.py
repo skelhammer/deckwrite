@@ -150,6 +150,16 @@ class PageTests(LoadedTestCase):
         self.assertEqual(data["status"], SyncLog.Status.SUCCESS)
 
 
+class ImageConnectionTests(LoadedTestCase):
+    def test_downloads_share_one_connection(self):
+        with mock.patch.object(images, "ScryfallClient") as made, mock.patch.object(images, "_shared", None):
+            made.return_value.fetch_image.return_value = b"x"
+            for card in Card.objects.filter(name__in=["Test Bolt", "Test Rock"]):
+                images.get_image(card.default_printing, "small", 0)
+        self.assertEqual((made.call_count, made.return_value.fetch_image.call_count), (1, 2))
+        made.return_value.close.assert_not_called()
+
+
 class ImageCacheTests(LoadedTestCase):
     def test_downloads_once_then_serves_from_disk(self):
         printing = Card.objects.get(name="Test Bolt").default_printing

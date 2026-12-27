@@ -17,7 +17,7 @@ Out of scope: hosting on a public server, competitive play. Paid services are op
 
 | Area | Decision |
 | --- | --- |
-| Where it runs | A local web app on the owner's computer, opened in a browser. `manage.py serve` (waitress + WhiteNoise) makes it reachable from a phone on the same home network; the computer's own addresses are allowed automatically, so no address is ever written into the repo. |
+| Where it runs | A local web app on the owner's computer, opened in a browser. `manage.py serve` (waitress + WhiteNoise) makes it reachable from a phone on the same home network; the computer's own addresses are allowed automatically, so no address is ever written into the repo. It also answers on `::1`, which browsers try first for `localhost`. |
 | Stack | Python 3.15, Django 6.1, PostgreSQL 18. Plain Django templates and one responsive stylesheet; no front-end framework. |
 | Cost | $0 to run. Only free data downloads; the deck tools are rule-based. The optional AI helper uses either the Claude Code tool on your Claude plan (no extra cost) or the Anthropic API (billed per question), whichever is set up. |
 | Card data refresh | Manual: a **Sync card data** button (or `manage.py sync_cards`), pressed after a set release or before pricing decisions. |
@@ -159,6 +159,7 @@ All local and rule-based, from synced data; only a commander's popular cards (ED
 
 **Deck tools (done):**
 
+- **Deck price:** a deck made from a binder counts the copies in its box, each at its own version and finish, so it agrees with the collection; copies the box lacks count as the version shown (`deck_page.mark_box`).
 - **Deck page tabs:** Cards, Stats, Test and Info (`templates/decks/view.html`). Grouping and sort (`collection/deck_page.py`) are server-side and remembered in the session; the four card views are one set of markup styled four ways. Stats and Info items filter the Cards tab to their cards.
 - **Tokens:** each sync stores the tokens and emblems cards make (Scryfall's related parts) as `Token` rows and `Card.tokens`; the Stats tab lists them with the cards that make them.
 - **Mana base (Stats tab):** land count against Frank Karsten's Commander target (31.42 + 3.13 × average mana value − 0.28 × cheap draw and ramp), colored sources per color against Karsten's table for the deck's hardest card of that color, and lands that enter tapped or make none of the deck's colors (`collection/mana.py`).

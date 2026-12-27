@@ -1,12 +1,26 @@
 """Card images, cached on disk after the first view so they work offline."""
 
 import logging
+import threading
 
+import httpx
 from django.conf import settings
 
 from .scryfall import ScryfallClient, ScryfallError
 
 log = logging.getLogger(__name__)
+
+
+_shared, _lock = None, threading.Lock()
+
+
+def _client():
+    """One client for every picture: it keeps its connections open, and opening one takes longer than the download."""
+    global _shared
+    with _lock:
+        if _shared is None:
+            _shared = ScryfallClient(timeout=20)
+        return _shared
 
 
 def cache_path(printing, size, face):
@@ -22,18 +36,13 @@ def get_image(printing, size, face, client=None):
     url = printing.image_url(size, face)
     if not url:
         return None
-    owns = client is None
-    client = client or ScryfallClient(timeout=20)
     try:
-        content = client.fetch_image(url)
-    except (ScryfallError, OSError) as exc:
+        content = (client or _client()).fetch_image(url)
+    except (ScryfallError, httpx.HTTPError, OSError) as exc:
         log.warning("Could not fetch image for %s: %s", printing.pk, exc)
         return None
-    finally:
-        if owns:
-            client.close()
     path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + ".part")
+    tmp = path.with_name(f"{path.name}.{threading.get_ident()}.part")  # two pages can ask for one picture at once
     tmp.write_bytes(content)
     tmp.replace(path)
     return path

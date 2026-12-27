@@ -28,7 +28,8 @@ def ask_page(request, pk=None):
     ai.fail_stopped()
     deck = _deck(request, pk)
     questions = list(AiQuestion.objects.filter(owner=request.user, deck=deck)[:SHOWN])
-    names = decklist.card_name_index()
+    # Every card's name, to link the ones in answers.
+    names = decklist.card_name_index() if any(q.status == AiQuestion.Status.DONE for q in questions) else {}
 
     def link_card(name):
         card_id = names.get(name.lower()) or names.get(name.lower().split(" // ")[0])

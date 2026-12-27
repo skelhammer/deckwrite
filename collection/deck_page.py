@@ -6,7 +6,7 @@ from decimal import Decimal
 
 from cards.models import COLORS, Token
 
-from .models import DeckSlot
+from .models import DeckSlot, OwnedCopy
 from .roles import BY_KEY, SHOWN
 
 GROUPINGS = OrderedDict([("type", "Type"), ("mv", "Mana value"), ("color", "Color"), ("job", "Job"), ("tag", "Tag"), ("own", "Owned")])
@@ -18,11 +18,49 @@ CURVE_LABELS = ["0", "1", "2", "3", "4", "5", "6", "7+"]
 def unit_price(slot):
     """Price of one copy as the deck plays it (foil or etched if the copies in the binder are),
     or of another finish when that one has no price."""
-    if not slot.printing:
+    return _price(slot.printing, getattr(slot, "foil", ""))
+
+
+def _price(printing, finish):
+    if not printing:
         return None
-    finish = getattr(slot, "foil", "") or "nonfoil"
-    prices = (slot.printing.price_for(f) for f in (finish, "foil", "etched", "nonfoil"))
+    prices = (printing.price_for(f) for f in (finish or "nonfoil", "foil", "etched", "nonfoil"))
     return next((p for p in prices if p is not None), None)
+
+
+def lots(slot):
+    """[(printing, finish, copies)] of a deck card: the copies in the deck's box where ``mark_box`` found them,
+    so seven different Swamps count as seven different Swamps."""
+    return getattr(slot, "lots", None) or [(slot.printing, getattr(slot, "foil", ""), slot.quantity)]
+
+
+def slot_value(slot):
+    """What all copies of a deck card are worth, or None without any price."""
+    prices = [(_price(printing, finish), n) for printing, finish, n in lots(slot)]
+    return sum(p * n for p, n in prices if p is not None) if any(p is not None for p, _ in prices) else None
+
+
+def mark_box(deck, groups):
+    """Set ``lots`` on the cards of a deck made from a binder. The version shown goes first and the box's others make up
+    the rest; copies the box lacks count as the version shown. A version picked that the box doesn't hold stays as picked."""
+    if not deck.source_binder:
+        return
+    box = {}
+    for c in OwnedCopy.objects.filter(owner=deck.owner_id, location=deck.source_binder).select_related("printing"):
+        box.setdefault(c.printing.card_id, []).append([c.printing, "" if c.finish == "nonfoil" else c.finish, c.quantity])
+    for slot in (s for g in groups.values() for s in g):
+        held = box.get(slot.card_id, [])
+        if slot.is_proxy or not slot.printing or all(p.pk != slot.printing.pk for p, _, _ in held):
+            continue
+        slot.lots, left = [], slot.quantity
+        for lot in sorted(held, key=lambda x: (x[0].pk != slot.printing.pk, x[1] != slot.foil)):
+            n = min(left, lot[2])
+            if n:
+                slot.lots.append((lot[0], lot[1], n))
+                lot[2] -= n
+                left -= n
+        if left:
+            slot.lots.append((slot.printing, slot.foil, left))
 
 
 def color_key(card):
@@ -42,7 +80,7 @@ def _sorter(sort):
 def prepare(s):
     """Price and color key of one deck card, as the card views show them."""
     s.price = unit_price(s)
-    s.line_price = (s.price or 0) * s.quantity
+    s.line_price = slot_value(s) or 0
     s.ck = "L" if s.is_land else color_key(s.card)
     card = s.card
     s.ftext = (card.oracle_text or " ".join(f.get("oracle_text", "") for f in card.card_faces or ())).lower()
@@ -276,19 +314,16 @@ def deck_prices(groups):
     no_usd = no_eur = 0
     missing, missing_usd = [], Decimal(0)
     for s in played:
-        p = s.printing
-        price = unit_price(s)
-        if price is None:
+        price, value = unit_price(s), slot_value(s)
+        if value is None:
             no_usd += 1
         else:
-            usd += price * s.quantity
-        euro = (p.price_eur_foil if getattr(s, "foil", False) and p.price_eur_foil is not None else p.price_eur) if p else None
-        if euro is None:
+            usd += value
+        euros = [(p.price_eur_foil if foil and p.price_eur_foil is not None else p.price_eur, n) for p, foil, n in lots(s) if p]
+        if all(euro is None for euro, _ in euros):
             no_eur += 1
-        else:
-            eur += euro * s.quantity
-        if p and p.price_tix is not None:
-            tix += p.price_tix * s.quantity
+        eur += sum(euro * n for euro, n in euros if euro is not None)
+        tix += sum(p.price_tix * n for p, _, n in lots(s) if p and p.price_tix is not None)
         status = getattr(s.state, "status", None)
         if status in ("missing", "short"):
             # Short: buy enough copies that every deck using the card has one.

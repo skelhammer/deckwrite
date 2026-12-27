@@ -17,6 +17,12 @@ class AiTests(DeckTestBase):
         self.user.is_staff = True  # asking spends the owner's Claude plan
         self.user.save()
 
+    def test_page_opens_without_the_slow_parts(self):
+        """The AI library takes seconds to load and the card names a while to read; an empty page needs neither."""
+        with mock.patch.dict("sys.modules", {"anthropic": None}), mock.patch("collection.decklist.card_name_index") as index:
+            self.assertEqual(self.client.get(reverse("collection:ask")).status_code, 200)
+        index.assert_not_called()
+
     def test_deck_context_lists_cards_problems_and_owned_options(self):
         deck = self.deck("Ask me", self.bolt)
         self.own(self.rock)

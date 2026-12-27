@@ -13,6 +13,7 @@ what others run with the commander, each with rules text and price), so answers 
 """
 
 import html
+import importlib.util
 import json
 import logging
 import os
@@ -69,9 +70,10 @@ def cli_path():
 
 
 def api_ready():
-    try:
-        import anthropic  # noqa: F401
-    except ImportError:
+    try:  # only looked for: loading it takes seconds, and that can wait for a question
+        if importlib.util.find_spec("anthropic") is None:
+            return False
+    except ValueError:
         return False
     return bool(
         os.environ.get("ANTHROPIC_API_KEY")

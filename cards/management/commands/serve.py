@@ -16,13 +16,23 @@ def lan_ipv4():
         sock.close()
 
 
+def has_ipv6_loopback(port):
+    """Whether this computer can answer on ::1, the IPv6 address of "localhost"."""
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_STREAM) as sock:
+            sock.bind(("::1", port))
+        return True
+    except OSError:
+        return False
+
+
 class Command(BaseCommand):
     help = "Serve the app on your home network so a phone on the same Wi-Fi can open it."
 
     def add_arguments(self, parser):
         parser.add_argument("--port", type=int, default=8000)
         parser.add_argument("--host", default=settings.SERVE_HOST, help="Use 127.0.0.1 to allow only this computer (or set SERVE_HOST in .env).")
-        parser.add_argument("--threads", type=int, default=8)
+        parser.add_argument("--threads", type=int, default=24)  # card pictures being downloaded each hold one
 
     def handle(self, *args, port, host, threads, **options):
         from waitress import serve
@@ -45,4 +55,8 @@ class Command(BaseCommand):
         if sync_on_start():
             self.stdout.write("Syncing card data in the background (once a day). You can use the app meanwhile.")
         self.stdout.write("Press Ctrl+C to stop.")
-        serve(application, host=host, port=port, threads=threads, ident="deckwrite")
+        listen = f"{host}:{port}"
+        # Browsers try ::1 first for "localhost"; with nothing there, every new connection waits before it falls back.
+        if host in ("0.0.0.0", "127.0.0.1") and has_ipv6_loopback(port):
+            listen += f" [::1]:{port}"
+        serve(application, listen=listen, threads=threads, ident="deckwrite")

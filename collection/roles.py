@@ -95,14 +95,18 @@ def card_roles(cards):
     if not cards:
         return {}
     tag_sets = role_tags()
-    card_tags = defaultdict(set)
-    for card_id, tag_id in CardTag.objects.filter(card__in=[c.pk for c in cards]).values_list("card_id", "tag_id"):
-        card_tags[card_id].add(tag_id)
+    # Kept on the card: a page asks about the same cards several times.
+    if new := [c for c in cards if not hasattr(c, "_tag_ids")]:
+        found = defaultdict(set)
+        for card_id, tag_id in CardTag.objects.filter(card__in=[c.pk for c in new]).values_list("card_id", "tag_id"):
+            found[card_id].add(tag_id)
+        for c in new:
+            c._tag_ids = found.get(c.pk, set())
     result = {}
     for role in ROLES:
         wanted, never = tag_sets[role.key]
         for card in cards:
-            tags = card_tags.get(card.pk, set())
+            tags = card._tag_ids
             if role.spells_only and is_land(card):
                 continue
             if any(t in card.type_line for t in role.skip_types):

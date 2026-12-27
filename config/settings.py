@@ -109,6 +109,8 @@ DATABASES = {
         "PORT": env("DATABASE_PORT", "5432"),
         "CONN_MAX_AGE": 60,
         "CONN_HEALTH_CHECKS": True,  # a restore closes open connections; pages then open new ones
+        # The app's queries are small: starting helper processes (slow on Windows) or compiling one costs more than it saves.
+        "OPTIONS": {"options": "-c max_parallel_workers_per_gather=0 -c jit=off"},
     }
 }
 

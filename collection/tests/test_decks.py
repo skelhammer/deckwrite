@@ -5,6 +5,7 @@ from cards.models import Card, Printing
 from cards.tests import factories as f
 from cards.tests.test_sync import SyncTestBase
 from collection import decklist, ownership
+from collection.deck_views import deck_card, deck_summary
 from collection.importing import default_format
 from collection.models import Deck, DeckSlot, ImportBatch, OwnedCopy
 
@@ -32,6 +33,49 @@ class DeckTestBase(SyncTestBase):
         for card in cards:
             DeckSlot.objects.create(deck=deck, card=card, **slot_kwargs)
         return deck
+
+
+class BoxPriceTests(DeckTestBase):
+    """A deck made from a binder is worth what the copies in its box are worth."""
+
+    def setUp(self):
+        super().setUp()
+        self.new = self.bolt.default_printing
+        self.old = Printing.objects.exclude(pk=self.new.pk).filter(card=self.bolt).first()
+        Printing.objects.filter(pk=self.new.pk).update(price_retail="0.10", price_retail_foil="9.00")
+        Printing.objects.filter(pk=self.old.pk).update(price_retail="2.00")
+        self.boxed = self.deck("Boxed", self.bolt, quantity=4, preferred_printing=self.new)
+        self.boxed.source_binder = "Boxed"
+        self.boxed.save()
+
+    def price(self):
+        return float(self.client.get(reverse("decks:view", args=[self.boxed.pk])).context["prices"]["usd"])
+
+    def box(self, printing, qty, finish="nonfoil", location="Boxed"):
+        OwnedCopy.objects.create(owner=self.user, printing=printing, quantity=qty, finish=finish, location=location)
+
+    def test_each_copy_counts_at_its_own_version(self):
+        self.box(self.new, 1)
+        self.box(self.old, 3)
+        self.assertAlmostEqual(self.price(), 0.10 + 3 * 2.00)
+        self.assertAlmostEqual(float(deck_card(self.boxed)["price"]), 6.10)
+        self.assertAlmostEqual(float(deck_summary(self.boxed)["value"]), 6.10)
+
+    def test_copies_the_box_lacks_count_at_the_version_shown(self):
+        self.box(self.new, 1)
+        self.box(self.old, 1)
+        self.box(self.old, 5, location="Somewhere else")
+        self.assertAlmostEqual(self.price(), 0.10 + 2.00 + 2 * 0.10)
+
+    def test_spares_in_the_box_are_not_the_decks(self):
+        DeckSlot.objects.filter(deck=self.boxed).update(quantity=1)
+        self.box(self.new, 1)
+        self.box(self.old, 3)
+        self.assertAlmostEqual(self.price(), 0.10)
+
+    def test_a_version_the_player_picked_but_does_not_hold_stays(self):
+        self.box(self.old, 4)
+        self.assertAlmostEqual(self.price(), 4 * 0.10)
 
 
 class DecklistParseTests(DeckTestBase):
