@@ -53,7 +53,7 @@ class GradeTests(DeckTestBase):
         slots = list(deck.slots.select_related("card"))
         with patch("collection.synergy._saved", return_value=None):
             alone = synergy(deck, slots)
-        self.assertFalse(alone["looked_up"])
+        self.assertEqual((alone["complete"], alone["letter"]), (False, ""))
         self.assertEqual({p["key"] for p in alone["parts"]}, {"theme", "wins"})
         rows = {c.name.split(" // ")[0].lower(): {"share": 50, "synergy": 20} for c in (self.bolt, self.rock)}
         with patch("collection.synergy._saved", return_value=rows):

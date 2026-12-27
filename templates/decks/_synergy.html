@@ -1,0 +1,2 @@
+{# The synergy score, in the deck page's column and on its Stats tab. decks:synergy sends both once EDHREC has been asked. #}
+<a class="sidegrade g-{{ synergy.letter }}" id="synergySide"{% if synergy.complete %} data-graded{% endif %} href="#stats" data-tab-link="stats" title="How well the cards work together">{% gradering synergy %}<span><b>Synergy</b><small>{% if synergy.complete %}{{ synergy.score }}/100{% else %}Not graded yet{% endif %}</small></span></a>

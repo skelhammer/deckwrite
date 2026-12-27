@@ -7,7 +7,7 @@
 <div class="split">
   {% include "decks/_sidebar.html" %}
 
-  <section id="deckView" class="panel deckmain deck-mode-list" data-deck="{{ deck.pk }}">
+  <section id="deckView" class="panel deckmain deck-mode-list" data-deck="{{ deck.pk }}"{% if synergy and not synergy.complete %} data-synergy="{% url 'decks:synergy' deck.pk %}"{% endif %}>
     <button class="lockfab away" type="button" data-lock aria-pressed="false" title="Unlock to edit the deck here" aria-label="Unlock to edit the deck here">
       <svg class="lk-shut" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
       <svg class="lk-open" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></svg>
@@ -100,7 +100,7 @@
       <div class="dvbody">
         <aside class="dvside" aria-label="What this deck needs">
           {% if grade %}<a class="sidegrade g-{{ grade.letter }}" href="#stats" data-tab-link="stats" title="See how it's graded">{% gradering grade %}<span><b>Grade</b><small>{{ grade.score }}/100{% if not grade.legal %} · not legal{% endif %}</small></span></a>{% endif %}
-          {% if synergy %}<a class="sidegrade g-{{ synergy.letter }}" href="#stats" data-tab-link="stats" title="How well the cards work together">{% gradering synergy %}<span><b>Synergy</b><small>{{ synergy.score }}/100</small></span></a>{% endif %}
+          {% if synergy %}{% include "decks/_synergy.html" %}{% endif %}
           <div class="jobs needs">
             <span class="lbl">Running short</span>
             {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small><i style="--w:{{ j.width }}%"></i></div>
@@ -150,14 +150,7 @@
           <p class="sfoot">Is it built soundly? Lands follow Frank Karsten's math and the ranges follow common deck-building guides. A deck that breaks the rules gets F.</p>
         </section>
         {% endif %}
-        {% if synergy %}
-        <section class="box gradebox g-{{ synergy.letter }}" id="synergy">
-          <h2>Synergy</h2>
-          <p class="gtop">{% gradering synergy %}<span>{{ synergy.score }}/100</span></p>
-          <ul class="gparts">{% for p in synergy.parts %}<li class="g{{ p.status }}"><span>{{ p.label }}</span><b>{{ p.points|floatformat:"-1" }}/{{ p.max }}</b><small>{{ p.note }}</small></li>{% endfor %}</ul>
-          <p class="sfoot">Do the cards work together? {% if synergy.looked_up %}Compared with other players' decks on EDHREC.{% else %}Open <a href="{% url 'decks:popular' deck.pk %}">Popular cards</a> once to also compare it with other players' decks.{% endif %} {% if deck.theme_list %}Uses the themes you picked.{% else %}The themes are guessed; <a href="{% url 'decks:settings' deck.pk %}">pick your own</a>.{% endif %}</p>
-        </section>
-        {% endif %}
+        {% if synergy %}{% include "decks/_synergy_box.html" %}{% endif %}
         <section class="box">
           <h2>What the cards do{% if targets %} <small>usual range</small>{% endif %}</h2>
           <div class="jobs">

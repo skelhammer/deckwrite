@@ -1,6 +1,7 @@
 """What other players run with a commander, from EDHREC's public commander pages.
 
-Fetched only when asked for, cached in DATA_DIR/edhrec for a week, and read offline after that.
+Fetched for a deck's popular cards, its plan and its synergy score, cached in DATA_DIR/edhrec for a week, and read
+offline after that.
 Nothing about the user is sent: the request names only the commander or the theme.
 """
 

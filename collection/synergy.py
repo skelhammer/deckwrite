@@ -2,8 +2,9 @@
 soundly; this says whether its cards pull the same way.
 
 Three things count: how many cards other players run with this commander (EDHREC, from the copy saved on this
-computer; nothing is fetched here), how many share the deck's themes, and how many can end a game. Without a saved
-EDHREC page the first is left out and the others make up the score.
+computer), how many share the deck's themes, and how many can end a game. Until the EDHREC pages it needs are saved
+there is no score: the other parts alone would grade the same deck differently on another computer. ``look_up`` saves
+them; the deck page asks for that after it has opened, so opening a deck never waits for the network.
 """
 
 import json
@@ -33,6 +34,16 @@ def _saved(page):
     except (OSError, ValueError):
         return None
     return None if data.get("no_page") else ai.rows_by_name(data)
+
+
+def look_up(deck):
+    """Save the EDHREC pages the score needs. The commander's goes first: it also says which themes there are."""
+    try:
+        edhrec.fetch([c.name for c in deck.commanders()])
+        for theme in themes.find_all(deck.plan_theme)[0]:
+            edhrec.fetch_tag(theme.slug)
+    except edhrec.LookupFailed:
+        pass  # offline, or no such page: the score stays open
 
 
 def _front(card):
@@ -89,5 +100,7 @@ def synergy(deck, slots):
     add("theme", "On theme", len(fits) / THEME_CARDS, f"{len(fits)} cards, aim for {THEME_CARDS}+: {', '.join(names[:3])}" if names else "no clear theme found")
     wins = len(_winners(deck, slots, cards))
     add("wins", "Ways to win", wins / WIN_CARDS, f"{wins} cards that can end a game, aim for {WIN_CARDS}+")
-    score = round(sum(p["points"] for p in parts) / sum(p["max"] for p in parts) * 100)
-    return {"score": score, "letter": letter_for(score), "parts": parts, "looked_up": rows is not None}
+    # A theme EDHREC has no page for is saved as such, so it counts as looked up.
+    complete = bool(rows) and all(edhrec._path(f"tags/{t.slug}").exists() for t in themes.find_all(deck.plan_theme)[0])
+    score = round(sum(p["points"] for p in parts)) if complete else None
+    return {"score": score, "letter": letter_for(score) if complete else "", "parts": parts, "complete": complete}

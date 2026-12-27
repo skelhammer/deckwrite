@@ -672,6 +672,7 @@
   });
 
   /* ---- deck view: tabs (Cards, Stats, Test, Info), card display modes, highlights, editing ---- */
+  let synergyFailed = false;  // EDHREC couldn't be reached: ask again on the next page load, not after every edit
   let deckListeners = null;  // page-wide listeners of the current deck page, dropped when an edit swaps it out
   initDeck();
   function initDeck() {
@@ -773,6 +774,23 @@
       smoothly(() => setView(a.dataset.tabLink, true));
       $(".dtabs", deck).scrollIntoView({ block: "start", behavior: calm.matches ? "auto" : "smooth" });
     }));
+
+    /* Synergy: a score that waits for EDHREC is asked for once the page is open, then put in place. */
+    if (deck.dataset.synergy && !synergyFailed && window.fetch && window.DOMParser) {
+      const label = $("#synergySide small", deck), state = $("[data-synergy-state]", deck);
+      [label, state].forEach(el => { if (el) el.textContent = "Checking EDHREC…"; });
+      fetch(deck.dataset.synergy, { credentials: "same-origin" })
+        .then(r => { if (!r.ok) throw new Error(r.status); return r.text(); })
+        .then(html => {
+          const doc = new DOMParser().parseFromString(html, "text/html");
+          synergyFailed = !$("#synergySide[data-graded]", doc);
+          ["#synergySide", "#synergy"].forEach(id => {
+            const now = $(id, deck), next = $(id, doc);
+            if (now && next) { now.className = next.className; now.replaceChildren(...next.childNodes); }
+          });
+        })
+        .catch(() => { synergyFailed = true; [label, state].forEach(el => { if (el) el.textContent = "Not graded yet"; }); });
+    }
 
     /* Draw odds: hypergeometric chance of seeing at least N of some cards by a turn. */
     const odds = $("[data-odds]", deck);

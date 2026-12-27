@@ -18,7 +18,7 @@ from cards.templatetags.mtg import card_img
 from . import decklist, history, importing, ownership, rules, themes
 from .grade import grade as deck_grade
 from .mana import mana_check
-from .synergy import synergy
+from .synergy import look_up, synergy
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from . import ai, arena, deck_page
 from . import binders as binder_ops
@@ -495,6 +495,13 @@ def deck_view(request, pk):
             ],
         },
     )
+
+
+def deck_synergy(request, pk):
+    """The synergy score once EDHREC has been asked, for the deck page to put in place."""
+    deck = _get_deck(request, pk)
+    look_up(deck)
+    return render(request, "decks/_synergy_both.html", {"deck": deck, "synergy": synergy(deck, list(deck.slots.select_related("card")))})
 
 
 def deck_play(request, pk):

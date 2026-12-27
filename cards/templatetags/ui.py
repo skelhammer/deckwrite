@@ -36,6 +36,9 @@ def gradering(grade):
     if not grade:
         return ""
     letter, score = grade["letter"], grade["score"]
+    if not letter:
+        return format_html('<span class="gring" role="img" aria-label="{0}" title="{0}"><svg viewBox="0 0 44 44" aria-hidden="true">'
+                           '<circle cx="22" cy="22" r="19"/></svg><b>?</b></span>', "Not graded yet")
     return format_html(
         '<span class="gring g-{}" role="img" aria-label="Grade {}, {} out of 100" title="{} out of 100"><svg viewBox="0 0 44 44" aria-hidden="true">'
         '<circle cx="22" cy="22" r="19"/><circle class="gfill" cx="22" cy="22" r="19" pathLength="100" stroke-dasharray="{} 100" transform="rotate(-90 22 22)"/></svg><b>{}</b></span>',
