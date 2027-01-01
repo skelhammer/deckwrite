@@ -138,8 +138,8 @@ def card_from_json(data):
     )
 
 
-STORES = ("tcgplayer", "cardhoarder")
-STORE_HOSTS = ("tcgplayer.com", "cardhoarder.com")
+STORES = ("tcgplayer",)
+STORE_HOSTS = ("tcgplayer.com",)
 
 
 def _buy_links(data):
@@ -184,7 +184,6 @@ def printing_from_json(data, as_of):
         price_retail=_decimal(prices.get("usd")),
         price_retail_foil=_decimal(prices.get("usd_foil")),
         price_retail_etched=_decimal(prices.get("usd_etched")),
-        price_tix=_decimal(prices.get("tix")),
         buy_links=_buy_links(data),
         prices_as_of=as_of,
     )

@@ -325,7 +325,6 @@
           <h2>Value <small>{{ total }} cards</small></h2>
           <div class="stores">
             <div><span>TCGplayer</span><b>{{ prices.usd|usd }}</b></div>
-            <div><span>MTGO</span><b>{{ prices.tix|floatformat:2 }} tix</b></div>
           </div>
           {% if prices.no_usd %}<p class="note">{{ prices.no_usd }} card{{ prices.no_usd|pluralize }} without a TCGplayer price.</p>{% endif %}
           <p class="note"><a href="{% url 'collection:value' %}?deck={{ deck.pk }}">Value over time</a></p>

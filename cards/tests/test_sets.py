@@ -91,14 +91,14 @@ class StorePriceTests(DeckTestBase):
         }}
         self.assertEqual(_buy_links(data), {"tcgplayer": "https://partner.tcgplayer.com/c/1?u=x"})
 
-    def test_card_page_shows_other_stores(self):
+    def test_card_page_links_to_tcgplayer_and_scryfall(self):
         p = self.bolt.default_printing
-        p.price_tix, p.buy_links = 0.03, {"cardmarket": "https://www.cardmarket.com/x", "cardhoarder": "https://www.cardhoarder.com/x"}
+        p.buy_links = {"tcgplayer": "https://www.tcgplayer.com/x", "cardmarket": "https://www.cardmarket.com/x", "cardhoarder": "https://www.cardhoarder.com/x"}
         p.save()
         page = self.client.get(reverse("cards:detail", args=[self.bolt.pk]))
-        self.assertContains(page, "MTGO 0.03 tix")
-        self.assertContains(page, 'href="https://www.cardhoarder.com/x"')
-        self.assertNotContains(page, "ardmarket")  # American prices only
+        self.assertContains(page, 'href="https://www.tcgplayer.com/x"')
+        self.assertNotContains(page, "ardmarket")  # only the American store
+        self.assertNotContains(page, "ardhoarder")
         self.assertContains(page, f"https://scryfall.com/card/{p.set_code}/{p.collector_number}")
 
 

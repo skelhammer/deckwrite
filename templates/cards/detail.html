@@ -85,8 +85,7 @@
       <a class="vthumb" href="{% card_img p 'large' 0 %}" target="_blank" rel="noopener" title="Open a large picture">{% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="{{ p.set_name }}" loading="lazy" width="146" height="204">{% endif %}<span>#{{ p.collector_number }}</span></a>
       <div class="vset"><b>{{ p.set_name }}</b> <span class="muted">{{ p.set_code|upper }}</span><small><span class="rar {{ p.rarity }}"></span>{{ p.get_rarity_display }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}{% with n=owned_by_printing|get_item:p.pk %}{% if n %} · <span class="badge own">you own {{ n }}</span>{% endif %}{% endwith %}</small>
         <small class="stores">
-          {% if p.price_tix is not None %}<span title="Magic Online, in event tickets">MTGO {{ p.price_tix }} tix</span>{% endif %}
-          {% for store, url in p.buy_links.items %}{% if store != "cardmarket" %}<a href="{{ url }}" target="_blank" rel="noopener noreferrer nofollow">{% if store == "tcgplayer" %}TCGplayer{% else %}Cardhoarder{% endif %} ↗</a>{% endif %}{% endfor %}
+          {% if p.buy_links.tcgplayer %}<a href="{{ p.buy_links.tcgplayer }}" target="_blank" rel="noopener noreferrer nofollow">TCGplayer ↗</a>{% endif %}
           <a href="{{ p.scryfall_url }}" target="_blank" rel="noopener noreferrer">Scryfall ↗</a>
         </small></div>
       <div class="vprice"><span>Normal</span><b>{{ p.price_retail|usd }}</b></div>

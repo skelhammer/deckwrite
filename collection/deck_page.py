@@ -308,9 +308,9 @@ def deck_tokens(slots):
 # -------------------------------------------------------------------------------------------- Info
 
 def deck_prices(groups):
-    """The deck's value at each store, and what the cards still to buy would cost."""
+    """The deck's value at TCGplayer, and what the cards still to buy would cost."""
     played = [s for name, g in groups.items() if name != "Sideboard" for s in g]
-    usd = tix = Decimal(0)
+    usd = Decimal(0)
     no_usd = 0
     missing, missing_usd = [], Decimal(0)
     for s in played:
@@ -319,7 +319,6 @@ def deck_prices(groups):
             no_usd += 1
         else:
             usd += value
-        tix += sum(p.price_tix * n for p, _, n in lots(s) if p and p.price_tix is not None)
         status = getattr(s.state, "status", None)
         if status in ("missing", "short"):
             # Short: buy enough copies that every deck using the card has one.
@@ -327,7 +326,7 @@ def deck_prices(groups):
             missing.append(f"{n} {s.card.name}")
             missing_usd += (price or 0) * n
     return {
-        "usd": usd, "tix": tix, "no_usd": no_usd,
+        "usd": usd, "no_usd": no_usd,
         "missing": sorted(missing, key=lambda line: line.split(" ", 1)[1]),
         "missing_usd": missing_usd,
     }

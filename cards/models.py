@@ -114,9 +114,7 @@ class Printing(models.Model):
     price_retail_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_retail_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     # Cash (buylist) prices arrive with the MTGJSON sync in a later phase.
-    # Magic Online's price in event tickets, from the same Scryfall data.
-    price_tix = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    # Store pages to buy this printing: {"tcgplayer": url, "cardhoarder": url}
+    # Store pages to buy this printing: {"tcgplayer": url}
     buy_links = models.JSONField(default=dict, blank=True)
     price_buylist = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_buylist_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)

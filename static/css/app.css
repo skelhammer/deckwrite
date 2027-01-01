@@ -1143,7 +1143,7 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .ok-box { background: color-mix(in srgb, var(--ok) 8%, var(--panel)); box-shadow: 0 0 0 1px color-mix(in srgb, var(--ok) 30%, transparent); }
 .bbig { margin: 0 0 8px; }
 .bbig b { margin-right: 4px; font-size: var(--f-2xl); font-variant-numeric: tabular-nums; }
-.stores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.stores { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 8px; }
 .stores div { display: grid; gap: 3px; padding: 10px 12px; border-radius: 10px; background: var(--panel); box-shadow: var(--sh1); }
 .stores span { font-size: var(--f-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .stores b { font-size: var(--f-lg); font-variant-numeric: tabular-nums; }
@@ -2033,6 +2033,7 @@ button.chip { border: 0; cursor: pointer; }
 }
 :where(.plain, .movers) a[data-panel] { color: var(--text); font-weight: 500; }
 :is(.plain, .movers, .foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
