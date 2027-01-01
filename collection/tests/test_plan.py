@@ -147,9 +147,8 @@ class PlanTests(DeckTestBase):
 
     def test_page_saves_the_budget(self):
         url = reverse("decks:plan", args=[self.built.pk])
-        self.assertNotContains(self.client.get(url), "Test Rock")  # only cards you own, to begin with
-        self.assertContains(self.client.get(url, {"cards": "buy"}), "Test Rock")
-        self.assertContains(self.client.get(url), "Test Rock")  # remembered
+        self.assertContains(self.client.get(url), "Test Rock")
+        self.assertNotContains(self.client.get(reverse("decks:upgrades", args=[self.built.pk])), "Test Rock")  # only cards you own
         self.client.post(url, {"upgrade_budget": "12.50", "per_card_cap": "", "target_bracket": "2"})
         self.built.refresh_from_db()
         self.assertEqual((self.built.upgrade_budget, self.built.target_bracket), (Decimal("12.50"), 2))
@@ -362,7 +361,7 @@ class DeckTabTests(DeckTestBase):
         deck = self.deck("Tabs", self.bolt)
         DeckSlot.objects.create(deck=deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
         with mock.patch("collection.edhrec.fetch", side_effect=edhrec.LookupFailed("offline")):
-            for page, current in (("view", "Cards"), ("plan", "Upgrade"), ("popular", "Upgrade"),
+            for page, current in (("view", "Cards"), ("plan", "Upgrade"), ("popular", "Upgrade"), ("upgrades", "Upgrade"),
                                   ("combos", "Combos"), ("wishlist", "Wish list"), ("settings", "Settings"), ("history", None), ("edit", None)):
                 with self.subTest(page=page):
                     response = self.client.get(reverse(f"decks:{page}", args=[deck.pk]))
@@ -378,4 +377,4 @@ class DeckTabTests(DeckTestBase):
         self.assertContains(response, "Home deck")
         self.assertContains(response, "Weakest:")
         self.assertContains(response, "No cards yet")
-        self.assertContains(response, reverse("decks:plan", args=[deck.pk]))
+        self.assertContains(response, reverse("decks:upgrades", args=[deck.pk]))

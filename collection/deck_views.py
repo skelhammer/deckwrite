@@ -1006,20 +1006,3 @@ def version_restore(request, pk, version_pk):
     history.restore(deck, version)
     messages.success(request, "The deck is back to that version. What it had before is saved too, so you can undo this.")
     return redirect("decks:view", pk=deck.pk)
-
-
-def deck_upgrades(request, pk):
-    """Owned cards that do a deck card's job for the same mana or less and are played far more."""
-    from .upgrades import better_options
-
-    deck = _get_deck(request, pk)
-    if deck.format.has_commander:  # those have the planner, which looks at spare cards too
-        return redirect(reverse("decks:plan", args=[deck.pk]) + "?cards=own")
-    slots = list(deck.slots.select_related("card", "card__default_printing"))
-    include_used = request.GET.get("used") == "1"
-    swaps = better_options(deck, slots, deck_identity(deck), include_used=include_used)
-    if swaps:
-        reasons = deck_reasons(deck, [c for s in swaps for c in (s["in"], s["out"])])
-        for s in swaps:
-            s["gain"], s["lose"] = reasons.why_swap(s["in"], s["out"])
-    return render(request, "decks/upgrades.html", {"deck": deck, "include_used": include_used, "swaps": swaps})

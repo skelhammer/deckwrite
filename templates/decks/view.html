@@ -105,7 +105,7 @@
             <span class="lbl">Running short</span>
             {% for j in needs %}<div class="job is-low" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}; {{ j.why }}"><span>{{ j.label }}{% if not deck.format.has_commander %}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" aria-label="Find {{ j.label|lower }} for this deck" title="Find {{ j.label|lower }} for this deck, yours first">find</a>{% endif %}{% endif %}</span><b>{{ j.count }}</b><small>{{ j.range }}</small><i style="--w:{{ j.width }}%"></i></div>
             {% empty %}<p class="note">Nothing. {% if targets %}Every job is covered.{% else %}The land count looks right.{% endif %}</p>{% endfor %}
-            {% if needs and deck.format.has_commander %}<a class="btn sm" href="{% url 'decks:plan' deck.pk %}">{% icon "wrench" %}Fix these</a>{% endif %}
+            {% if needs and deck.format.has_commander %}<a class="btn sm" href="{% url 'decks:upgrades' deck.pk %}">{% icon "wrench" %}Fix these</a>{% endif %}
           </div>
           <div class="sidecurve"><span class="lbl">Mana curve</span>
             <div class="curve">{% for b in charts.bars %}<div class="cb" data-hl="mv:{{ b.key }}" style="height:{{ b.height }}px" title="{{ b.count }} card{{ b.count|pluralize }} at mana value {{ b.label }}"><em>{{ b.count|default:"" }}</em><span>{{ b.label }}</span></div>{% endfor %}</div>

@@ -1,0 +1,28 @@
+{% extends "decks/_frame.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}: upgrade{% endblock %}
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
+{% block deck_body %}
+{% include "decks/_upgrade_nav.html" with sub="upgrade" %}
+{% if no_commander %}
+<p class="muted">Pick this deck's commander first.</p>
+{% else %}
+{% head "What it needs" level=2 %}{% if user.is_staff %}<a class="btn" href="{% url 'decks:ask' deck.pk %}">{% icon "ask" %}Ask AI</a>{% endif %}{% endhead %}
+{% if gaps or problems %}<ul class="checklist" aria-label="What the deck needs">
+  {% for p in problems %}<li class="bad"><a href="{% url 'decks:view' deck.pk %}#info">{% icon "x" %}<b>Not legal</b><small>{{ p.text }}</small></a></li>{% endfor %}
+  {% for g in gaps %}<li class="low"><a href="?gap={{ g.key }}" {% if g.key == gap.key %}aria-current="true"{% endif %} title="Cards that fix this">{% icon "plus" %}<b>{{ g.label }}</b><small>{{ g.count }}, aim for {{ g.aim }}{% if g.then > g.count %}<br><span class="ok">{{ g.then }} after these swaps{% if g.enough %}, enough by then{% endif %}</span>{% endif %}</small></a></li>{% endfor %}
+</ul>{% endif %}
+{% if fine %}<p class="note covered">{% icon "check" %}{% if gaps %}Already covered: {{ fine|join:", " }}{% else %}Every job is covered and the lands add up{% endif %}.</p>{% endif %}
+
+{% if gap %}{% head gap.label|add:": cards that fix it" level=2 note="Your spare ones first, then the best to buy." %}<a class="btn" href="{% url 'decks:upgrades' deck.pk %}">{% icon "back" %}All swaps</a>{% endhead %}
+{% if rows %}<ul class="witems cardrows">{% for r in rows %}{% include "cards/_cardrow.html" with card=r.card own=r.own spare=r.spare price=r.price why=r.why basic=r.basic %}{% endfor %}</ul>
+{% else %}{% blank "Nothing that fits" note="No card fits this deck's colors, bracket and budget." %}<a class="btn primary" href="{% url 'decks:plan' deck.pk %}">Change the budget</a>{% endblank %}{% endif %}
+{% if not gap.color %}<p><a class="btn sm" href="{% url 'cards:search' %}?{% if gap.key == "lands" %}type=land{% else %}role={{ gap.key }}{% endif %}&{{ find_query }}">{% icon "search" %}Search all cards for this</a></p>{% endif %}
+{% else %}{% head "Free swaps, from cards you own" level=2 note="The most important first. Keep the cards you love: it can't judge your playstyle." %}<a class="btn" href="{% url 'decks:plan' deck.pk %}">{% icon "cart" %}Plan with a budget</a>{% endhead %}
+{% if plan.offline and not gap %}<div class="notice warn"><p>EDHREC couldn't be reached, so this goes by how much cards are played in general, not with this commander.</p></div>{% endif %}
+{% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: nothing suitable is spare in your collection.</p></div>{% endif %}
+{% if swaps %}{% include "decks/_planswaps.html" %}
+{% else %}{% blank "No clear upgrades among your spare cards" note="Everything that would help is in another deck or not in your collection." %}<a class="btn primary" href="{% url 'decks:plan' deck.pk %}">Plan with a budget</a>{% endblank %}{% endif %}
+{% endif %}
+{% endif %}
+{% endblock %}

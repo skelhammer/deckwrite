@@ -38,7 +38,7 @@
         {% if r.missing %}<a class="chip warn" href="{{ open }}?group=own">{{ r.missing }} not owned</a>{% endif %}
         {% if r.warnings %}<a class="chip warn" href="{{ open }}#info">{{ r.warnings }} short</a>{% endif %}
       </p>{% endif %}
-      <p class="hgo"><a class="btn sm" href="{% url 'decks:plan' r.deck.pk %}">{% icon "up" %}Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
+      <p class="hgo"><a class="btn sm" href="{% url 'decks:upgrades' r.deck.pk %}">{% icon "up" %}Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
     </div>
   </li>
   {% endfor %}

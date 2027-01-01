@@ -101,7 +101,7 @@ class TabRowTests(DeckTestBase):
         deck = self.deck("Alpha", self.rock)
         page = self.client.get(reverse("decks:list"), {"sort": "changed", "view": "list"})
         self.assertContains(page, "Weakest:")
-        self.assertContains(page, reverse("decks:plan", args=[deck.pk]))
+        self.assertContains(page, reverse("decks:upgrades", args=[deck.pk]))
         again = self.client.get(reverse("decks:list")).context
         self.assertEqual((again["sort"], again["view"]), ("changed", "list"))
         self.assertEqual([r["deck"].name for r in again["rows"]], ["Alpha", "Zed"])

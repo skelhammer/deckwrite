@@ -52,7 +52,7 @@
       <label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}{{ form.upgrade_budget.errors }}</label>
       <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}{{ form.per_card_cap.errors }}</label>
     </div>
-    {% if deck and commanders %}<p class="note"><a href="{% url 'decks:plan' deck.pk %}">Open the upgrade plan</a> to see what they buy. Save here first.</p>{% endif %}
+    {% if deck and commanders %}<p class="note"><a href="{% url 'decks:plan' deck.pk %}">Open the plan</a> to see what they buy. Save here first.</p>{% endif %}
   </section>
 
   {% if covers %}

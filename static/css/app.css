@@ -2128,10 +2128,8 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 @media (max-width: 760px) { .witems.fordeck { grid-template-columns: minmax(0, 1fr); } .fordeck .witem { grid-template-columns: 46px auto minmax(0, 1fr) auto auto auto; } .fordeck .witem .wname { grid-column: 2 / 5; } .fordeck .witem .wprice { grid-column: 5; } .fordeck .witem .wdel { grid-column: 6; } .fordeck .witem .putin { grid-row: 2; grid-column: 4; } .fordeck .witem > .popform:not(.walert) { grid-row: 2; grid-column: 5 / 7; } }
 .checklist a[aria-current] { box-shadow: 0 0 0 2px var(--gold); } .checklist small .ok { color: var(--ok); }
 .covered { display: flex; align-items: center; gap: 7px; margin: 4px 0 26px; } .covered .ic { width: 17px; height: 17px; margin: 0; color: var(--ok); flex: none; }
-.uptools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; } .uptools .seg { margin: 0; }
-.upbudget { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--muted); } .upbudget input { width: 96px; }
-.upopts { margin-left: auto; } .upopts[open] { flex: 1 0 100%; margin: 0; } .upopts > .box { margin: 10px 0 4px; } .upopts .planthemes { margin: 0 0 14px; }
-.upopts > summary, .upmore > summary { list-style: none; width: max-content; max-width: 100%; } .upopts > summary::-webkit-details-marker, .upmore > summary::-webkit-details-marker { display: none; }
+.upmore > summary { list-style: none; width: max-content; max-width: 100%; } .upmore > summary::-webkit-details-marker { display: none; }
+.planbox { margin-bottom: 18px; } .planbox > :last-child { margin-bottom: 0; }
 .upmore { margin-top: 16px; } .upmore > :not(summary) { margin-top: 12px; }
 .planbar b { color: var(--gc); } .planacts .wishbtn { min-width: 0; }
 .subnav a { display: inline-flex; align-items: center; gap: 7px; } .subnav .ic { width: 16px; height: 16px; margin: 0; }

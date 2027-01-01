@@ -68,7 +68,7 @@ ABOVE = {
     "collection:reset": ("cards:settings", "Delete my collection"), "collection:wishlist": ("collection:wishlists", ".wl.name"),
     "blocks": ("cards:settings", "Building blocks"),
     DECK: (DECKS, ".deck.name"), "decks:new": (DECKS, "New deck"), "decks:build": (DECKS, "New deck"), "decks:paste": (DECKS, "Paste a list"), "decks:precon": ("decks:explore", ".precon.name"),
-    "decks:plan": (DECK, "Upgrade"), "decks:upgrades": (DECK, "Upgrade"), "decks:popular": ("decks:plan", "Browse cards"), "decks:ask": (DECK, "Ask AI"),
+    "decks:upgrades": (DECK, "Upgrade"), "decks:plan": ("decks:upgrades", "Plan"), "decks:popular": ("decks:upgrades", "Browse cards"), "decks:ask": ("decks:upgrades", "Ask AI"),
     "decks:combos": (DECK, "Combos"), "decks:wishlist": (DECK, "Wish list"), "decks:history": (DECK, "History"), "decks:settings": (DECK, "Settings"), "decks:edit": (DECK, "Edit"),
     "decks:play": (DECK, "Practice game"), "decks:delete": (DECK, "Delete"),
 }
@@ -91,7 +91,7 @@ def crumbs(context):
             above, name = ABOVE.get(page) or TABS.get(page) or ("", TOP[page])
             if name.startswith("."):
                 name = Variable(name[1:]).resolve(context)
-            args = [context["deck"].pk] if page in (DECK, "decks:plan") else []
+            args = [context["deck"].pk] if page in (DECK, "decks:upgrades") else []
             trail.insert(0, (reverse(page, args=args) if trail else "", name))
             page = above
     else:

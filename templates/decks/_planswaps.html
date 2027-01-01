@@ -1,0 +1,28 @@
+{% load mtg %}{% comment %}The swaps with the bar above them, on the Upgrade and Plan pages.{% endcomment %}
+<form method="post" id="planform" action="{% url 'decks:plan_apply' deck.pk %}">{% csrf_token %}
+  {% for s in swaps %}<input type="hidden" name="swap" value="{{ s.key }}">{% endfor %}{% if plan.commander_swap %}<input type="hidden" name="commander" value="{{ plan.commander_swap.add.pk }}">{% endif %}
+  <div class="planbar">
+    <span>{{ swaps|length }} swap{{ swaps|length|pluralize }}{% if buys %} · {% if deck.on_arena %}{{ buys|length }} to craft{% else %}{{ buys|length }} to buy, about ${{ plan.spent|floatformat:2 }}{% endif %}{% endif %}{% for name, b, a in scores %}{% if name == "Grade" %} · Grade <b class="g-{{ b.letter }}">{{ b.letter }}</b> → <b class="g-{{ a.letter }}">{{ a.letter }}</b> with all of them{% endif %}{% endfor %}</span>
+    {% if buys %}<button class="btn" name="do" value="wish">{% icon "heart" %}Put the {% if not deck.on_arena %}buys{% else %}new cards{% endif %} on the wish list</button>{% endif %}
+    <button class="btn" name="do" value="swap" title="Changes the deck now; the old list stays in History">{% icon "swap" %}Make all the swaps</button>
+  </div>
+</form>
+<ul class="swaps plan">
+  {% with s=plan.commander_swap %}{% if s %}
+  <li class="swap lead">
+    <div class="planpick">New commander
+      <span class="grow"></span>{% if s.owned == "spare" %}<span class="chip ok">you own it</span>{% else %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</div>
+    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b></span></a>{% endif %}
+    <span class="swaparrow" aria-hidden="true">→</span>
+    {% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>
+  </li>
+  {% endif %}{% endwith %}
+  {% for s in swaps|slice:":10" %}{% include "decks/_planswap.html" %}{% endfor %}
+</ul>
+{% if swaps|length > 10 %}<details class="upmore"><summary class="btn">{% icon "plus" %}Show the other {{ swaps|slice:"10:"|length }}</summary><ul class="swaps plan">{% for s in swaps|slice:"10:" %}{% include "decks/_planswap.html" %}{% endfor %}</ul></details>{% endif %}
+{% if keep or skip %}
+<section class="box planmarks">
+  {% if keep %}<p><b>Always kept</b> (tap to undo)</p><div class="poprow">{% for c in keep %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="keep"><button class="popchip" name="card" value="{{ c.pk }}">{{ c.name }} ×</button></form>{% endfor %}</div>{% endif %}
+  {% if skip %}<p><b>Never suggested</b> (tap to undo)</p><div class="poprow">{% for c in skip %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="skip"><button class="popchip" name="card" value="{{ c.pk }}">{{ c.name }} ×</button></form>{% endfor %}</div>{% endif %}
+</section>
+{% endif %}

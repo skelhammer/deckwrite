@@ -32,7 +32,7 @@
             {% if d.check and not d.check.legal %}<a class="chip bad" href="{{ open }}#info">Not legal yet</a>{% endif %}
             {% if d.deck.on_arena %}{% if d.wildcards.total %}<a class="chip warn" href="{{ open }}#info">{{ d.wildcards.total }} to craft</a>{% endif %}{% elif d.missing %}<a class="chip warn" href="{{ open }}?group=own">{{ d.missing }} not owned</a>{% endif %}
           </p>{% endif %}
-          <p class="hgo"><a class="btn sm{% if forloop.first %} primary{% endif %}" href="{% url 'decks:plan' d.deck.pk %}">{% icon "up" %}Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
+          <p class="hgo"><a class="btn sm{% if forloop.first %} primary{% endif %}" href="{% url 'decks:upgrades' d.deck.pk %}">{% icon "up" %}Upgrade</a> <a class="btn sm" href="{{ open }}">Open</a></p>
         </div>
       </li>
       {% endfor %}
