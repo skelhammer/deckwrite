@@ -3,6 +3,7 @@ import json
 import tempfile
 import time
 import uuid
+from collections import Counter
 from decimal import Decimal
 from pathlib import Path
 from unittest import mock
@@ -177,6 +178,27 @@ class PlanTests(DeckTestBase):
             self.assertEqual(self.client.get(reverse(f"decks:{name}", args=[self.built.pk])).status_code, 404)
         for name in ("plan", "plan_mark", "plan_apply"):
             self.assertEqual(self.client.post(reverse(f"decks:{name}", args=[self.built.pk]), {}).status_code, 404)
+
+
+class JudgementTests(SimpleTestCase):
+    """What the planner never does, whatever the scores say."""
+
+    def setUp(self):
+        self.plan = object.__new__(planner.Planner)
+        self.tutor, self.filler, self.good, self.ramp = (Card(pk=uuid.uuid4(), name=n, type_line="Sorcery", mana_value=2) for n in ("Tutor", "Filler", "Good", "Ramp"))
+        self.plan.roles = {self.tutor.pk: {"tutors", "any-tutor"}, self.ramp.pk: {"ramp"}}
+        self.plan.protected, self.plan.targets, self.plan.count = set(), {"ramp": (8, 12)}, Counter()
+        self.plan.fit = {self.filler.pk: 10, self.good.pk: 60, self.ramp.pk: 25}
+
+    def test_a_tutor_for_any_card_is_never_cut(self):
+        self.plan.spells = {c.pk: c for c in (self.tutor, self.filler)}
+        self.assertEqual(self.plan._cuttable(), [self.filler])
+
+    def test_weak_cards_are_not_suggested_to_fill_the_plan(self):
+        self.plan.options = {c.pk: c for c in (self.filler, self.good, self.ramp)}
+        self.assertEqual(self.plan._worth_adding(), [self.good, self.ramp])
+        self.plan.count["ramp"] = 8  # no longer short of it
+        self.assertEqual(self.plan._worth_adding(), [self.good])
 
 
 class PairingTests(SimpleTestCase):

@@ -37,6 +37,8 @@ ROLES = [
     Role("answers-planeswalker", "Planeswalker answers", ("removal-planeswalker",), skip_tags=("removal-bounce",)),
     # Not shown: used by the mana check's cheap card draw count, and to match removal with removal of the same kind.
     Role("cantrip", "Cantrips", ("cantrip",)),
+    # Finds any card: worth more than one that only finds, say, a Goblin or a card of the same mana value.
+    Role("any-tutor", "Tutors for any card", ("tutor-card",), skip_cards=("tutor-mv", "tutor-from-opponent")),
     Role("counter", "Counterspells", ("counterspell",)),
     Role("spot", "Targeted removal", ("spot-removal",)),
     Role("answers-creature", "Creature answers", ("removal-creature",), skip_tags=("removal-bounce",)),

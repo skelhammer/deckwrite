@@ -4,8 +4,9 @@ Each card gets a "fit" score: how many decks with this commander run it and how 
 (EDHREC), how much it is played overall, and whether it shares the deck's own themes (a creature type or Scryfall
 tags that many of its cards have), less a little for costing a lot of mana. A swap is worth the difference in fit, plus what it does for
 the deck's jobs: filling a job that is short counts for much, piling onto one that is full counts against.
-Swaps are picked one at a time, best first, each weighed against its price, then shown like for like. Lands are settled first, against
-the mana check's target. Pieces of combos the deck already has, and cards marked "keep", are never cut.
+Swaps are picked one at a time, best first, each weighed against its price, then shown like for like. The picking stops when no
+card left is clearly better. Lands are settled first, against
+the mana check's target. Pieces of combos the deck already has, tutors for any card, and cards marked "keep", are never cut.
 
 A player can also choose a theme (from EDHREC's, or a creature type) and another commander to try. Cards outside
 the new commander's colors go first, then the deck is moved toward what decks of that theme play.
@@ -29,11 +30,16 @@ DEFAULT_BUDGET = Decimal(50)
 MAX_SWAPS = 15
 MAX_REBUILD = 40  # when a theme or another commander is chosen
 OFF_THEME_COST = 40  # points lost by a card nothing ties to the chosen theme
+STAPLE, STAPLE_RANK = 20, 1000  # points for the most played cards of the format, down to none at this rank
+KNOWN_RANK = 3000  # a card played less than this pays the whole OFF_THEME_COST; a staple hardly any
+OBSCURE_RANK, OBSCURE = 15000, 0.3  # what its theme counts for, for a card this little played that the theme's decks don't run
+ANY_TUTOR = 25  # points for finding any card: good in every deck, whatever its theme
 TYPICAL = 10  # a card is typical of a theme when its decks play it this much more than others do
 SHARED = 15  # points for each further chosen theme a card is typical of
 THEME_DECKS = 20  # a commander's theme page counts from this many decks
 OFF_THEME = 0.5  # what a commander's popular cards count for when they aren't popular in the chosen theme
-MIN_GAIN = 15
+MIN_GAIN = 25
+MIN_ADD, MIN_FILL = 35, 20  # the least fit worth suggesting a card for, and for one that fills a job the deck is short of
 SHORT, OVER = 22, 4  # points for each card a job is short of, or over, its usual range
 PRICE_WEIGHT = 40  # points lost by a card that takes the whole budget
 LAND_BUDGET = Decimal("0.35")  # at most this much of the budget goes to lands
@@ -327,13 +333,17 @@ class Planner:
             # Each chosen theme counts on its own; the ones after the best count half.
             points = sorted((min(THEME_MAX, sum(t.points for t in themes if t.of == of)) for of in {t.of for t in themes}), reverse=True)
             both = max(0, len(row.get("shared", ())) - 1) if row else 0
-            self.fit[c.pk] = (share + max(0, synergy) * 0.5 + max(0, 15 - rank / 500) + sum(points[:1]) + sum(points[1:]) / 2 + SHARED * both
+            theme = sum(points[:1]) + sum(points[1:]) / 2
+            if not row and rank > KNOWN_RANK:
+                theme *= max(OBSCURE, 1 - (1 - OBSCURE) * (rank - KNOWN_RANK) / (OBSCURE_RANK - KNOWN_RANK))
+            general = max(0, 15 - rank / 500) + STAPLE * max(0, 1 - rank / STAPLE_RANK) + ANY_TUTOR * ("any-tutor" in self.roles.get(c.pk, ()))
+            self.fit[c.pk] = (share + max(0, synergy) * 0.5 + general + theme + SHARED * both
                               - 1.5 * max(0, float(c.mana_value) - 4))
             # For a creature type only the type itself counts, not a side theme such as lifegain.
             tribal = {t.name for t in self.chosen if t.tribe}
             on_theme = any(t.tribe or t.of not in tribal for t in themes)
             if self.theme_rows and _front(c) not in self.theme_rows and not on_theme:
-                self.fit[c.pk] -= OFF_THEME_COST
+                self.fit[c.pk] -= OFF_THEME_COST * min(1, rank / KNOWN_RANK)
 
     # ---------------------------------------------------------------- choosing
 
@@ -374,7 +384,14 @@ class Planner:
         return best
 
     def _cuttable(self):
-        return [c for c in self.spells.values() if c.pk not in self.protected]
+        """Never a combo piece, nor a tutor that finds any card: it stands in for the best card in the deck."""
+        return [c for c in self.spells.values() if c.pk not in self.protected and "any-tutor" not in self.roles.get(c.pk, ())]
+
+    def _worth_adding(self):
+        """The cards good enough to take another's place. When they run out the plan stops, whatever is left to spend."""
+        short = {job for job, (low, _) in self.targets.items() if self.count[job] < low}
+        return [c for c in self.options.values() if not is_land(c)
+                and self.fit[c.pk] >= (MIN_FILL if short & self.roles.get(c.pk, set()) else MIN_ADD)]
 
     def _take(self, add, cut, land=False):
         must = cut is None and add is not None and self.must
@@ -420,7 +437,11 @@ class Planner:
                 why.append(f"{BY_KEY[job].label.lower()} is short: {self.count[job]} of {self.targets[job][0]}")
         if self.theme.get(card.pk):
             why.append(f"fits the deck's theme ({', '.join(self.theme[card.pk][:2])})")
-        if not why and card.edhrec_rank:
+        if "any-tutor" in jobs:
+            why.append("finds any card in the deck")
+        if not land and card.edhrec_rank and card.edhrec_rank <= STAPLE_RANK // 2:
+            why.append(f"a staple: number {card.edhrec_rank} of all Commander cards")
+        elif not why and card.edhrec_rank:
             why.append(f"widely played (rank {card.edhrec_rank:,})")
         return why
 
@@ -439,6 +460,8 @@ class Planner:
                 why.append(f"plenty of {BY_KEY[job].label.lower()}: {self.count[job]}")
         if not jobs & set(SHOWN):
             why.append("none of the usual jobs")
+        if self.rows and card.edhrec_rank and card.edhrec_rank > 10000:
+            why.append(f"rarely played in any deck (rank {card.edhrec_rank:,})")
         if card.mana_value >= 6:
             why.append(f"costs {int(card.mana_value)} mana")
         return why
@@ -531,7 +554,7 @@ class Planner:
                 break
             self._take(add, None)
         for _ in range(MAX_REBUILD if self.chosen or self.new_commander else MAX_SWAPS):
-            gain, add, cut = self._best(spells(), self._cuttable())
+            gain, add, cut = self._best(self._worth_adding(), self._cuttable())
             if add is None or cut is None or gain < MIN_GAIN:
                 break
             self._take(add, cut)
