@@ -35,8 +35,9 @@
       </form>
     </details>
     {% endif %}
+    <div class="mdeck mwish" data-wishbar="{{ card.pk }}"><span>Wish list</span><select data-heart-to aria-label="The deck whose wish list it goes to"></select><button class="btn sm" type="button" data-heart="{{ card.pk }}">{% icon "heart" %}<span data-heart-text>Add</span></button></div>
     {% if not card.arena_only %}<details class="addcopy">
-      <summary>+ Add to a wish list</summary>
+      <summary>+ Add to another list, or several copies</summary>
       <form method="post" action="{% url 'collection:wishlist_add_any' %}" class="grid-fields">{% csrf_token %}
         <input type="hidden" name="card" value="{{ card.pk }}"><input type="hidden" name="next" value="{{ request.path }}">
         <label>Wish list<input name="list" list="wishlist-names" value="{{ wishlist_names.0|default:'Wish list' }}"></label>

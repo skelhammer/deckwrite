@@ -111,5 +111,5 @@ def alerts(owner):
     """The owner's fired price alerts, newest first."""
     return list(
         WishItem.objects.filter(wishlist__owner=owner, alert_hit_at__isnull=False)
-        .select_related("card", "wishlist").order_by("-alert_hit_at")
+        .select_related("card", "wishlist__deck").order_by("-alert_hit_at")
     )

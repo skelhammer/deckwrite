@@ -1984,3 +1984,16 @@ button.chip { border: 0; cursor: pointer; }
   .mside:hover:not(:disabled) { color: var(--gold); }
   .mside:disabled { opacity: .3; cursor: default; }
 }
+
+/* ---- hearts: a card onto a deck's wish list ---- */
+.cardgrid > li > .wheart { grid-area: 1 / 1; z-index: 3; position: relative; align-self: start; justify-self: end; margin: 0 10% 0 0; top: calc(var(--pw, 160px) * .58); }
+.wheart { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: rgba(9,9,11,.72); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.22); transition: transform var(--t), background var(--t), color var(--t); }
+.wheart svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
+.wheart:hover { transform: scale(1.12); background: rgba(9,9,11,.92); }
+.wheart[aria-pressed="true"], .mwish [aria-pressed="true"] svg { color: #ff6b81; }
+:is(.wheart, .mwish .btn)[aria-pressed="true"] svg { fill: currentColor; }
+.cstools .heartto { display: inline-flex; flex-flow: row nowrap; align-items: center; gap: 8px; margin: 0; color: var(--muted); font-size: var(--f-sm); white-space: nowrap; }
+.heartto > :not(select) { flex: none; margin: 0; }
+.cstools .heartto select { width: auto; margin: 0; max-width: 200px; text-overflow: ellipsis; }
+.mwish { margin: 0 0 12px; }
+.mwish select { width: auto; max-width: min(260px, 50vw); min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: var(--f-sm); text-overflow: ellipsis; }

@@ -3,18 +3,50 @@
 from collections import Counter, defaultdict
 
 from django.db import transaction
-from django.db.models import Sum
+from django.db.models import Q
 
 from cards.models import Card, Printing
 
 from . import binders as binder_ops
 from . import ownership
-from .models import WishItem, WishList
+from .models import Deck, WishItem, WishList
 
 
 def get_list(owner, name):
     name = binder_ops.clean_name(name) or "Wish list"
     return WishList.objects.get_or_create(owner=owner, name=name)[0]
+
+
+GENERAL = "Wish list"  # where a card goes that isn't wanted for a deck
+
+
+def deck_list(deck):
+    """The deck's own wish list, made the first time it's needed. Takes over the list its upgrade plan used to fill."""
+    found = WishList.objects.filter(deck=deck).first()
+    if found:
+        return found
+    free = WishList.objects.filter(owner=deck.owner, deck=None)
+    names = [f"{deck.name[:80]}: upgrades", f"{deck.name[:80]}: wish list"]
+    found = next((wl for name in names for wl in free.filter(name=name)), None)
+    if found is None:
+        name = names[1]
+        if WishList.objects.filter(owner=deck.owner, name=name).exists():  # another deck of this name has it
+            name = f"{deck.name[:70]} ({deck.pk}): wish list"
+        found = WishList(owner=deck.owner, name=name)
+    found.deck = deck
+    found.save()
+    return found
+
+
+def hearts(owner):
+    """What the hearts on card pictures need: the decks to pick from, latest first, and the lists each card is on
+    (deck ids, 0 for the general list)."""
+    on = defaultdict(list)
+    items = WishItem.objects.filter(wishlist__owner=owner).filter(Q(wishlist__deck__isnull=False) | Q(wishlist__name=GENERAL))
+    for card_id, deck_id in items.values_list("card_id", "wishlist__deck_id").distinct():
+        on[str(card_id)].append(deck_id or 0)
+    decks = Deck.objects.filter(owner=owner).order_by("-updated_at").values("pk", "name")
+    return {"decks": [{"id": d["pk"], "name": d["name"]} for d in decks], "on": on}
 
 
 def add(wishlist, card, quantity=1, printing=None, foil=False):
@@ -53,7 +85,7 @@ def priced(items, owner):
 
 
 def summaries(owner):
-    lists = list(WishList.objects.filter(owner=owner).prefetch_related("items__card__default_printing", "items__printing"))
+    lists = list(WishList.objects.filter(owner=owner).select_related("deck").prefetch_related("items__card__default_printing", "items__printing"))
     for wl in lists:
         items = priced(wl.items.all(), owner)
         wl.count = sum(i.quantity for i in items)

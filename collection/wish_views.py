@@ -3,6 +3,7 @@
 from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
@@ -29,17 +30,52 @@ def wishlist_new(request):
     return redirect("collection:wishlist", pk=wl.pk)
 
 
-def wishlist_detail(request, pk):
-    wl = _list(request, pk)
+def _list_context(request, wl):
+    """What a list's cards and forms show. A deck that has no list yet has no cards on it."""
+    if wl is None:
+        return {"wl": None, "items": [], "count": 0, "total": 0}
     items = wishlists.priced(wl.items.select_related("card", "card__default_printing", "printing"), request.user)
-    return render(request, "collection/wishlist.html", {
+    return {
         "wl": wl,
         "items": items,
         "count": sum(i.quantity for i in items),
         "total": sum(i.total for i in items),
         "binder_names": binder_ops.binder_names(request.user),
         "deck_places": binder_ops.deck_places(request.user),
-    })
+    }
+
+
+def wishlist_detail(request, pk):
+    wl = _list(request, pk)
+    if wl.deck_id:
+        return redirect("decks:wishlist", pk=wl.deck_id)
+    return render(request, "collection/wishlist.html", _list_context(request, wl))
+
+
+def deck_wishlist(request, pk):
+    """A deck's Wish list tab."""
+    deck = get_object_or_404(Deck, pk=pk, owner=request.user)
+    return render(request, "decks/wishlist.html", {"deck": deck, **_list_context(request, WishList.objects.filter(deck=deck).first())})
+
+
+def heart_data(request):
+    response = JsonResponse(wishlists.hearts(request.user))
+    response["Cache-Control"] = "no-store"
+    return response
+
+
+@require_POST
+def heart(request):
+    """Put a card on a deck's wish list (or the general one), or take it off: the heart on a card's picture."""
+    card = get_object_or_404(Card, pk=as_uuid(request.POST.get("card", "")))
+    deck_id = as_int(request.POST.get("deck"))
+    wl = wishlists.deck_list(get_object_or_404(Deck, pk=deck_id, owner=request.user)) if deck_id else wishlists.get_list(request.user, wishlists.GENERAL)
+    on = request.POST.get("on") == "1"
+    if not on:
+        wl.items.filter(card=card).delete()
+    elif not wl.items.filter(card=card).exists():
+        wishlists.add(wl, card)
+    return JsonResponse({"on": on, "message": f"{card.name} {'is on' if on else 'is off'} {wl.title}"})
 
 
 def _card_from_post(request):
@@ -57,7 +93,11 @@ def _card_from_post(request):
 @require_POST
 def wishlist_add(request, pk=None):
     """Add a card by name (a list page) or from a card page (which names the list)."""
-    wl = _list(request, pk) if pk else wishlists.get_list(request.user, request.POST.get("list") or "Wish list")
+    deck_id = as_int(request.POST.get("deck"))
+    if deck_id:
+        wl = wishlists.deck_list(get_object_or_404(Deck, pk=deck_id, owner=request.user))
+    else:
+        wl = _list(request, pk) if pk else wishlists.get_list(request.user, request.POST.get("list") or "Wish list")
     wl_url = reverse("collection:wishlist", args=[wl.pk])
     card = _card_from_post(request)
     if card is None:
@@ -71,7 +111,7 @@ def wishlist_add(request, pk=None):
     if request.POST.get("printing"):
         printing = Printing.objects.filter(pk=as_uuid(request.POST["printing"]), card=card).first()
     wishlists.add(wl, card, quantity, printing=printing, foil=bool(request.POST.get("foil")))
-    messages.success(request, f"Added {quantity}× {card.name} to {wl.name}.")
+    messages.success(request, f"Added {quantity}× {card.name} to {wl.title}.")
     return redirect(local_next(request) or wl_url)
 
 

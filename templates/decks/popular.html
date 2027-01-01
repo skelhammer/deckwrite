@@ -26,7 +26,7 @@
 {% for heading, rows in lists %}
 <section class="popgroup">
   <h2 class="fmt-title">{{ heading }} · {{ rows|length }}</h2>
-  <ul class="cardgrid popgrid">
+  <ul class="cardgrid popgrid hearts">
     {% for r in rows %}
     <li>
       {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" title="{{ r.name }}" data-panel="{{ u }}panel/">{% card_img r.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ r.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}</a>{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}

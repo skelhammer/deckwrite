@@ -1,0 +1,31 @@
+{% load mtg %}{% comment %}A wish list's cards and its add box: on its own page and on a deck's Wish list tab.{% endcomment %}
+{% if items %}<p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p>{% endif %}
+<form method="post" action="{% if deck %}{% url 'collection:wishlist_add_any' %}{% else %}{% url 'collection:wishlist_add' wl.pk %}{% endif %}" class="box addcard row" data-live data-refocus="name">{% csrf_token %}{% if deck %}<input type="hidden" name="deck" value="{{ deck.pk }}">{% endif %}
+  <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
+  <label>Qty<input type="number" name="quantity" value="1" min="1" max="99"></label>
+  <label class="check"><input type="checkbox" name="foil"> Foil</label>
+  <button class="btn primary" type="submit">{% icon "plus" %}Add</button>
+</form>
+<datalist id="binder-names">{% for n in binder_names %}<option value="{{ n }}">{% endfor %}</datalist>
+<ul class="witems">
+  {% for i in items %}{% url 'cards:detail' i.card_id as u %}
+  <li class="witem">
+    <a href="{{ u }}" data-panel="{{ u }}panel/">{% if i.shown_printing.images %}<img src="{% card_img i.shown_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}</a>
+    <span class="wname"><a href="{{ u }}" data-panel="{{ u }}panel/"><b>{{ i.card.name }}</b></a><small>{% if i.printing %}{{ i.printing.set_code|upper }} #{{ i.printing.collector_number }}{% else %}any version{% endif %}{% if i.foil %} · foil{% endif %}{% if i.owned %} · <span class="ok">you own {{ i.owned }}</span>{% endif %}</small></span>
+    <form method="post" action="{% url 'collection:wishitem_step' i.pk %}" class="stepper" data-live>{% csrf_token %}<button type="submit" name="delta" value="-1" aria-label="One fewer">−</button><b>{{ i.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more">+</button></form>
+    <span class="wprice">{{ i.total|usd }}{% if i.quantity > 1 %}<br><small class="muted">{{ i.price|usd }} each</small>{% endif %}</span>
+    <form method="post" action="{% url 'collection:wishitem_alert' i.pk %}" class="walert{% if i.alert_hit_at %} hit{% endif %}" data-live>{% csrf_token %}
+      {% if i.alert_hit_at %}<span class="small"><b>Price drop:</b> {{ i.alert_price|usd }} on {{ i.alert_hit_at|date:"M j" }} (alert at {{ i.alert_below|usd }})</span>
+      {% else %}<label class="small muted">Alert at $<input type="text" name="below" inputmode="decimal" size="6" value="{{ i.alert_below|default_if_none:'' }}" placeholder="price" aria-label="Tell me when it costs this much or less"></label>{% endif %}
+      <button class="btn sm" type="submit">{% if i.alert_hit_at %}Clear{% elif i.alert_below %}Update{% else %}Set{% endif %}</button>
+      {% if i.alert_hit_at %}<input type="hidden" name="below" value="">{% endif %}
+    </form>
+    <form method="post" action="{% url 'collection:wishitem_got' i.pk %}" class="wgot" data-live>{% csrf_token %}
+      <span class="small muted">Got it →</span>
+      {% include "collection/_binder_pick.html" %}
+      <button class="btn sm" type="submit">{% icon "plus" %}Move to collection</button>
+    </form>
+  </li>
+  {% endfor %}
+</ul>
+{% if not items %}{% blank "Nothing on this list yet" note="Add a card above, or tap the heart on any card." %}{% endblank %}{% endif %}

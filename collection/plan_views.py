@@ -148,14 +148,14 @@ def plan_apply(request, pk):
     wanted = [str(a) for _, a in pairs if a]
     used = ownership.usage(deck.owner, wanted)
     free = {cid for cid, n in ownership.owned_counts(deck.owner, wanted).items() if n > (used[cid].used if cid in used else 0)}
-    wishlist = wishlists.get_list(deck.owner, f"{deck.name[:80]}: upgrades")
+    wishlist = wishlists.deck_list(deck)
     on_list = set(wishlist.items.values_list("card_id", flat=True))
     cards = [c for c in Card.objects.filter(pk__in=[a for _, a in pairs if a])
              if not c.is_basic_land and str(c.pk) not in free and c.pk not in on_list]
     for card in cards:
         wishlists.add(wishlist, card)
     if cards:
-        messages.success(request, f"Added {len(cards)} card{'' if len(cards) == 1 else 's'} to “{wishlist.name}”.")
+        messages.success(request, f"Added {len(cards)} card{'' if len(cards) == 1 else 's'} to “{wishlist.title}”.")
     else:
         messages.info(request, "Nothing new to buy: you own those cards or they're already on the list.")
     return redirect("collection:wishlist", pk=wishlist.pk)

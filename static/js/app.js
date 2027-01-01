@@ -167,6 +167,8 @@
     document.body.style.overflow = "hidden";
     try {
       slot.innerHTML = await getPanel(url);
+      if (modalCtx.slot) $$("[data-wishbar]", slot).forEach(b => b.remove());  // it's in the deck already
+      paintHearts();
       if (foil) setFoil(slot, foil);
     } catch (e) {
       slot.innerHTML = '<p class="errbox">Could not load this card. <a href="' + url.replace(/panel\/(\?.*)?$/, "") + '">Open its page</a>.</p>';
@@ -622,7 +624,73 @@
   window.addEventListener("popstate", () => location.reload());  // pages swapped in place have no history of their own
 
   /* Set up what a freshly swapped-in part of the page needs. */
+  /* Hearts: put a card on a deck's wish list, from its picture in a list (ul.hearts) or from its details. They go to the
+     page's own deck (data-hearts), else to the deck picked last. */
+  const heartUrls = $("#heartUrls");
+  const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20S4 15 4 9.4A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 8 2.4C20 15 12 20 12 20z"/></svg>';
+  let heartData = null, heartPick = null, heartPage = "";
+  const loadHearts = () => heartData = heartData || fetch(heartUrls.dataset.list, { credentials: "same-origin" })
+    .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch(() => { heartData = null; return null; });
+  function heartDeck(data) {
+    const box = $("main [data-hearts]"), page = box ? box.dataset.hearts : "", known = id => id === "0" || data.decks.some(d => String(d.id) === id);
+    if (page !== heartPage) { heartPage = page; heartPick = null; }
+    return [heartPick, page, store.get("heartDeck", "")].find(id => id && known(id)) || (data.decks.length ? String(data.decks[0].id) : "0");
+  }
+  async function paintHearts() {
+    if (!heartUrls || !window.fetch) return;
+    $$("ul.hearts > li > a[data-panel]").forEach(a => {
+      if ($(".wheart", a.parentNode)) return;
+      const b = document.createElement("button");
+      b.type = "button"; b.className = "wheart"; b.innerHTML = HEART; b.dataset.name = a.title;
+      b.dataset.heart = (a.dataset.panel.match(/[0-9a-f-]{36}/) || [""])[0];
+      a.after(b);
+    });
+    if (!$("[data-heart], [data-heart-to]")) return;
+    const data = await loadHearts();
+    if (!data) return;
+    const to = heartDeck(data), deck = data.decks.find(d => String(d.id) === to), where = deck ? deck.name + "'s wish list" : "your wish list";
+    $$("[data-heart-to]").forEach(s => {
+      if (s.options.length !== data.decks.length + 1) s.replaceChildren(...data.decks.map(d => new Option(d.name, d.id)), new Option("No deck in particular", "0"));
+      s.value = to;
+    });
+    $$("[data-heart]").forEach(b => {
+      const on = (data.on[b.dataset.heart] || []).includes(Number(to)), text = $("[data-heart-text]", b);
+      b.setAttribute("aria-pressed", String(on));
+      b.title = (on ? "On " : "Add to ") + where;
+      b.setAttribute("aria-label", (b.dataset.name ? b.dataset.name + ": " : "") + (on ? "take off " : "add to ") + where);
+      if (text) text.textContent = on ? "On the list" : "Add";
+    });
+    $$("[data-wishcount]").forEach(n => { n.textContent = Object.values(data.on).filter(l => l.includes(Number(n.dataset.wishcount))).length || ""; });
+  }
+  document.addEventListener("change", e => {
+    if (!e.target.matches || !e.target.matches("[data-heart-to]")) return;
+    heartPick = e.target.value; store.set("heartDeck", heartPick);
+    paintHearts();
+  });
+  document.addEventListener("click", async e => {
+    const b = e.target.closest && e.target.closest("[data-heart]");
+    if (!b || b.disabled) return;
+    const data = await loadHearts();
+    if (!data) { toast("Couldn't load your wish lists", "error"); return; }
+    const to = heartDeck(data), id = b.dataset.heart, list = data.on[id] = data.on[id] || [], on = !list.includes(Number(to));
+    const token = $("input[name=csrfmiddlewaretoken]");
+    b.disabled = true;
+    try {
+      const r = await fetch(heartUrls.dataset.set, { method: "POST", credentials: "same-origin", headers: { "X-CSRFToken": token ? token.value : "" },
+        body: new URLSearchParams({ card: id, deck: to, on: on ? "1" : "0" }) });
+      if (!r.ok) throw new Error(r.status);
+      const done = await r.json();
+      data.on[id] = on ? [...list, Number(to)] : list.filter(d => d !== Number(to));
+      toast(done.message);
+    } catch (err) { toast("Couldn't change the wish list", "error"); }
+    b.disabled = false;
+    paintHearts();
+  });
+  paintHearts();
+
   function wire(root) {
+    heartData = null;  // the page may have changed a list
+    paintHearts();
     bindCards(root);
     countPicked();
     initDeck();

@@ -9,8 +9,8 @@
 {% popup "New wish list" css="primary" icon="plus" %}<form method="post" action="{% url 'collection:wishlist_new' %}">{% csrf_token %}<input name="name" placeholder="Name" required maxlength="100" aria-label="Wish list name"><button class="btn primary" type="submit">{% icon "plus" %}Make it</button></form>{% endpopup %}
 {% endhead %}
 {% if lists %}
-<ul class="tiles">{% for wl in lists %}{% url 'collection:wishlist' wl.pk as link %}{% tile wl.name url=link art=wl.cover %}<small>{{ wl.count }} card{{ wl.count|pluralize }} · {{ wl.total|usd }}</small>{% endtile %}{% endfor %}</ul>
+<ul class="tiles">{% for wl in lists %}{% url 'collection:wishlist' wl.pk as link %}{% tile wl.title url=link art=wl.cover %}<small>{{ wl.count }} card{{ wl.count|pluralize }} · {{ wl.total|usd }}</small>{% endtile %}{% endfor %}</ul>
 {% else %}
-{% blank "No wish lists yet" note="Make one here, add a card from its page, or let a deck put what it's missing on one. ManaBox wish lists come in when you import." %}{% endblank %}
+{% blank "No wish lists yet" note="Tap the heart on any card to put it on a deck's list, make one here, or let a deck put what it's missing on one. ManaBox wish lists come in when you import." %}{% endblank %}
 {% endif %}
 {% endblock %}

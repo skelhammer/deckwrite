@@ -303,10 +303,10 @@ class DeckTabTests(DeckTestBase):
         DeckSlot.objects.create(deck=deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
         with mock.patch("collection.edhrec.fetch", side_effect=edhrec.LookupFailed("offline")):
             for page, current in (("view", "Cards"), ("plan", "Upgrade"), ("popular", "Upgrade"), ("upgrades", "Upgrade"),
-                                  ("combos", "Combos"), ("settings", "Settings"), ("history", None), ("edit", None)):
+                                  ("combos", "Combos"), ("wishlist", "Wish list"), ("settings", "Settings"), ("history", None), ("edit", None)):
                 with self.subTest(page=page):
                     response = self.client.get(reverse(f"decks:{page}", args=[deck.pk]))
-                    self.assertContains(response, 'role="tab"', count=7)
+                    self.assertContains(response, 'role="tab"', count=8)
                     self.assertContains(response, 'aria-label="Your decks"')
                     self.assertContains(response, "<h1>Tabs</h1>")
                     self.assertContains(response, 'aria-selected="true"', count=1 if current else 0)

@@ -1,0 +1,12 @@
+{% extends "decks/_frame.html" %}
+{% load mtg %}
+{% block title %}{{ deck.name }}: wish list{% endblock %}
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="wish" %}{% endblock %}
+{% block deck_body %}
+{% head "Wish list" level=2 note="Cards you want for this deck. They aren't in it, or in your collection, until you say so." %}
+<a class="btn primary" href="{% url 'cards:search' %}?{{ head.find_query }}">{% icon "search" %}Find cards</a>
+{% if deck.format.has_commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}">{% icon "chart" %}Popular cards</a>{% endif %}
+{% if items %}<a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">{% icon "export" %}Download list</a>{% endif %}
+{% endhead %}
+{% include "collection/_wishbody.html" %}
+{% endblock %}

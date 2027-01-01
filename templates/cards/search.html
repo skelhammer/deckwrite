@@ -88,7 +88,7 @@
   <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
 </form>
 
-<section class="csresults" id="cardResults" aria-label="Results">
+<section class="csresults" id="cardResults" aria-label="Results" data-hearts="{{ form.deck.value|default:'' }}">
 {% if form.tag.errors %}<p class="notice warn">{{ form.tag.errors.0 }}</p>{% endif %}
 {% if page is not None %}
 {% if chips %}<div class="cschips">{% for c in chips %}<a class="chip" href="?{{ c.query }}" title="Remove this filter">{{ c.label }} <span aria-hidden="true">×</span></a>{% endfor %}</div>{% endif %}
@@ -98,6 +98,7 @@
       <form method="post" action="{% url 'cards:search_save' %}" class="popbody">{% csrf_token %}<input type="hidden" name="query" value="{{ query }}"><input name="name" maxlength="80" required placeholder="Name it" aria-label="Name for this search"><button class="btn primary" type="submit">Save</button></form>
     </details></span>
   <span class="cstools">
+    {% if view != "list" %}<label class="heartto" title="Tap the heart on a card to put it on this deck's wish list">{% icon "heart" %}<span>Hearts go to</span><select data-heart-to aria-label="The deck whose wish list hearts go to"></select></label>{% endif %}
     <select name="sort" form="cardSearch" aria-label="Sort by">{% for v, l in form.sort.field.choices %}<option value="{{ v }}"{% if form.sort.value == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
     <span class="toggle">
       <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Images</a>
@@ -122,7 +123,7 @@
   </tbody>
 </table>
 {% else %}
-<ul class="cardgrid">{% for card in page %}{% cardpic card own=owned|get_item:card.pk price=card.cheapest %}{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}{% endcardpic %}{% endfor %}</ul>
+<ul class="cardgrid hearts">{% for card in page %}{% cardpic card own=owned|get_item:card.pk price=card.cheapest %}{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}{% endcardpic %}{% endfor %}</ul>
 {% endif %}
 {% include "partials/pager.html" %}
 {% elif not form.tag.errors %}

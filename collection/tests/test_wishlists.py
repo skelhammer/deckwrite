@@ -51,3 +51,48 @@ class WishListTests(DeckTestBase):
         theirs = wishlists.get_list(self.other, "Theirs")
         self.assertEqual(self.client.get(reverse("collection:wishlist", args=[theirs.pk])).status_code, 404)
         self.assertNotContains(self.client.get(reverse("collection:wishlists")), "Theirs")
+
+    def heart(self, card, deck=0, on=1):
+        return self.client.post(reverse("collection:heart"), {"card": str(card.pk), "deck": deck, "on": on})
+
+    def test_heart_puts_a_card_on_the_decks_list_and_takes_it_off(self):
+        deck = self.deck("Spiders", self.rock)
+        self.assertEqual(self.heart(self.bolt, deck.pk).json()["on"], True)
+        self.heart(self.bolt, deck.pk)  # twice is still one
+        self.assertEqual([(i.card, i.quantity) for i in deck.wishlist.items.all()], [(self.bolt, 1)])
+        self.assertEqual(self.client.get(reverse("collection:hearts")).json()["on"], {str(self.bolt.pk): [deck.pk]})
+        self.assertContains(self.client.get(reverse("decks:wishlist", args=[deck.pk])), "Test Bolt")
+        self.assertRedirects(self.client.get(reverse("collection:wishlist", args=[deck.wishlist.pk])), reverse("decks:wishlist", args=[deck.pk]))
+        self.heart(self.bolt, deck.pk, on=0)
+        self.assertFalse(deck.wishlist.items.exists())
+
+    def test_heart_without_a_deck_and_for_someone_elses(self):
+        self.heart(self.bolt)
+        self.assertEqual(WishList.objects.get().name, "Wish list")
+        self.assertEqual(self.client.get(reverse("collection:hearts")).json()["on"], {str(self.bolt.pk): [0]})
+        deck = self.deck("Spiders")
+        deck.owner = self.other
+        deck.save()
+        self.assertEqual(self.heart(self.bolt, deck.pk).status_code, 404)
+        self.assertEqual(self.client.get(reverse("decks:wishlist", args=[deck.pk])).status_code, 404)
+
+    def test_deck_list_takes_over_the_plans_old_list_and_outlives_the_deck(self):
+        old = wishlists.get_list(self.user, "Spiders: upgrades")
+        wishlists.add(old, self.bolt)
+        deck = self.deck("Spiders")
+        self.assertEqual(wishlists.deck_list(deck), old)
+        ants = self.deck("Ants")
+        first = wishlists.deck_list(ants)
+        ants.name = "Beetles"
+        ants.save()
+        self.assertEqual(WishList.objects.get(pk=first.pk).title, "Beetles: wish list")
+        self.assertNotEqual(wishlists.deck_list(self.deck("Ants")), first)  # the name is taken, not the list
+        deck.delete()
+        self.assertTrue(WishList.objects.filter(pk=old.pk, deck=None).exists())
+
+    def test_adding_by_name_on_the_decks_tab(self):
+        deck = self.deck("Spiders")
+        self.assertContains(self.client.get(reverse("decks:wishlist", args=[deck.pk])), "Nothing on this list yet")
+        r = self.client.post(reverse("collection:wishlist_add_any"), {"deck": deck.pk, "name": "Test Bolt"}, follow=True)
+        self.assertEqual(r.redirect_chain[-1][0], reverse("decks:wishlist", args=[deck.pk]))
+        self.assertEqual(deck.wishlist.items.get().card, self.bolt)

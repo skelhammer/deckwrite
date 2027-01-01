@@ -264,6 +264,8 @@ class WishList(models.Model):
 
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="wishlists")
     name = models.CharField(max_length=100)
+    # The deck these cards are wanted for: each deck has one list of its own, on its Wish list tab.
+    deck = models.OneToOneField("Deck", null=True, blank=True, on_delete=models.SET_NULL, related_name="wishlist")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -272,6 +274,11 @@ class WishList(models.Model):
 
     def __str__(self):
         return self.name
+
+    @property
+    def title(self):
+        """What to call it: a deck's list follows the deck's name."""
+        return f"{self.deck.name}: wish list" if self.deck_id else self.name
 
 
 class WishItem(models.Model):

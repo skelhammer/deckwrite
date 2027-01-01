@@ -1,3 +1,4 @@
+{% load ui %}<div class="mdeck mwish" data-wishbar="{{ card.pk }}"><span>Wish list</span><select data-heart-to aria-label="The deck whose wish list it goes to"></select><button class="btn sm" type="button" data-heart="{{ card.pk }}">{% icon "heart" %}<span data-heart-text>Add</span></button></div>
 {% include "cards/_panel.html" %}
 <div class="actions" style="margin-top:14px">
   <a class="btn primary" href="{% url 'cards:detail' card.pk %}">Open card page</a>

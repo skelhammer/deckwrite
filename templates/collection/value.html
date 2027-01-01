@@ -23,7 +23,7 @@
 
 {% if alerts %}
 <h2 class="fmt-title">Price alerts</h2>
-<ul class="alertlist notice ok-box">{% for i in alerts %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a> is {{ i.alert_price|usd }} (alert at {{ i.alert_below|usd }}) · <a href="{% url 'collection:wishlist' i.wishlist_id %}">{{ i.wishlist.name }}</a></li>{% endfor %}</ul>
+<ul class="alertlist notice ok-box">{% for i in alerts %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a> is {{ i.alert_price|usd }} (alert at {{ i.alert_below|usd }}) · <a href="{% url 'collection:wishlist' i.wishlist_id %}">{{ i.wishlist.title }}</a></li>{% endfor %}</ul>
 {% endif %}
 {% if movers and movers.up or movers and movers.down %}
 <div class="results-head"><h2 class="fmt-title" style="margin:0">Biggest price changes</h2>
