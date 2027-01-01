@@ -13,7 +13,7 @@ from .test_plan import edhrec_page
 
 
 class FixTests(DeckTestBase):
-    """Fix gaps, and putting one card in a deck in place of another."""
+    """The Upgrade page's gaps, and putting one card in a deck in place of another."""
 
     def setUp(self):
         super().setUp()
@@ -32,18 +32,34 @@ class FixTests(DeckTestBase):
         return set(self.built.slots.filter(board=DeckSlot.Board.MAIN).values_list("card__name", flat=True))
 
     def test_gaps_biggest_first_with_cards_that_fix_them(self):
-        page = self.client.get(self.url("fix"))
+        page = self.client.get(self.url("plan"), {"cards": "buy"})
         gaps = page.context["gaps"]
         self.assertEqual(gaps[0]["key"], "lands")
         self.assertEqual([g["missing"] for g in gaps], sorted((g["missing"] for g in gaps), reverse=True))
-        ramp = next(g for g in gaps if g["key"] == "ramp")
-        self.assertIn(self.rock, [r["card"] for r in ramp["rows"]])
+        self.assertContains(page, "?gap=ramp")
+        page = self.client.get(self.url("plan"), {"gap": "ramp"})
+        self.assertIn(self.rock, [r["card"] for r in page.context["rows"]])
         self.assertContains(page, f"{self.url('swap')}?card={self.rock.pk}")
+        self.assertNotIn("gap", self.client.get(self.url("plan"), {"gap": "nonsense"}).context)
 
-    def test_a_spare_copy_comes_first(self):
+    def test_only_spare_cards_unless_asked(self):
+        ramp = {"gap": "ramp"}
+        self.assertEqual(self.client.get(self.url("plan"), ramp).context["rows"], [])
         self.own(self.rock)
-        ramp = next(g for g in self.client.get(self.url("fix")).context["gaps"] if g["key"] == "ramp")
-        self.assertEqual((ramp["rows"][0]["card"], ramp["rows"][0]["spare"]), (self.rock, "you have a spare"))
+        rows = self.client.get(self.url("plan"), ramp).context["rows"]
+        self.assertEqual([(r["card"], r["spare"]) for r in rows], [(self.rock, "you have a spare")])
+
+    def test_the_swaps_say_which_gap_they_fill(self):
+        self.own(self.rock)
+        swaps = self.client.get(self.url("plan")).context["swaps"]
+        self.assertEqual(next(s.fills for s in swaps if s.add == self.rock), "Ramp")
+
+    def test_a_card_can_just_be_taken_out(self):
+        self.client.post(self.url("swap_make"), {"card": "", "out": self.bolt.pk})
+        self.assertEqual(self.main(), set())
+
+    def test_the_old_owned_cards_page_leads_here(self):
+        self.assertRedirects(self.client.get(self.url("upgrades")), self.url("plan") + "?cards=own")
 
     def test_the_pop_up_suggests_cuts(self):
         page = self.client.get(self.url("swap"), {"card": self.rock.pk, "next": self.url("popular"), "popup": 1})
@@ -55,8 +71,8 @@ class FixTests(DeckTestBase):
         self.assertEqual(self.client.get(self.url("swap"), {"card": "nonsense"}).status_code, 404)
 
     def test_a_swap_changes_the_deck_and_can_be_undone(self):
-        r = self.client.post(self.url("swap_make"), {"card": self.rock.pk, "out": self.bolt.pk, "next": self.url("fix")})
-        self.assertRedirects(r, self.url("fix"))
+        r = self.client.post(self.url("swap_make"), {"card": self.rock.pk, "out": self.bolt.pk, "next": self.url("plan")})
+        self.assertRedirects(r, self.url("plan"))
         self.assertEqual(self.main(), {"Test Rock"})
         self.assertEqual(self.built.versions.first().label, "Before adding Test Rock")
         # The card to take out is gone now: nothing changes.
@@ -76,5 +92,5 @@ class FixTests(DeckTestBase):
 
     def test_only_your_own_decks(self):
         self.client.force_login(self.other)
-        self.assertEqual(self.client.get(self.url("fix")).status_code, 404)
+        self.assertEqual(self.client.get(self.url("plan")).status_code, 404)
         self.assertEqual(self.client.post(self.url("swap_make"), {"card": self.rock.pk}).status_code, 404)

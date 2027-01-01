@@ -1,98 +1,99 @@
 {% extends "decks/_frame.html" %}
 {% load mtg %}
-{% block title %}{{ deck.name }}: upgrade plan{% endblock %}
+{% block title %}{{ deck.name }}: upgrade{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
 {% include "decks/_upgrade_nav.html" with sub="plan" %}
-{% head "Upgrade plan" level=2 note="What to add, what to take out for it, and why. It weighs what other decks with this commander run (EDHREC), the jobs this deck is short of, its themes, and price. It can't judge your playstyle, so keep the cards you love." %}{% endhead %}
 {% if no_commander %}
 <p class="muted">Pick this deck's commander first.</p>
 {% else %}
-<form method="post" class="planform box">{% csrf_token %}
-  <label class="themepick" title="Also in the deck's settings">Themes {{ form.theme }}</label>
-  <label>Commander {{ form.commander }}</label>
-  <datalist id="theme-names">{% for n in theme_names %}<option value="{{ n }}">{% endfor %}</datalist>
-  <datalist id="commander-names">{% for i in ideas %}<option value="{{ i.card.name }}">{% endfor %}</datalist>
-  {% if not deck.on_arena %}<label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}</label>
-  <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}</label>{% endif %}
-  <label>{{ form.target_bracket.label }} {{ form.target_bracket }}</label>
-  <button class="btn primary" type="submit">{% icon "sync" %}Update plan</button>
-  {% if not deck.target_bracket %}<small class="muted">No bracket set, so this stays in bracket {{ plan.bracket }}, where the deck is now.</small>{% endif %}
-</form>
-{% if theme_ideas %}<div class="planthemes"><span class="note">Themes played with {% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
+{% head "What it needs" level=2 %}{% if user.is_staff %}<a class="btn" href="{% url 'decks:ask' deck.pk %}">{% icon "ask" %}Ask AI</a>{% endif %}{% endhead %}
+{% if gaps or problems %}<ul class="checklist" aria-label="What the deck needs">
+  {% for p in problems %}<li class="bad"><a href="{% url 'decks:view' deck.pk %}#info">{% icon "x" %}<b>Not legal</b><small>{{ p.text }}</small></a></li>{% endfor %}
+  {% for g in gaps %}<li class="low"><a href="?gap={{ g.key }}" {% if g.key == gap.key %}aria-current="true"{% endif %} title="Cards that fix this">{% icon "plus" %}<b>{{ g.label }}</b><small>{{ g.count }}, aim for {{ g.aim }}{% if g.then > g.count %}<br><span class="ok">{{ g.then }} after these swaps{% if g.enough %}, enough by then{% endif %}</span>{% endif %}</small></a></li>{% endfor %}
+</ul>{% endif %}
+{% if fine %}<p class="note covered">{% icon "check" %}{% if gaps %}Already covered: {{ fine|join:", " }}{% else %}Every job is covered and the lands add up{% endif %}.</p>{% endif %}
+
+{% if gap %}{% head gap.label|add:": cards that fix it" level=2 %}<a class="btn" href="{% url 'decks:plan' deck.pk %}">{% icon "back" %}All swaps</a>{% endhead %}
+{% else %}{% head "What to swap" level=2 note="The most important first. Keep the cards you love: it can't judge your playstyle." %}{% endhead %}{% endif %}
+<div class="uptools">
+  <div class="seg" role="group" aria-label="Which cards">
+    <a href="?cards=own{% if gap %}&gap={{ gap.key }}{% endif %}" {% if not buy %}aria-current="true"{% endif %}>Cards I own</a>
+    <a href="?cards=buy{% if gap %}&gap={{ gap.key }}{% endif %}" {% if buy %}aria-current="true"{% endif %}>Include cards to {% if deck.on_arena %}craft{% else %}buy{% endif %}</a>
+  </div>
+  {% if buy and not deck.on_arena %}<label class="upbudget">Budget ${{ form.upgrade_budget }}</label>{% endif %}
+  <details class="upopts"><summary class="btn">{% icon "filter" %}Options</summary>
+  <div class="box">
+  <form method="post" class="planform" id="planopts">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+    {% if deck.on_arena or not buy %}{{ form.upgrade_budget.as_hidden }}{% endif %}
+    <label class="themepick" title="Also in the deck's settings">Themes {{ form.theme }}</label>
+    <label>Commander to try {{ form.commander }}</label>
+    <datalist id="theme-names">{% for n in theme_names %}<option value="{{ n }}">{% endfor %}</datalist>
+    <datalist id="commander-names">{% for i in ideas %}<option value="{{ i.card.name }}">{% endfor %}</datalist>
+    {% if deck.on_arena or not buy %}{{ form.per_card_cap.as_hidden }}{% else %}<label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}</label>{% endif %}
+    <label>{{ form.target_bracket.label }} {{ form.target_bracket }}</label>
+    <button class="btn primary" type="submit">{% icon "sync" %}Update</button>
+  </form>
+  {% if theme_ideas %}<div class="planthemes"><span class="note">Themes played with {% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
   {% for t in theme_ideas %}<button class="popchip" type="button" data-plan-set="theme" data-value="{{ t.name }}" {% if t.name in deck.theme_list %}aria-pressed="true"{% endif %}>{{ t.name }} <small>{{ t.count }}</small></button>{% endfor %}</div>{% endif %}
-{% if ideas %}
-<h2 class="fmt-title">Commanders for {{ plan.chosen_names }}</h2>
-{% regroup ideas by same as groups %}{% for group in groups %}
-<p class="note">{% if group.grouper %}In your deck's colors, so every card stays. Best first.{% else %}In other colors, so some cards may have to go. Best first.{% endif %}</p>
-<ul class="cmdideas">{% for i in group.list|slice:":9" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul>
-{% if group.list|length > 9 %}<details class="cmdmore"><summary class="btn">Show all {{ group.list|length }}</summary><ul class="cmdideas">{% for i in group.list|slice:"9:" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul></details>{% endif %}{% endfor %}
-{% endif %}
-{% if not plan.chosen %}<div class="seg popseg" role="group" aria-label="What to aim for">
+  {% if not plan.chosen %}<div class="seg" role="group" aria-label="What to aim for">
   <a href="?" {% if not popular_style %}aria-current="true"{% endif %}>Keep this deck's theme</a>
   <a href="?style=popular" {% if popular_style %}aria-current="true"{% endif %}>Play it like most decks do</a>
 </div>{% endif %}
-{% if plan.chosen %}<p class="note">Building toward {{ plan.chosen_names }}.{% if plan.themes %} What it looks for: {% for t in plan.theme_labels %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}. Cards that share them are kept and suggested more.{% endif %}</p>{% endif %}
-{% if plan.themes and not plan.chosen %}<p class="note">This deck's themes: {% for t in plan.theme_labels %}{{ t }}{% if not forloop.last %}, {% endif %}{% endfor %}. Cards that share them are kept and suggested more.</p>{% endif %}
-{% if plan.offline %}<div class="notice warn"><p>EDHREC couldn't be reached, so this plan goes by how much cards are played in general, not with this commander.</p></div>{% endif %}
-{% if plan.new_commander %}<p class="note">Trying {{ plan.new_commander.name }}. Your deck stays as it is until you make the swaps.</p>{% endif %}
-{% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: nothing suitable fits the rest of the budget.</p></div>{% endif %}
-{% if plan.swaps or plan.commander_swap %}
-<section class="plansum box" aria-label="The deck before and after">
-  <h2>If you make every swap</h2>
-  <div class="plancols">
+  </div></details>
+</div>
+<p class="note">{% if plan.chosen %}Building toward {{ plan.chosen_names }}{% elif popular_style %}Playing it like most decks do{% else %}Keeping this deck's theme{% endif %}, in bracket {{ plan.bracket }}.{% if plan.new_commander %} Trying {{ plan.new_commander.name }}: your deck stays as it is until you make the swaps.{% endif %}</p>
+{% if plan.offline and not gap %}<div class="notice warn"><p>EDHREC couldn't be reached, so this goes by how much cards are played in general, not with this commander.</p></div>{% endif %}
+
+{% if gap %}
+{% if rows %}<ul class="witems cardrows">{% for r in rows %}{% include "cards/_cardrow.html" with card=r.card own=r.own spare=r.spare price=r.price why=r.why basic=r.basic %}{% endfor %}</ul>
+{% else %}{% blank "Nothing that fits" note="No card fits this deck's colors, bracket and budget." %}{% if not buy %}<a class="btn primary" href="?cards=buy&gap={{ gap.key }}">Include cards to {% if deck.on_arena %}craft{% else %}buy{% endif %}</a>{% endif %}{% endblank %}{% endif %}
+{% if not gap.color %}<p><a class="btn sm" href="{% url 'cards:search' %}?{% if gap.key == "lands" %}type=land{% else %}role={{ gap.key }}{% endif %}&{{ find_query }}">{% icon "search" %}Search all cards for this</a></p>{% endif %}
+{% else %}
+{% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: nothing suitable {% if buy %}fits the rest of the budget{% else %}is spare in your collection{% endif %}.</p></div>{% endif %}
+{% if swaps or plan.commander_swap %}
+<form method="post" id="planform" action="{% url 'decks:plan_apply' deck.pk %}">{% csrf_token %}
+  {% for s in swaps %}<input type="hidden" name="swap" value="{{ s.key }}">{% endfor %}{% if plan.commander_swap %}<input type="hidden" name="commander" value="{{ plan.commander_swap.add.pk }}">{% endif %}
+  <div class="planbar">
+    <span>{{ swaps|length }} swap{{ swaps|length|pluralize }}{% if buys %} · {% if deck.on_arena %}{{ buys|length }} to craft{% else %}{{ buys|length }} to buy, about ${{ plan.spent|floatformat:2 }}{% endif %}{% endif %}{% for name, b, a in scores %}{% if name == "Grade" %} · Grade <b class="g-{{ b.letter }}">{{ b.letter }}</b> → <b class="g-{{ a.letter }}">{{ a.letter }}</b> with all of them{% endif %}{% endfor %}</span>
+    {% if buys %}<button class="btn" name="do" value="wish">{% icon "heart" %}Put the {% if not deck.on_arena %}buys{% else %}new cards{% endif %} on the wish list</button>{% endif %}
+    <button class="btn" name="do" value="swap" title="Changes the deck now; the old list stays in History">{% icon "swap" %}Make all the swaps</button>
+  </div>
+</form>
+<ul class="swaps plan">
+  {% with s=plan.commander_swap %}{% if s %}
+  <li class="swap lead">
+    <div class="planpick">New commander
+      <span class="grow"></span>{% if s.owned == "spare" %}<span class="chip ok">you own it</span>{% else %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</div>
+    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b></span></a>{% endif %}
+    <span class="swaparrow" aria-hidden="true">→</span>
+    {% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>
+  </li>
+  {% endif %}{% endwith %}
+  {% for s in swaps|slice:":10" %}{% include "decks/_planswap.html" %}{% endfor %}
+</ul>
+{% if swaps|length > 10 %}<details class="upmore"><summary class="btn">{% icon "plus" %}Show the other {{ swaps|slice:"10:"|length }}</summary><ul class="swaps plan">{% for s in swaps|slice:"10:" %}{% include "decks/_planswap.html" %}{% endfor %}</ul></details>{% endif %}
+<details class="upmore"><summary class="btn">{% icon "chart" %}Before and after, in numbers</summary><section class="plansum box"><div class="plancols">
     {% if scores %}<div class="planscores">{% for name, b, a in scores %}<div class="planscore"><span>{{ name }}</span>
       <p><b class="g-{{ b.letter }}">{{ b.letter }}<small>{{ b.score }}</small></b><i aria-label="becomes">→</i><b class="g-{{ a.letter }}">{{ a.letter }}<small>{{ a.score }}</small></b></p></div>{% endfor %}</div>{% endif %}
     <table class="planjobs"><thead><tr><th>In the deck</th><th class="num">Now</th><th class="num">After</th><th class="num">Aim for</th><th>Result</th></tr></thead><tbody>
       {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num was">{{ j.now }}</td><td class="num"><b>{{ j.then }}</b></td><td class="num was">{% include "decks/_aim.html" with aim=j.aim why=j.why %}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
       <tr><th scope="row">Average mana value</th><td class="num was">{{ before.mana.avg }}</td><td class="num"><b>{{ after.mana.avg }}</b></td><td class="num was">{% include "decks/_aim.html" with aim="" why=after.mana.avg_why %}</td><td></td></tr>
     </tbody></table>
-  </div>
-</section>
-<form method="post" id="planform" action="{% url 'decks:plan_apply' deck.pk %}" data-plan>{% csrf_token %}
-  <div class="planbar">
-    <span data-plan-total>{% if deck.on_arena %}{{ buys|length }} to craft{% else %}{{ buys|length }} to buy, about ${{ plan.spent|floatformat:2 }}{% endif %}</span>
-    <button class="btn primary" name="do" value="wish">{% icon "heart" %}Put the buys on a wish list</button>
-    <button class="btn" name="do" value="swap" title="Changes the deck now; the old list stays in History">{% icon "swap" %}Make the swaps in the deck</button>
-  </div>
-</form>
-<ul class="swaps plan">
-  {% with s=plan.commander_swap %}{% if s %}
-  <li class="swap lead">
-    <label class="planpick"><input type="checkbox" form="planform" name="commander" value="{{ s.add.pk }}" checked {% if s.buy %}data-buy data-price="{{ s.price|stringformat:'s' }}"{% endif %}> New commander
-      <span class="grow"></span>{% if s.owned == "spare" %}<span class="chip ok">you own it</span>{% else %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</label>
-    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b></span></a>{% endif %}
-    <span class="swaparrow" aria-hidden="true">→</span>
-    {% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>
-  </li>
-  {% endif %}{% endwith %}
-  {% for heading, note, swaps in plan.groups %}<li class="swaphead"><h2>{{ heading }} <small>{{ swaps|length }}</small></h2><p class="note">{{ note }}</p></li>
-  {% for s in swaps %}
-  <li class="swap">
-    <label class="planpick"><input type="checkbox" form="planform" name="swap" value="{{ s.key }}" checked {% if s.buy %}data-buy data-price="{{ s.price|stringformat:'s' }}"{% endif %}> {{ s.match }}
-      <span class="grow"></span>{% if s.owned == "spare" %}<span class="chip ok">you own it</span>{% elif s.owned == "basic" %}<span class="chip">basic land</span>{% elif s.add %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</label>
-    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b><small>{{ s.cut.mana_cost|mana }}</small></span></a>{% else %}<span class="swapcard out muted">Open spot</span>{% endif %}
-    <span class="swaparrow" aria-hidden="true">→</span>
-    {% if s.add %}{% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>{% else %}<span class="swapcard in muted">Nothing</span>{% endif %}
-    <div class="planwhy">
-      {% if s.why_add %}<p><b>In:</b> {{ s.why_add|join:"; " }}{% if s.buy and s.owned %}; yours is in {{ s.owned }}{% endif %}.</p>{% endif %}
-      {% if s.why_cut %}<p><b>Out:</b> {{ s.why_cut|join:"; " }}.</p>{% endif %}
-    </div>
-    <div class="planacts">
-      {% if s.cut and not s.cut.is_basic_land and s.cut.pk not in must_go %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="keep"><button class="btn sm" name="card" value="{{ s.cut.pk }}" aria-label="Keep {{ s.cut.name }}">Keep the old card</button></form>{% endif %}
-      {% if s.add and not s.add.is_basic_land %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="skip"><button class="btn sm" name="card" value="{{ s.add.pk }}" aria-label="Don't suggest {{ s.add.name }}">Don't suggest this</button></form>{% endif %}
-    </div>
-  </li>
-  {% endfor %}{% endfor %}
-</ul>
-{% else %}
-<p class="muted">No clear upgrades within this budget. Try a higher budget, or see <a href="{% url 'decks:popular' deck.pk %}">popular cards</a>.</p>
-{% endif %}
+  </div></section></details>
+{% elif buy %}{% blank "No clear upgrades within this budget" note="Try a higher budget, or look around yourself." %}<a class="btn primary" href="{% url 'decks:popular' deck.pk %}">Browse cards</a>{% endblank %}
+{% else %}{% blank "No clear upgrades among your spare cards" note="Everything that would help is in another deck or not in your collection." %}<a class="btn primary" href="?cards=buy">Include cards to {% if deck.on_arena %}craft{% else %}buy{% endif %}</a>{% endblank %}{% endif %}
+{% if ideas %}<details class="upmore"><summary class="btn">{% icon "up" %}Other commanders for {{ plan.chosen_names }} ({{ ideas|length }})</summary>
+{% regroup ideas by same as groups %}{% for group in groups %}
+<p class="note">{% if group.grouper %}In your deck's colors, so every card stays. Best first.{% else %}In other colors, so some cards may have to go. Best first.{% endif %}</p>
+<ul class="cmdideas">{% for i in group.list|slice:":9" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul>
+{% if group.list|length > 9 %}<details class="cmdmore"><summary class="btn">Show all {{ group.list|length }}</summary><ul class="cmdideas">{% for i in group.list|slice:"9:" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul></details>{% endif %}{% endfor %}</details>{% endif %}
 {% if keep or skip %}
 <section class="box planmarks">
   {% if keep %}<p><b>Always kept</b> (tap to undo)</p><div class="poprow">{% for c in keep %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="keep"><button class="popchip" name="card" value="{{ c.pk }}">{{ c.name }} ×</button></form>{% endfor %}</div>{% endif %}
   {% if skip %}<p><b>Never suggested</b> (tap to undo)</p><div class="poprow">{% for c in skip %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="skip"><button class="popchip" name="card" value="{{ c.pk }}">{{ c.name }} ×</button></form>{% endfor %}</div>{% endif %}
 </section>
+{% endif %}
 {% endif %}
 {% endif %}
 {% endblock %}

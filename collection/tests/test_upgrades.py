@@ -2,6 +2,7 @@ from django.urls import reverse
 
 from cards.models import Card
 from cards.tests import factories as f
+from collection.models import FormatProfile
 from collection.upgrades import better_options
 
 from .test_decks import DeckTestBase
@@ -40,4 +41,7 @@ class UpgradeTests(DeckTestBase):
         deck = self.deck("Cheap", self.dfc)
         self.own(self.rock)
         self.assertEqual(self.options(deck), [])  # the rock costs more than the card it would replace
+        # Its own page only for decks without a commander: the others have the Upgrade page.
+        deck.format = FormatProfile.objects.filter(has_commander=False).first()
+        deck.save()
         self.assertContains(self.client.get(reverse("decks:upgrades", args=[deck.pk])), "Nothing clearly better")

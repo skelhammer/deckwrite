@@ -1013,6 +1013,8 @@ def deck_upgrades(request, pk):
     from .upgrades import better_options
 
     deck = _get_deck(request, pk)
+    if deck.format.has_commander:  # those have the planner, which looks at spare cards too
+        return redirect(reverse("decks:plan", args=[deck.pk]) + "?cards=own")
     slots = list(deck.slots.select_related("card", "card__default_printing"))
     include_used = request.GET.get("used") == "1"
     swaps = better_options(deck, slots, deck_identity(deck), include_used=include_used)

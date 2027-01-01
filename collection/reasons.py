@@ -134,4 +134,4 @@ class Reasons:
             why.append(f"{'A signature card of' if synergy >= SIGNATURE else 'More common in'} these decks (+{synergy}%)")
         if card.edhrec_rank and card.edhrec_rank <= STAPLE:
             why.append(f"Number {card.edhrec_rank} of all Commander cards")
-        return why[:MOST] or ["Popular, but it fills no gap we can see in your deck"]
+        return why[:MOST] or ["Fills this gap" if skip else "Popular, but it fills no gap we can see in your deck"]

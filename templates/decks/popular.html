@@ -1,10 +1,10 @@
 {% extends "decks/_frame.html" %}
 {% load mtg %}
-{% block title %}{{ deck.name }}: popular cards{% endblock %}
+{% block title %}{{ deck.name }}: browse cards{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
 {% include "decks/_upgrade_nav.html" with sub="popular" %}
-{% head "Popular cards" level=2 note="What other players run in decks like this one, in your colors." %}{% endhead %}
+{% head "Browse cards" level=2 note="Popular with other players in decks like this one, in your colors." %}{% endhead %}
 {% if not commanders %}
 <p class="muted">Pick this deck's commander first.</p>
 {% else %}

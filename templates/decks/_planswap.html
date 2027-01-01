@@ -1,0 +1,18 @@
+{% load mtg %}{% comment %}One swap on the Upgrade page.{% endcomment %}
+  <li class="swap">
+    <div class="planpick">{{ s.match }}{% if s.fills %} <span class="chip warn">{{ s.fills }}</span>{% endif %}
+      <span class="grow"></span>{% if s.owned == "spare" %}{% if buy %}<span class="chip ok">you own it</span>{% endif %}{% elif s.owned == "basic" %}<span class="chip">basic land</span>{% elif s.add %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</div>
+    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b><small>{{ s.cut.mana_cost|mana }}</small></span></a>{% else %}<span class="swapcard out muted">Open spot</span>{% endif %}
+    <span class="swaparrow" aria-hidden="true">→</span>
+    {% if s.add %}{% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>{% else %}<span class="swapcard in muted">Nothing</span>{% endif %}
+    <div class="planwhy">
+      {% if s.why_add %}<p><b>In:</b> {{ s.why_add|join:"; " }}{% if s.buy and s.owned %}; yours is in {{ s.owned }}{% endif %}.</p>{% endif %}
+      {% if s.why_cut %}<p><b>Out:</b> {{ s.why_cut|join:"; " }}.</p>{% endif %}
+    </div>
+    <div class="planacts">
+      {% if not plan.new_commander %}<form method="post" action="{% url 'decks:swap_make' deck.pk %}" data-live>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><input type="hidden" name="card" value="{{ s.add.pk|default:'' }}"><input type="hidden" name="out" value="{{ s.cut.pk|default:'' }}"><button class="btn sm primary" type="submit">{% icon "swap" %}{% if s.add and s.cut %}Swap{% elif s.add %}Put in{% else %}Take out{% endif %}</button></form>{% endif %}
+      {% if s.buy %}<button class="btn sm wishbtn" type="button" data-heart="{{ s.add.pk }}" data-name="{{ s.add.name }}">{% icon "heart" %}<span data-heart-text="Wish list">Wish list</span></button>{% endif %}
+      {% if s.cut and not s.cut.is_basic_land and s.cut.pk not in must_go %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}" data-live>{% csrf_token %}<input type="hidden" name="what" value="keep"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm" name="card" value="{{ s.cut.pk }}" aria-label="Keep {{ s.cut.name }}">Keep the old card</button></form>{% endif %}
+      {% if s.add and not s.add.is_basic_land %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}" data-live>{% csrf_token %}<input type="hidden" name="what" value="skip"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm" name="card" value="{{ s.add.pk }}" aria-label="Don't suggest {{ s.add.name }}">Don't suggest this</button></form>{% endif %}
+    </div>
+  </li>

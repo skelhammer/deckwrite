@@ -1525,10 +1525,8 @@ dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blu
 .planbar > span { font-weight: 600; margin-right: auto; font-variant-numeric: tabular-nums; }
 .swaps.plan .swap { grid-template-areas: "pick pick pick" "out arrow in" "why why why" "acts acts acts"; align-content: start; }
 .swaps.plan .swapcard { align-self: start; } .swaps.plan .swapcard b { overflow-wrap: anywhere; }
-.swaps.plan .swap:has(input[name=swap]:not(:checked)) { opacity: .55; }
-.swaps.plan .planpick { grid-area: pick; display: flex; flex-direction: row; align-items: center; margin: 0; gap: 8px; font-weight: 600; cursor: pointer; }
+.swaps.plan .planpick { grid-area: pick; display: flex; flex-direction: row; align-items: center; margin: 0; gap: 8px; font-weight: 600; }
 .planpick .grow { flex: 1; }
-.planpick input { margin: 0; flex: none; }
 .planwhy { grid-area: why; font-size: var(--f-sm); color: var(--muted); }
 .planwhy p { margin: 0 0 4px; } .planwhy b { color: var(--text); }
 .planacts { grid-area: acts; display: flex; flex-wrap: wrap; gap: 8px; align-self: end; }
@@ -2045,6 +2043,7 @@ button.chip { border: 0; cursor: pointer; }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 @media (hover: hover) {
   .witem, .cmdideas li, .swap, .combo { transition: box-shadow var(--t); }
   .witem img, .cmdideas img, .swapcard img, .combocards img { transition: transform .2s var(--ease); }
@@ -2054,7 +2053,6 @@ button.chip { border: 0; cursor: pointer; }
   .witem > a:hover img, .cmdideas li > a:hover img, .swapcard:hover img, .combocards a:hover img { transform: scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) { .witem img, .cmdideas img, .swapcard img, .combocards img { transform: none !important; } }
-.swaphead { grid-column: 1 / -1; margin: 10px 0 0; } .swaphead h2 { margin: 0; font-size: var(--f-lg); } .swaphead h2 small { color: var(--muted); font-weight: 500; } .swaphead .note { margin: 2px 0 0; }
 
 /* ---- building a deck around a commander ---- */
 .buildfind { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-bottom: 20px; } .buildfind label { flex: 1 1 260px; max-width: 460px; }
@@ -2110,13 +2108,12 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
   .cardrows.compact .rshare span b { font-size: var(--f-sm); } .cardrows.compact .witem > .wprice { grid-area: 1 / 3; align-self: center; } .cardrows.compact .witem > .racts { grid-area: 1 / 4; } .cardrows.compact.shares .racts { min-width: 72px; }
 }
 .cap .putin { margin-top: 7px; }
-/* ---- fix gaps ---- */
-.checklist { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; margin: 0 0 8px; padding: 0; }
-.checklist li > * { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 8px; align-items: center; height: 100%; padding: 10px 12px; border-radius: 12px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); color: var(--text); transition: box-shadow var(--t); }
+/* ---- upgrade ---- */
+.checklist { list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(210px, 46%), 1fr)); gap: 8px; margin: 0 0 8px; padding: 0; }
+.checklist li > * { display: grid; grid-template-columns: 22px minmax(0, 1fr); column-gap: 8px; align-items: center; align-content: center; height: 100%; padding: 10px 12px; border-radius: 12px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); color: var(--text); transition: box-shadow var(--t); }
 .checklist .ic { grid-row: 1 / 3; width: 20px; height: 20px; margin: 0; } .checklist small { grid-column: 2; color: var(--muted); font-size: var(--f-sm); } .checklist b { font-weight: 600; }
 .checklist .low .ic { color: var(--warn); } .checklist .bad .ic { color: var(--bad); } .checklist .done .ic { color: var(--ok); } .checklist .done b { color: var(--muted); }
 .checklist a:hover { box-shadow: 0 0 0 1.5px var(--gold); } .checklist a:hover b { color: var(--gold); }
-.fixgap { margin-top: 26px; scroll-margin-top: 130px; } .fixhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; } .fixhead h2 { margin: 0; font-size: var(--f-lg); } .fixhead small { margin-left: 6px; color: var(--warn); font-weight: 500; font-size: var(--f-sm); }
 .needs > .btn { margin: 8px 8px 0; }
 /* ---- put in deck ---- */
 .mbox.swapmodal { width: min(640px, 100%); outline: none; }
@@ -2129,3 +2126,12 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .witems.fordeck { grid-template-columns: 46px minmax(0, 1fr) repeat(6, auto); }
 @media (max-width: 1100px) { .fordeck .witem .putin { font-size: 0; gap: 0; } .fordeck .witem .putin .ic { margin: 0; } }
 @media (max-width: 760px) { .witems.fordeck { grid-template-columns: minmax(0, 1fr); } .fordeck .witem { grid-template-columns: 46px auto minmax(0, 1fr) auto auto auto; } .fordeck .witem .wname { grid-column: 2 / 5; } .fordeck .witem .wprice { grid-column: 5; } .fordeck .witem .wdel { grid-column: 6; } .fordeck .witem .putin { grid-row: 2; grid-column: 4; } .fordeck .witem > .popform:not(.walert) { grid-row: 2; grid-column: 5 / 7; } }
+.checklist a[aria-current] { box-shadow: 0 0 0 2px var(--gold); } .checklist small .ok { color: var(--ok); }
+.covered { display: flex; align-items: center; gap: 7px; margin: 4px 0 26px; } .covered .ic { width: 17px; height: 17px; margin: 0; color: var(--ok); flex: none; }
+.uptools { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; margin-bottom: 10px; } .uptools .seg { margin: 0; }
+.upbudget { display: flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; color: var(--muted); } .upbudget input { width: 96px; }
+.upopts { margin-left: auto; } .upopts[open] { flex: 1 0 100%; margin: 0; } .upopts > .box { margin: 10px 0 4px; } .upopts .planthemes { margin: 0 0 14px; }
+.upopts > summary, .upmore > summary { list-style: none; width: max-content; max-width: 100%; } .upopts > summary::-webkit-details-marker, .upmore > summary::-webkit-details-marker { display: none; }
+.upmore { margin-top: 16px; } .upmore > :not(summary) { margin-top: 12px; }
+.planbar b { color: var(--gc); } .planacts .wishbtn { min-width: 0; }
+.subnav a { display: inline-flex; align-items: center; gap: 7px; } .subnav .ic { width: 16px; height: 16px; margin: 0; }

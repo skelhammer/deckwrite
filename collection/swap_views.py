@@ -1,4 +1,4 @@
-"""Fix gaps (what a deck is short of, and the cards that would fix it) and putting one card in a deck in place of another."""
+"""What a deck is short of and the cards that would fix it, and putting one card in a deck in place of another."""
 
 from django.contrib import messages
 from django.db import transaction
@@ -9,14 +9,14 @@ from django.views.decorators.http import require_POST
 from cards.models import Card
 
 from . import ownership, planner, themes, wishlists
-from .deck_views import _get_deck, deck_check, deck_identity, deck_needs, deck_reasons, find_query, grouped_slots
-from .mana import fit_lands, mana_check, produces
+from .deck_views import _get_deck, deck_needs, deck_reasons
+from .mana import produces
 from .models import DeckSlot, WishItem
 from .params import as_uuid, local_next
 from .reasons import COLOR_NAMES
-from .roles import BY_KEY, is_land
+from .roles import is_land
 
-SHOWN_FOR_EACH = 6
+SHOWN_FOR_GAP = 12
 
 
 def judge(deck):
@@ -24,7 +24,7 @@ def judge(deck):
     return planner.Planner(deck, deck.upgrade_budget, deck.per_card_cap, chosen=themes.find_all(deck.plan_theme)[0]).prepare()
 
 
-def _gaps(deck, checks, mana):
+def find_gaps(deck, checks, mana):
     """What the deck is short of, the biggest gap first."""
     gaps = []
     for n in deck_needs(checks, mana):
@@ -39,43 +39,27 @@ def _gaps(deck, checks, mana):
     return sorted(gaps, key=lambda g: -g["missing"])
 
 
-def deck_fix(request, pk):
-    deck = _get_deck(request, pk)
-    if not (deck.format.has_commander and deck.commanders()):
-        return render(request, "decks/fix.html", {"deck": deck, "no_commander": True})
-    groups = grouped_slots(deck)
-    checks, identity = deck_check(deck, groups), deck_identity(deck)
-    mana = mana_check(deck, [s for g in groups.values() for s in g], identity)
-    fit_lands(checks, mana)
-    gaps = _gaps(deck, checks, mana)
-    plan = judge(deck) if gaps else None
-    for gap in gaps:
-        if color := gap.get("color"):
-            fits = lambda c, color=color: is_land(c) and color in produces(c, identity)  # noqa: E731
-        elif gap["key"] == "lands":
-            fits = lambda c: is_land(c) and bool(produces(c, identity) or not identity)  # noqa: E731
-        else:
-            fits = lambda c, job=gap["key"]: job in plan.roles.get(c.pk, ())  # noqa: E731
-        gap["cards"] = plan.fixes(fits, SHOWN_FOR_EACH)
-        if (gap["key"] == "lands" or gap.get("color")) and (basic := plan.basic_for(gap.get("color"))):
-            gap["cards"].append(basic)
-    found = {c.pk: c for g in gaps for c in g["cards"]}
-    if found:
-        reasons = deck_reasons(deck, list(found.values()))
-        owned, price = ownership.owned_counts(request.user, [str(pk) for pk in found]), wishlists.cheapest(list(found))
-    for gap in gaps:
-        gap["rows"] = [{
-            "card": c, "own": 0 if c.pk in plan.spare else owned.get(str(c.pk), 0), "basic": c.is_basic_land,
-            "spare": "you have a spare" if c.pk in plan.spare else "",
-            "price": None if c.is_basic_land or deck.on_arena else price.get(c.pk),
-            "why": reasons.why(c, (plan.row.get(c.pk) or {}).get("synergy", 0), skip=gap["key"]),
-        } for c in gap["cards"]]
-    short = {g["key"] for g in gaps}
-    return render(request, "decks/fix.html", {
-        "deck": deck, "gaps": gaps, "find_query": find_query(deck), "problems": [p for p in checks["check"].problems if p.level == "bad"],
-        "fine": [{**j, "label": BY_KEY[j["key"]].label if j["key"] in BY_KEY else j["label"]} for j in checks["jobs"] + checks["answers"]
-                 if j["low"] is not None and j["key"] not in short],
-    })
+def gap_cards(deck, plan, gap):
+    """Cards that fix one gap, the best first, as rows for cards/_cardrow.html. ``plan`` is a prepared Planner."""
+    identity = plan.identity
+    if color := gap.get("color"):
+        found = plan.fixes(lambda c: is_land(c) and color in produces(c, identity), SHOWN_FOR_GAP)
+    elif gap["key"] == "lands":
+        found = plan.fixes(lambda c: is_land(c) and bool(produces(c, identity) or not identity), SHOWN_FOR_GAP)
+    else:
+        found = plan.fixes(lambda c: gap["key"] in plan.roles.get(c.pk, ()), SHOWN_FOR_GAP)
+    if (gap["key"] == "lands" or gap.get("color")) and (basic := plan.basic_for(gap.get("color"))):
+        found.append(basic)
+    if not found:
+        return []
+    reasons = deck_reasons(deck, found)
+    owned, price = ownership.owned_counts(deck.owner, [str(c.pk) for c in found]), wishlists.cheapest([c.pk for c in found])
+    return [{
+        "card": c, "own": 0 if c.pk in plan.spare else owned.get(str(c.pk), 0), "basic": c.is_basic_land,
+        "spare": "you have a spare" if c.pk in plan.spare else "",
+        "price": None if c.is_basic_land or deck.on_arena else price.get(c.pk),
+        "why": reasons.why(c, (plan.row.get(c.pk) or {}).get("synergy", 0), skip=gap["key"]),
+    } for c in found]
 
 
 def swap_pick(request, pk):
@@ -101,11 +85,15 @@ def swap_pick(request, pk):
 @require_POST
 @transaction.atomic
 def swap_make(request, pk):
-    """Put a card in the deck, for the one named in ``out`` or beside the others."""
+    """Put a card in the deck, for the one named in ``out`` or beside the others. With only ``out`` that card is taken out."""
     deck = _get_deck(request, pk)
-    card = get_object_or_404(Card, pk=as_uuid(request.POST.get("card", "")))
     out = get_object_or_404(Card, pk=as_uuid(request.POST["out"])) if request.POST.get("out") else None
     back = local_next(request) or reverse("decks:view", args=[deck.pk])
+    if out and not request.POST.get("card"):
+        if planner.apply(deck, [(out.pk, None)], label=f"Before taking out {out.name}"[:120])[1]:
+            messages.success(request, f"{out.name} is out. The old list is in History.")
+        return redirect(back)
+    card = get_object_or_404(Card, pk=as_uuid(request.POST.get("card", "")))
     added, cut = planner.apply(deck, [(out.pk if out else None, card.pk)], label=f"Before adding {card.name}"[:120])
     if not added:
         messages.error(request, f"{out.name} isn't in the deck any more." if out and not deck.slots.filter(card=out).exists() else f"{card.name} is in the deck already.")

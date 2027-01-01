@@ -147,7 +147,9 @@ class PlanTests(DeckTestBase):
 
     def test_page_saves_the_budget(self):
         url = reverse("decks:plan", args=[self.built.pk])
-        self.assertContains(self.client.get(url), "Test Rock")
+        self.assertNotContains(self.client.get(url), "Test Rock")  # only cards you own, to begin with
+        self.assertContains(self.client.get(url, {"cards": "buy"}), "Test Rock")
+        self.assertContains(self.client.get(url), "Test Rock")  # remembered
         self.client.post(url, {"upgrade_budget": "12.50", "per_card_cap": "", "target_bracket": "2"})
         self.built.refresh_from_db()
         self.assertEqual((self.built.upgrade_budget, self.built.target_bracket), (Decimal("12.50"), 2))
@@ -218,7 +220,7 @@ class PairingTests(SimpleTestCase):
         self.assertEqual([(s.cut.name, s.add.name, s.why_cut) for s in plan.swaps if s.group == "same"],
                          [("Bear", "Wolf", ["bear"]), ("Bolt", "Zap", ["bolt"])])
         self.assertEqual([(s.cut.name, s.add.name) for s in plan.swaps if s.group == "more"], [("Signet", "Tower")])
-        self.assertEqual([h for h, _, _ in plan.groups], ["Upgrades", "More lands"])
+        self.assertEqual(list(dict.fromkeys(s.group for s in plan.swaps)), ["same", "more"])
 
 
 class ThemeTests(DeckTestBase):
@@ -360,7 +362,7 @@ class DeckTabTests(DeckTestBase):
         deck = self.deck("Tabs", self.bolt)
         DeckSlot.objects.create(deck=deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
         with mock.patch("collection.edhrec.fetch", side_effect=edhrec.LookupFailed("offline")):
-            for page, current in (("view", "Cards"), ("plan", "Upgrade"), ("popular", "Upgrade"), ("upgrades", "Upgrade"),
+            for page, current in (("view", "Cards"), ("plan", "Upgrade"), ("popular", "Upgrade"),
                                   ("combos", "Combos"), ("wishlist", "Wish list"), ("settings", "Settings"), ("history", None), ("edit", None)):
                 with self.subTest(page=page):
                     response = self.client.get(reverse(f"decks:{page}", args=[deck.pk]))

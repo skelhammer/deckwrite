@@ -9,7 +9,7 @@ from cards.models import Card
 
 from . import edhrec, ownership, themes, wishlists
 from .deck_views import _get_deck, deck_reasons
-from .fix_views import judge
+from .swap_views import judge
 
 SHOW = [("missing", "Not in the deck"), ("owned", "I own"), ("all", "Everything")]
 VIEWS = [("list", "List"), ("grid", "Images"), ("compact", "Compact")]

@@ -5,7 +5,7 @@
 {% block deck_body %}
 {% head "Wish list" level=2 note="Cards you want for this deck. They aren't in it, or in your collection, until you say so." %}
 <a class="btn primary" href="{% url 'cards:search' %}?{{ head.find_query }}">{% icon "search" %}Find cards</a>
-{% if deck.format.has_commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}">{% icon "chart" %}Popular cards</a>{% endif %}
+{% if deck.format.has_commander %}<a class="btn" href="{% url 'decks:popular' deck.pk %}">{% icon "chart" %}Browse cards</a>{% endif %}
 {% if items %}<a class="btn" href="{% url 'collection:wishlist_export' wl.pk %}" title="A list stores' mass entry boxes read">{% icon "export" %}Download list</a>
 <form method="post" action="{% url 'collection:wishlist_delete' wl.pk %}" data-confirm="Take all {{ count }} card{{ count|pluralize }} off this wish list? This can't be undone.">{% csrf_token %}<button class="btn" type="submit">{% icon "trash" %}Clear list</button></form>{% endif %}
 {% endhead %}

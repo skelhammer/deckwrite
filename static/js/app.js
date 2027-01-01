@@ -1243,15 +1243,6 @@ window.mtgCharts = root => root.querySelectorAll("[data-linechart]").forEach(fig
 });
 window.mtgCharts(document);
 
-// Upgrade plan: the total follows the ticked swaps.
-document.addEventListener("change", (e) => {
-  if (!e.target.matches('.plan .planpick input')) return;
-  const total = document.querySelector("[data-plan-total]");
-  const buys = [...document.querySelectorAll('.plan .planpick input[data-buy]:checked')];
-  const cost = buys.reduce((sum, b) => sum + Number(b.dataset.price || 0), 0);
-  total.textContent = total.textContent.includes("craft") ? `${buys.length} to craft` : `${buys.length} to buy, about $${cost.toFixed(2)}`;
-});
-
 // A text field holding several values with commas between them, shown as tags. Works as plain text without this.
 const tagFields = () => document.querySelectorAll("input[data-tokens]").forEach((field) => {
   if (field.toggleToken) return;

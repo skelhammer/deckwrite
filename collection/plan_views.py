@@ -1,4 +1,4 @@
-"""The upgrade planner and combo pages of a deck."""
+"""The Upgrade and combo pages of a deck."""
 
 from django.conf import settings
 from django import forms
@@ -6,19 +6,21 @@ from django.contrib import messages
 from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from cards.models import Card, Combo
 
 from . import combos, ownership, planner, themes, wishlists
-from .deck_views import _get_deck, annotate_slot, deck_check, deck_identity
+from .deck_views import _get_deck, annotate_slot, deck_check, deck_identity, find_query
 from .forms import ThemeForm
 from .grade import grade
 from .synergy import synergy
 from .mana import fit_lands, mana_check
 from .models import Deck
-from .params import as_uuid
-from .roles import is_land
+from .params import as_uuid, local_next
+from .roles import BY_KEY, is_land
+from .swap_views import find_gaps, gap_cards
 
 NEAR_LIMIT = 60
 
@@ -72,7 +74,7 @@ def _summary(deck, slots, identity=None):
     checks = deck_check(deck, {"all": slots})
     mana = mana_check(deck, slots, deck_identity(deck) if identity is None else identity)
     fit_lands(checks, mana)
-    return {"jobs": checks["jobs"], "mana": mana,
+    return {"jobs": checks["jobs"], "mana": mana, "checks": checks,
             "grade": grade(deck, checks["check"], checks["jobs"], checks["answers"], mana), "synergy": synergy(deck, slots)}
 
 
@@ -87,7 +89,17 @@ def _job_row(before, after):
     return {"label": after["label"], "now": before["count"], "then": n, "aim": aim, "verdict": verdict, "css": css, "why": after.get("why", "")}
 
 
+def _count(summary, gap):
+    """How many the deck has of what a gap is about."""
+    if color := gap.get("color"):
+        return next((r["lands"] for r in summary["mana"]["colors"] if r["color"] == color), 0)
+    if gap["key"] == "lands":
+        return summary["mana"]["lands"]
+    return next((j["count"] for j in [*summary["jobs"], *summary["checks"]["answers"]] if j["key"] == gap["key"]), 0)
+
+
 def deck_plan(request, pk):
+    """The Upgrade page: what the deck is short of and the swaps that help most, or with ?gap= the cards for one gap."""
     deck = _get_deck(request, pk)
     if not (deck.format.has_commander and deck.commanders()):
         return render(request, "decks/plan.html", {"deck": deck, "no_commander": True})
@@ -95,24 +107,47 @@ def deck_plan(request, pk):
         form = PlanForm(request.POST, instance=deck)
         if form.is_valid():
             form.save()
-            return redirect("decks:plan", pk=deck.pk)
-        messages.error(request, " ".join(e if f in ("theme", "commander") else "Budget and price must be 0 or more, up to 999999.99."
-                                         for f, errors in form.errors.items() for e in errors))
-        return redirect("decks:plan", pk=deck.pk)
+        else:
+            messages.error(request, " ".join(e if f in ("theme", "commander") else "Budget and price must be 0 or more, up to 999999.99."
+                                             for f, errors in form.errors.items() for e in errors))
+        return redirect(local_next(request) or reverse("decks:plan", args=[deck.pk]))
+    if request.GET.get("cards") in ("own", "buy"):  # kept for next time
+        request.session["upgrade_cards"] = request.GET["cards"]
+    buy = request.session.get("upgrade_cards") == "buy"
     popular = request.GET.get("style") == "popular"
-    plan = planner.Planner(deck, deck.upgrade_budget, deck.per_card_cap, own_theme=not popular,
-                           chosen=themes.find_all(deck.plan_theme)[0], commander=deck.plan_commander).run()
-    before, after = _summary(deck, plan.real_slots), _summary(deck, plan.slots_after(), plan.identity)
+    chosen = themes.find_all(deck.plan_theme)[0]
+    plan = planner.Planner(deck, deck.upgrade_budget if buy else 0, deck.per_card_cap, own_theme=not popular,
+                           chosen=chosen, commander=deck.plan_commander, owned_only=not buy)
+    before = _summary(deck, plan.real_slots)
+    gaps = find_gaps(deck, before["checks"], before["mana"])
+    short = {g["key"] for g in gaps}
+    form = PlanForm(instance=deck)
+    form.fields["upgrade_budget"].widget.attrs |= {"form": "planopts", "data-autosubmit": ""}
+    context = {
+        "deck": deck, "plan": plan, "buy": buy, "popular_style": popular, "form": form, "gaps": gaps,
+        "problems": [p for p in before["checks"]["check"].problems if p.level == "bad"],
+        "fine": [BY_KEY[j["key"]].label if j["key"] in BY_KEY else j["label"] for j in before["jobs"] + before["checks"]["answers"]
+                 if j["low"] is not None and j["key"] not in short],
+        "theme_ideas": themes.for_commander([c.name for c in plan.commanders])[:12], "theme_names": themes.all_names(),
+    }
+    if gap := next((g for g in gaps if g["key"] == request.GET.get("gap")), None):
+        plan.prepare()
+        return render(request, "decks/plan.html", context | {"gap": gap, "rows": gap_cards(deck, plan, gap), "find_query": find_query(deck)})
+    plan.run()
+    after = _summary(deck, plan.slots_after(), plan.identity)
+    for g in gaps:
+        g["then"] = _count(after, g)
+        # Cheaper spells need fewer lands, so the finished deck's own target counts.
+        g["enough"] = g["key"] == "lands" and after["mana"]["land_status"] != "low" and g["then"] < before["mana"]["target"] - 1
     ideas = planner.commander_ideas(deck, plan.chosen, [s.card for s in plan.real_slots if s.board == "main" and not is_land(s.card)]) if plan.chosen else []
     kept = Card.objects.in_bulk([as_uuid(c) for c in deck.plan_keep + deck.plan_skip])
-    return render(request, "decks/plan.html", {
-        "deck": deck, "plan": plan, "popular_style": popular, "form": PlanForm(instance=deck), "before": before, "after": after,
+    return render(request, "decks/plan.html", context | {
+        "after": after, "before": before, "swaps": plan.by_need([(g["key"], g["label"]) for g in gaps]),
         "jobs": [_job_row(b, a) for b, a in zip(before["jobs"], after["jobs"])],
         "scores": [(name, b, a) for name, b, a in (("Grade", before["grade"], after["grade"]), ("Synergy", before["synergy"], after["synergy"]))
                    if b and a and (name == "Grade" or b["complete"] and a["complete"])],
         "buys": [s for s in [plan.commander_swap, *plan.swaps] if s and s.buy],
-        "must_go": {s.cut.pk for s in plan.swaps if s.cut and not plan._legal(s.cut)},
-        "ideas": ideas, "theme_ideas": themes.for_commander([c.name for c in plan.commanders])[:12], "theme_names": themes.all_names(),
+        "must_go": {s.cut.pk for s in plan.swaps if s.cut and not plan._legal(s.cut)}, "ideas": ideas,
         "open": max(0, deck.format.deck_size - sum(s.quantity for s in plan.slots_after() if s.board != "sideboard")),
         "keep": [kept[as_uuid(c)] for c in deck.plan_keep if as_uuid(c) in kept],
         "skip": [kept[as_uuid(c)] for c in deck.plan_skip if as_uuid(c) in kept],
@@ -129,7 +164,7 @@ def plan_mark(request, pk):
     marked.remove(card) if card in marked else marked.append(card)
     setattr(deck, name, marked[-300:])
     deck.save(update_fields=[name])
-    return redirect("decks:plan", pk=deck.pk)
+    return redirect(local_next(request) or reverse("decks:plan", args=[deck.pk]))
 
 
 @require_POST

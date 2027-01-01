@@ -54,14 +54,7 @@ PER_THEME = 60  # popular cards looked at for each theme
 NOT_THEMES = {"alliteration", "namesake-spell", "single-english-word-name", "french-vanilla", "full-refund", "refund", "exile-self", "type-change", "noncreature-typal"}
 PER_JOB = 40  # popular cards looked at for each job that is short
 WILDCARD_COST = {"common": 1, "uncommon": 2, "rare": 6, "mythic": 9}
-GROUPS = {
-    "same": ("Upgrades", "Each new card is matched with the most similar one going out."),
-    "land": ("Better lands", "A land for a land."),
-    "more": ("More lands", "The deck is short on lands, so its weakest spells make room."),
-    "fewer": ("Fewer lands", "The deck has more lands than it needs, so spells take their place."),
-    "add": ("To add", "The deck has open slots."),
-    "cut": ("To take out", "Too many cards, or not allowed in this deck."),
-}
+GROUPS = ("same", "land", "more", "fewer", "add", "cut")  # upgrades, better lands, more or fewer lands, open slots, too many cards
 BASICS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
 
 
@@ -76,6 +69,7 @@ class Swap:
     match: str = ""  # what the two cards have in common: "Removal for removal"
     why_add: list = field(default_factory=list)
     why_cut: list = field(default_factory=list)
+    fills: str = ""  # the gap it helps with, set by Planner.by_need
 
     @property
     def buy(self):
@@ -140,8 +134,8 @@ def deck_themes(cards):
 
 
 class Planner:
-    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None, slots=None):
-        self.deck, self.own_theme, self.chosen = deck, own_theme, list(chosen)
+    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None, slots=None, owned_only=False):
+        self.deck, self.own_theme, self.chosen, self.owned_only = deck, own_theme, list(chosen), owned_only
         self.budget = DEFAULT_BUDGET if budget is None else Decimal(budget)
         self.cap = cap
         self.left = self.budget
@@ -259,6 +253,8 @@ class Planner:
             for c in self.near:
                 options.setdefault(c.pk, c)
 
+        if self.owned_only:
+            options = {pk: c for pk, c in options.items() if pk in self.spare}
         skip = set(self.deck.plan_skip)
         options = {pk: c for pk, c in options.items()
                    if pk not in in_deck and str(pk) not in skip and not c.is_basic_land and self._legal(c)}
@@ -684,8 +680,7 @@ class Planner:
             s.cut, s.why_cut = out[i]
         for s in self.swaps:
             s.group, s.match = self._describe(s, jobs)
-        order = list(GROUPS)
-        self.swaps.sort(key=lambda s: order.index(s.group))
+        self.swaps.sort(key=lambda s: GROUPS.index(s.group))
 
     def _describe(self, swap, jobs):
         add, cut = swap.add, swap.cut
@@ -727,13 +722,21 @@ class Planner:
 
     # ---------------------------------------------------------------- results
 
-    @property
-    def groups(self):
-        """The swaps under their headings: [(heading, note, swaps)]."""
-        found = defaultdict(list)
-        for s in self.swaps:
-            found[s.group].append(s)
-        return [(*GROUPS[key], found[key]) for key in GROUPS if found[key]]
+    def by_need(self, gaps):
+        """The swaps in one list, the most important first: cards that have to go, then what fills the gaps (``gaps``
+        are their keys and labels, the biggest first), then plain upgrades. ``fills`` names the gap a swap is for."""
+        def rank(s):
+            s.fills = ""
+            if s.group in ("cut", "add") and not s.add:
+                return -1
+            jobs = self.roles.get(s.add.pk, ()) if s.add else ()
+            for i, (key, label) in enumerate(gaps):
+                lands = key == "lands" and s.group in ("more", "add") or key.startswith("color-") and key[6:] in produces(s.add, self.identity)
+                if key in jobs or is_land(s.add) and lands:
+                    s.fills = label
+                    return i
+            return len(gaps) + (s.group == "land")
+        return sorted(self.swaps, key=rank)
 
     @property
     def spent(self):
