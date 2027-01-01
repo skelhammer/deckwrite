@@ -720,12 +720,13 @@
     if (history.length > 1 && from.startsWith(location.origin + "/") && from !== here && !/\/login\//.test(from)) { e.preventDefault(); history.back(); }
   });
 
-  /* Keywords in a card's text: hover for what one means, or click to keep it open with a link to the glossary. */
+  /* Keywords in a card's text, and where a target number comes from: hover for the explanation, or click to keep it open
+     (a keyword's then links to the glossary). */
   const kwTip = $("#kwTip");
   let kwPinned = null;
   function showKw(a, pin) {
     kwTip.innerHTML = a.dataset.tip;  // escaped by the server
-    if (pin) {
+    if (pin && a.href) {
       const more = document.createElement("a");
       more.href = a.href; more.textContent = "Open the glossary";
       kwTip.append(more);
@@ -1137,7 +1138,7 @@
         el.addEventListener("mouseleave", () => show(pinned));
         el.addEventListener("blur", () => show(pinned));
       }
-      el.addEventListener("click", e => { if (e.target.closest(".jfind")) return; e.preventDefault(); toggle(el.dataset.hl, el); });
+      el.addEventListener("click", e => { if (e.target.closest(".jfind, .why")) return; e.preventDefault(); toggle(el.dataset.hl, el); });
       el.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(el.dataset.hl, el); } });
     });
     document.addEventListener("keydown", e => { if (e.key === "Escape" && pinned && (!modal || modal.hidden)) { pinned = null; show(null); } }, off);

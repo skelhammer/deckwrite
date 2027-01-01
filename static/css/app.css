@@ -1509,7 +1509,7 @@ dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blu
 .planscore small { color: var(--muted); font-size: var(--f-sm); font-weight: 500; }
 .planscore i { color: var(--faint); font-style: normal; }
 .planjobs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
-.planjobs :is(th, td) { padding: 7px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.planjobs :is(th, td) { padding: 7px 12px; text-align: left; vertical-align: baseline; border-bottom: 1px solid var(--line); }
 .planjobs .num { text-align: right; width: 15%; }
 .planjobs thead th { color: var(--muted); font-size: var(--f-sm); font-weight: 600; }
 .planjobs tbody th { font-weight: 500; }
@@ -1989,8 +1989,8 @@ button.chip { border: 0; cursor: pointer; }
   .mside:disabled { opacity: .3; cursor: default; }
 }
 
-/* ---- hearts: a card onto a deck's wish list ---- */
-.cardgrid > li > .wheart { grid-area: 1 / 1; z-index: 3; position: relative; align-self: start; justify-self: end; margin: 0 10% 0 0; top: calc(var(--pw, 160px) * .58); }
+/* ---- hearts: a card onto a deck's wish list. In the corner of the art: percentages of the width, so it stays there at any size ---- */
+.cardgrid > li > .wheart { grid-area: 1 / 1; z-index: 3; position: relative; align-self: start; justify-self: end; margin: 18.5% 9.5% 0 0; }
 .wheart { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; cursor: pointer; background: rgba(9,9,11,.72); color: #fff; box-shadow: 0 0 0 1px rgba(255,255,255,.22); transition: transform var(--t), background var(--t), color var(--t); }
 .wheart svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 .wheart:hover { transform: scale(1.12); background: rgba(9,9,11,.92); }
@@ -2065,3 +2065,4 @@ main.swapping { opacity: .6; transition: opacity .2s .15s; }
 .popsource { margin-top: 20px; } .seg a small { margin-left: 6px; color: var(--faint); font-weight: 500; }
 .cmdideas b a { color: inherit; } .cmdideas li:hover b { color: var(--gold); }
 td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
+.why { padding: 0; border: 0; background: none; font: inherit; }

@@ -33,8 +33,8 @@
     <div class="planscores">{% if grade.letter %}<div class="planscore"><span>Grade</span><p><b class="g-{{ grade.letter }}">{{ grade.letter }}<small>{{ grade.score }}</small></b></p></div>{% endif %}
       <div class="planscore"><span>To buy</span><p><b>{{ buy_count }}<small>{{ spent|usd }}</small></b></p></div></div>
     <table class="planjobs"><thead><tr><th>In the deck</th><th class="num">Cards</th><th class="num">Aim for</th><th>Result</th></tr></thead><tbody>
-      {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num"><b>{{ j.then }}</b></td><td class="num was">{{ j.aim|default:"–" }}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
-      <tr><th scope="row">Average mana value</th><td class="num"><b>{{ mana.avg }}</b></td><td class="num was">–</td><td></td></tr>
+      {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num"><b>{{ j.then }}</b></td><td class="num was">{% include "decks/_aim.html" with aim=j.aim why=j.why %}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
+      <tr><th scope="row">Average mana value</th><td class="num"><b>{{ mana.avg }}</b></td><td class="num was">{% include "decks/_aim.html" with aim="" why=mana.avg_why %}</td><td></td></tr>
     </tbody></table>
   </div>
 </section>

@@ -152,9 +152,9 @@
         {% endif %}
         {% if synergy %}{% include "decks/_synergy_box.html" %}{% endif %}
         <section class="box">
-          <h2>What the cards do{% if targets %} <small>usual range</small>{% endif %}</h2>
+          <h2>What the cards do{% if targets %} <small>aim for</small>{% endif %}</h2>
           <div class="jobs">
-          {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} {{ j.label|lower }}{% if j.low is not None %}; {% if j.key == 'lands' %}this deck wants{% else %}most decks run{% endif %} {{ j.low }}–{{ j.high }}{% endif %}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{{ j.low }}–{{ j.high }}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
+          {% for j in jobs %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}"><span>{{ j.label }}{% if j.key != "lands" %} <a class="jfind" href="{% url 'cards:search' %}?role={{ j.key }}&{{ find_query }}" title="Find {{ j.label|lower }} for this deck, yours first" aria-label="Find {{ j.label|lower }} for this deck">find</a>{% endif %}</span><b>{{ j.count }}</b>{% if j.low is not None %}<small>{% if j.why %}<button type="button" class="kw why" data-tip="{{ j.why }}">{{ j.low }}–{{ j.high }}</button>{% else %}{{ j.low }}–{{ j.high }}{% endif %}</small>{% endif %}<i style="--w:{{ j.width }}%"></i></div>{% endfor %}
           </div>
           {% if targets %}<h3 class="lbl">Answers on the battlefield <small>· 3+ each</small></h3>
           <div class="jobs">{% for j in answers %}<div class="job {{ j.status }}" data-hl="{{ j.hl }}" title="{{ j.count }} card{{ j.count|pluralize }} that remove {{ j.label|lower }}s already in play (counters and bounce don't count)"><span>{{ j.label }}s</span><b>{{ j.count }}</b><small>{{ j.low }}+</small><i style="--w:{{ j.width }}%"></i></div>{% endfor %}</div>{% endif %}

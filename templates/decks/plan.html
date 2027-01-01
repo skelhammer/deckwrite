@@ -44,8 +44,8 @@
     {% if scores %}<div class="planscores">{% for name, b, a in scores %}<div class="planscore"><span>{{ name }}</span>
       <p><b class="g-{{ b.letter }}">{{ b.letter }}<small>{{ b.score }}</small></b><i aria-label="becomes">→</i><b class="g-{{ a.letter }}">{{ a.letter }}<small>{{ a.score }}</small></b></p></div>{% endfor %}</div>{% endif %}
     <table class="planjobs"><thead><tr><th>In the deck</th><th class="num">Now</th><th class="num">After</th><th class="num">Aim for</th><th>Result</th></tr></thead><tbody>
-      {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num was">{{ j.now }}</td><td class="num"><b>{{ j.then }}</b></td><td class="num was">{{ j.aim|default:"–" }}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
-      <tr><th scope="row">Average mana value</th><td class="num was">{{ before.mana.avg }}</td><td class="num"><b>{{ after.mana.avg }}</b></td><td class="num was">–</td><td></td></tr>
+      {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num was">{{ j.now }}</td><td class="num"><b>{{ j.then }}</b></td><td class="num was">{% include "decks/_aim.html" with aim=j.aim why=j.why %}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
+      <tr><th scope="row">Average mana value</th><td class="num was">{{ before.mana.avg }}</td><td class="num"><b>{{ after.mana.avg }}</b></td><td class="num was">{% include "decks/_aim.html" with aim="" why=after.mana.avg_why %}</td><td></td></tr>
     </tbody></table>
   </div>
 </section>

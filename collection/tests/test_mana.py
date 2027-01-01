@@ -43,9 +43,10 @@ class ManaTests(DeckTestBase):
 
     def test_the_lands_row_follows_the_deck(self):
         """Karsten: 31.42 + 3.13 x average mana value - 0.28 x cheap draw and ramp, not one range for every deck."""
-        checks = {"targets": True, "jobs": [{"count": 36}]}
-        mana.fit_lands(checks, {"target": 40, "lands": 36, "land_status": "low"})
+        checks = {"targets": True, "jobs": [{"key": "lands", "count": 36}]}
+        mana.fit_lands(checks, {"target": 40, "lands": 36, "land_status": "low", "avg": 3.1, "cheap": 4, "land_parts": 0, "capped": False})
         self.assertEqual({k: checks["jobs"][0][k] for k in ("low", "high", "status")}, {"low": 39, "high": 41, "status": "is-low"})
+        self.assertIn("3.13 × 3.1 average mana value − 0.28 × 4 cheap", checks["jobs"][0]["why"])
 
     def test_deck_check_counts_and_page(self):
         deck = self.deck("Mana", self.bolt, self.rock)

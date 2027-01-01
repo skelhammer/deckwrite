@@ -84,7 +84,7 @@ def _job_row(before, after):
     else:
         aim = f"{low}–{high}" if high else f"{low}+"
         verdict, css = (f"{low - n} short", "warn") if n < low else (f"{n - high} over", "warn") if high and n > high else ("On target", "ok")
-    return {"label": after["label"], "now": before["count"], "then": n, "aim": aim, "verdict": verdict, "css": css}
+    return {"label": after["label"], "now": before["count"], "then": n, "aim": aim, "verdict": verdict, "css": css, "why": after.get("why", "")}
 
 
 def deck_plan(request, pk):

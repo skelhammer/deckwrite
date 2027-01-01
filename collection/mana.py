@@ -14,6 +14,7 @@ from cards.models import COLORS
 
 from .models import DeckSlot
 from .roles import card_roles, is_land
+from .target_notes import add_notes
 
 MOST_LANDS = 42  # past this a deck wants cheaper spells and more ramp, not more lands
 # Sources needed in a 99-card deck: (other mana, pips of one color) -> sources. Karsten 2022.
@@ -110,6 +111,7 @@ def fit_lands(checks, mana):
         target, lands = mana["target"], checks["jobs"][0]
         lands.update(low=target - 1, high=target + 1, status={"low": "is-low", "high": "is-high"}.get(mana["land_status"], "is-ok"),
                      width=min(100, round(lands["count"] / target * 100)))
+        add_notes(checks["jobs"], mana)
     return checks
 
 
@@ -132,7 +134,9 @@ def mana_check(deck, slots, identity):
         target = 31.42 + 3.13 * avg - 0.28 * cheap
     else:
         target = 19.59 + 1.90 * avg - 0.28 * cheap
-    target -= sum(s.quantity * land_part(s.card) for s in library)
+    land_parts = round(sum(s.quantity * land_part(s.card) for s in library), 2)
+    target -= land_parts
+    capped = size >= 90 and round(target) > MOST_LANDS
     target = min(round(target), MOST_LANDS) if size >= 90 else round(target)
 
     rows, cast, wants = [], 0.0, 0
@@ -163,6 +167,8 @@ def mana_check(deck, slots, identity):
         "cheap": cheap,
         "lands": land_count,
         "target": target,
+        "land_parts": land_parts,
+        "capped": capped,
         "land_status": "ok" if abs(land_count - target) <= 1 else "low" if land_count < target else "high",
         "colors": rows,
         "castable": cast / wants if wants else 1.0,  # 1 when every colored spell has the sources it wants
