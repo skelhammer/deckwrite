@@ -14,15 +14,18 @@
   <span class="cstools">
     {% if sources|length > 1 %}<select name="from" aria-label="Whose decks" data-autosubmit>{% for k, label in sources %}<option value="{{ k }}"{% if k == source %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
     {% if not error %}<select name="kind" aria-label="Kind of card" data-autosubmit><option value="">All cards</option>{% for k, n in kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %}>{{ k }} ({{ n }})</option>{% endfor %}</select>
-    <select name="sort" aria-label="Sort by" data-autosubmit>{% for v, l in sorts %}<option value="{{ v }}"{% if sort == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>{% endif %}
+    <select name="sort" aria-label="Sort by" data-autosubmit>{% for v, l in sorts %}<option value="{{ v }}"{% if sort == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <span class="toggle">{% for k, label, url in views %}<a href="{{ url }}" data-swap{% if k == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</span>{% endif %}
     <noscript><button class="btn" type="submit">Show</button></noscript>
   </span>
 </form>
 {% if error %}<div class="notice warn"><p>{{ error }}</p></div>
 {% else %}
 {% if not rows %}{% blank "No cards here" note="Try another kind of card, or Everything." %}{% endblank %}
+{% elif view == "grid" %}
+<ul class="cardgrid hearts bigart">{% for r in rows %}{% cardpic r.card own=r.owned price=r.price %}{{ r.card.name }}{% if r.card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}{% if r.share is not None %}<b class="capshare" title="{{ r.decks }} of {{ r.of }} decks">in {{ r.share }}% of decks</b>{% endif %}{% for w in r.why %}<span class="rwhy">{{ w }}</span>{% endfor %}{% endcardpic %}{% endfor %}</ul>
 {% else %}
-<ul class="witems cardrows shares">{% for r in rows %}{% include "cards/_cardrow.html" with card=r.card own=r.owned price=r.price shares=True share=r.share decks=r.decks of=r.of in_deck=r.in_deck %}{% endfor %}</ul>
+<ul class="witems cardrows shares{% if view == "compact" %} compact{% endif %}">{% for r in rows %}{% include "cards/_cardrow.html" with card=r.card own=r.owned price=r.price shares=True share=r.share decks=r.decks of=r.of in_deck=r.in_deck why=r.why %}{% endfor %}</ul>
 {% endif %}
 <p class="note popsource">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>, checked {{ fetched|date:"M j, H:i" }}. <a href="{{ again }}" data-swap>Check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards {{ source_name }} play most.</p>
 {% endif %}

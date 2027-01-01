@@ -8,9 +8,10 @@ from django.shortcuts import render
 from cards.models import Card
 
 from . import edhrec, ownership, themes, wishlists
-from .deck_views import _get_deck
+from .deck_views import _get_deck, deck_reasons
 
 SHOW = [("missing", "Not in the deck"), ("owned", "I own"), ("all", "Everything")]
+VIEWS = [("list", "List"), ("grid", "Images"), ("compact", "Compact")]
 SORTS = {
     "share": ("Most played", lambda r: -(r["share"] or 0)),
     "synergy": ("Most typical of these decks", lambda r: -r["synergy"]),
@@ -66,7 +67,14 @@ def deck_popular(request, pk):
     show = pick("show") if pick("show") in groups else "missing"
     kind = pick("kind") if pick("kind") in kinds else ""
     sort = pick("sort") if pick("sort") in SORTS else "share"
+    # The look picked last is kept.
+    view = next((v for v in (pick("view"), request.session.get("popular_view")) if v in dict(VIEWS)), "list")
+    if pick("view") == view:
+        request.session["popular_view"] = view
     shown = sorted((r for r in groups[show] if not kind or kind in r["kinds"]), key=lambda r: (SORTS[sort][1](r), -(r["share"] or 0), r["card"].name))
+    reasons = deck_reasons(deck, [r["card"] for r in shown if not r["in_deck"]])
+    for r in shown:
+        r["why"] = [] if r["in_deck"] else reasons.why(r["card"], r["synergy"])
 
     def link(**change):
         now = request.GET.copy()
@@ -78,7 +86,7 @@ def deck_popular(request, pk):
     return render(request, "decks/popular.html", context | {
         "rows": shown, "show": show, "kind": kind, "sort": sort, "kinds": [(k, sum(k in r["kinds"] for r in groups[show])) for k in kinds],
         "sorts": [(k, label) for k, (label, _) in SORTS.items()], "tabs": [(k, label, len(groups[k]), link(show=k)) for k, label in SHOW],
-        "again": link(refresh=1),
+        "view": view, "views": [(k, label, link(view=k)) for k, label in VIEWS], "again": link(refresh=1),
         "fetched": datetime.fromtimestamp(fetched), "in_deck_count": len(rows) - len(groups["missing"]), "total": len(rows),
         "edhrec_url": f"https://edhrec.com/tags/{source}" if source != "commander" else "https://edhrec.com/commanders/" + edhrec.slug([c.name for c in commanders]),
     })

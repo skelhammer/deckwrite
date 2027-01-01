@@ -2042,6 +2042,7 @@ button.chip { border: 0; cursor: pointer; }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 @media (hover: hover) {
   .witem, .cmdideas li, .swap, .combo { transition: box-shadow var(--t); }
   .witem img, .cmdideas img, .swapcard img, .combocards img { transition: transform .2s var(--ease); }
@@ -2087,4 +2088,22 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
   .cardrows .witem .rshare { grid-area: 2 / 2; width: auto; max-width: 118px; } .cardrows .witem .wprice { grid-area: 2 / 2; justify-self: start; text-align: left; }
   .cardrows.shares .witem .wprice { grid-area: 1 / 3; align-self: end; justify-self: end; text-align: right; }
   .cardrows .witem > :is(.wishbtn, .rdeck) { grid-area: 2 / 3; }
+}
+.rwhy { color: var(--text); font-size: var(--f-sm); line-height: 1.4; }
+.capshare { display: block; margin-top: 2px; color: var(--gold); font-weight: 600; } .cap .rwhy { display: block; margin-top: 3px; }
+.swaps:not(.plan) .swap { grid-template-areas: "out arrow in" "info info info" "why why why"; align-content: start; }
+/* compact: one line a card, no picture (hovering the name still shows it) */
+.cardrows.compact { grid-template-columns: minmax(0, 1fr) repeat(3, auto); gap: 3px 16px; } .cardrows.compact.shares { grid-template-columns: minmax(0, 1fr) repeat(4, auto); }
+.cardrows.compact .witem { min-height: 36px; padding: 2px 8px 2px 14px; border-radius: 8px; }
+.cardrows.compact .witem > a, .cardrows.compact .rshare i, .cardrows.compact .wishbtn span { display: none; }
+.cardrows.compact .wname { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: baseline; gap: 14px; } .cardrows.compact.shares .wname { grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 6fr); }
+.cardrows.compact .wname > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; } .cardrows.compact .rwhy { color: var(--muted); } .cardrows.compact .rwhy span + span { display: none; }
+.cardrows.compact .rshare { width: auto; } .cardrows.compact .rshare b { font-size: inherit; }
+.cardrows.compact :is(.wishbtn, .rdeck) { min-width: 0; } .cardrows.compact .wishbtn { justify-self: end; padding: 6px 9px; background: none; box-shadow: none; } .cardrows.compact .wishbtn .ic { margin: 0; }
+@media (max-width: 1100px) { .cardrows.compact.shares .wname { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .cardrows.compact.shares .wname small { display: none; } }
+@media (max-width: 760px) {
+  .cardrows.compact .witem { grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 0 10px; }
+  .cardrows.compact .witem > .wname, .cardrows.compact.shares .witem > .wname { grid-area: 1 / 1; grid-template-columns: minmax(0, 1fr); } .cardrows.compact .wname > :is(small, .rwhy) { display: none; }
+  .cardrows.compact .witem > .rcost { display: none; } .cardrows.compact .witem > .rshare { grid-area: 1 / 2; } .cardrows.compact .rshare span { font-size: 0; }
+  .cardrows.compact .rshare span b { font-size: var(--f-sm); } .cardrows.compact .witem > .wprice { grid-area: 1 / 3; align-self: center; } .cardrows.compact .witem > :is(.wishbtn, .rdeck) { grid-area: 1 / 4; } .cardrows.compact.shares .witem > :is(.wishbtn, .rdeck) { min-width: 72px; justify-content: flex-end; text-align: right; }
 }

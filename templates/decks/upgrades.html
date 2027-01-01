@@ -18,8 +18,11 @@
     <span class="swaparrow" aria-label="could become">→</span>
     <a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.in.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.in.name }}</b><small>rank {{ s.in_rank }} · {{ s.in.mana_cost|mana }}</small></span></a>
     <div class="swapinfo">
-      <span>{{ s.jobs|join:", " }}</span>
       {% if s.spare > 0 %}<span class="ok">you have {{ s.spare }} spare</span>{% else %}<span class="warn">all yours are in {{ s.decks|join:", " }}</span>{% endif %}
+    </div>
+    <div class="planwhy">
+      <p><b>Why:</b> {{ s.gain|join:" · " }}</p>
+      {% if s.lose %}<p><b>But you lose:</b> {{ s.lose|join:" · " }}</p>{% endif %}
     </div>
   </li>
   {% endfor %}

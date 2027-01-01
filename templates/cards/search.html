@@ -103,13 +103,14 @@
     <span class="toggle">
       <a href="?{{ query }}&view=grid" {% if view == "grid" %}aria-current="true"{% endif %}>Images</a>
       <a href="?{{ query }}&view=list" {% if view == "list" %}aria-current="true"{% endif %}>List</a>
+      <a href="?{{ query }}&view=compact" {% if view == "compact" %}aria-current="true"{% endif %}>Compact</a>
     </span>
   </span>
 </div>
 {% if hint %}<p class="cshint">These have “{{ form.q.value }}” in the name. <a href="?{{ hint.query }}">Show every {{ hint.kind }} instead</a></p>{% endif %}
 {% if not page.paginator.count %}{% blank "No cards match" note="Try removing a filter." %}{% endblank %}{% endif %}
-{% if view == "list" %}
-<ul class="witems cardrows">{% for card in page %}{% include "cards/_cardrow.html" with own=owned|get_item:card.pk price=card.cheapest %}{% endfor %}</ul>
+{% if view != "grid" %}
+<ul class="witems cardrows{% if view == "compact" %} compact{% endif %}">{% for card in page %}{% include "cards/_cardrow.html" with own=owned|get_item:card.pk price=card.cheapest %}{% endfor %}</ul>
 {% else %}
 <ul class="cardgrid hearts">{% for card in page %}{% cardpic card own=owned|get_item:card.pk price=card.cheapest %}{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}{% endcardpic %}{% endfor %}</ul>
 {% endif %}

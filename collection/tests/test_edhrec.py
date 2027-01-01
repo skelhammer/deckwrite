@@ -89,3 +89,16 @@ class EdhrecTests(DeckTestBase):
         DeckSlot.objects.create(deck=deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
         with mock.patch("collection.edhrec.fetch", side_effect=edhrec.LookupFailed("down")):
             self.assertContains(self.client.get(reverse("decks:popular", args=[deck.pk])), "reach EDHREC")
+
+    def test_popular_views_and_reasons(self):
+        deck = self.popular_deck()
+        page = self.popular(deck)
+        self.assertEqual(page.context["view"], "list")
+        why = {r["card"].name: r["why"] for r in page.context["rows"]}
+        self.assertTrue(all(0 < len(w) <= 2 for w in why.values()))
+        self.assertContains(page, 'class="rwhy"')
+        self.assertContains(self.popular(deck, view="grid"), "cardgrid hearts")
+        self.assertContains(self.popular(deck, view="compact"), "shares compact")
+        self.assertEqual(self.popular(deck).context["view"], "compact")  # the last one picked is kept
+        in_deck = [r for r in self.popular(deck, show="all").context["rows"] if r["in_deck"]]
+        self.assertTrue(in_deck and not any(r["why"] for r in in_deck))

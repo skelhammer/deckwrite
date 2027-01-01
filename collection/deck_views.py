@@ -404,6 +404,14 @@ def deck_needs(checks, mana):
     return needs
 
 
+def deck_reasons(deck, cards):
+    """Explains why each of these cards would suit the deck (reasons.py)."""
+    from .reasons import Reasons
+
+    groups = grouped_slots(deck)
+    return Reasons(deck, [s for g in groups.values() for s in g], deck_check(deck, groups), deck_identity(deck), cards)
+
+
 def deck_header(deck):
     """The facts in a deck's header, for the pages around the deck page (templates/decks/_frame.html)."""
     statuses = ownership.slot_statuses(deck)
@@ -1007,7 +1015,9 @@ def deck_upgrades(request, pk):
     deck = _get_deck(request, pk)
     slots = list(deck.slots.select_related("card", "card__default_printing"))
     include_used = request.GET.get("used") == "1"
-    return render(request, "decks/upgrades.html", {
-        "deck": deck, "include_used": include_used,
-        "swaps": better_options(deck, slots, deck_identity(deck), include_used=include_used),
-    })
+    swaps = better_options(deck, slots, deck_identity(deck), include_used=include_used)
+    if swaps:
+        reasons = deck_reasons(deck, [c for s in swaps for c in (s["in"], s["out"])])
+        for s in swaps:
+            s["gain"], s["lose"] = reasons.why_swap(s["in"], s["out"])
+    return render(request, "decks/upgrades.html", {"deck": deck, "include_used": include_used, "swaps": swaps})

@@ -75,7 +75,7 @@ def search(request):
         "chips": chips,
         "hint": hint,
         "query": query.urlencode(),
-        "view": "list" if request.GET.get("view") == "list" else "grid",
+        "view": request.GET.get("view") if request.GET.get("view") in ("list", "compact") else "grid",
         "tag_options": popular_tags(),
         "groups": form.groups(),
         "type_options": sorted(creature_kinds().values()),
