@@ -1978,8 +1978,10 @@ button.chip { border: 0; cursor: pointer; }
 /* ---- the pop-up's side arrows, where there is room beside it ---- */
 .mside { display: none; }
 @media (min-width: 1020px) {
-  .mside:not([hidden]) { display: grid; place-items: center; position: fixed; top: 50%; width: 52px; height: 72px; margin-top: -36px; border: 0; border-radius: 14px; cursor: pointer;
+  .mside:not([hidden]) { padding: 0; display: grid; place-items: center; position: fixed; top: 50%; width: 52px; height: 72px; margin-top: -36px; border: 0; border-radius: 14px; cursor: pointer;
     background: var(--raise); color: var(--text); font-size: 32px; line-height: 1; box-shadow: var(--sh3), 0 0 0 1px var(--line); transition: background var(--t), color var(--t); }
+  .mside svg { width: 28px; height: 28px; display: block; }
+  .mbox .mnav .iconbtn { display: none; }  /* one pair of arrows is enough */
   .mside.prev { right: calc(50% + 444px); } .mside.next { left: calc(50% + 444px); }
   .mside:hover:not(:disabled) { color: var(--gold); }
   .mside:disabled { opacity: .3; cursor: default; }
