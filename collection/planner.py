@@ -22,7 +22,7 @@ from cards.models import Card, CardTag, Combo, ComboCard, OracleTag
 
 from . import ai, combos, edhrec, history, ownership, rules, wishlists
 from .mana import enters_tapped, mana_check, produces
-from .models import DeckSlot
+from .models import DeckSlot, WishItem
 from .roles import BY_KEY, SHOWN, card_roles, is_land, role_tags
 
 DEFAULT_BUDGET = Decimal(50)
@@ -569,9 +569,11 @@ class Planner:
                        for pk, n in left.items() if n > 0]
 
 
-def commander_ideas(deck, themes, cards, limit=9):
+def commander_ideas(deck, themes, cards, limit=9, same_limit=18):
     """Commanders for the themes: the ones their decks use most (EDHREC), and for a creature type the legends of that
-    type in the deck's colors. Each says how many of ``cards`` (the deck's nonland cards) its colors allow."""
+    type in the deck's colors. Each says how many of ``cards`` (the deck's nonland cards) its colors allow.
+    Those in exactly the deck's colors come first and have their own, longer limit: they keep every card, however few
+    decks EDHREC has for them."""
     counts = defaultdict(dict)  # name: {theme: decks}
     for theme in themes:
         try:
@@ -595,15 +597,18 @@ def commander_ideas(deck, themes, cards, limit=9):
     here = {s.card_id for s in deck.slots.all()}
     free = {pk for pk, n in owned.items() if n > (used[pk].used if pk in used else 0)} | {str(c.pk) for c in ideas if c.pk in here and str(c.pk) in owned}
     price = {} if deck.on_arena else wishlists.cheapest([c.pk for c in ideas])
+    wished = set(WishItem.objects.filter(wishlist__deck=deck).values_list("card_id", flat=True))
     rows = []
     for c in ideas:
         fits = sum(set(x.color_identity) <= set(c.color_identity) for x in cards)
         rows.append({"card": c, "fits": fits, "of": len(cards), "decks": counts.get(c.name.split(" // ")[0], {}),
-                     "price": price.get(c.pk), "owned": str(c.pk) in free})
-    # Owned ones first, then the well played that keep most of the deck.
-    rows.sort(key=lambda r: (not r["owned"], -(sum(r["decks"].values()) + 50) * max(1, len(r["decks"])) ** 2 * (r["fits"] / max(1, r["of"])) ** 3, r["card"].edhrec_rank or 99999))
-    prefetch_related_objects([r["card"] for r in rows[:limit]], "default_printing")
-    return rows[:limit]
+                     "price": price.get(c.pk), "owned": str(c.pk) in free,
+                     "same": sorted(c.color_identity) == colors, "wished": c.pk in wished})
+    # Owned ones first, then those on the deck's wish list, then the well played that keep most of the deck.
+    rows.sort(key=lambda r: (not r["same"], not r["owned"], not r["wished"], -(sum(r["decks"].values()) + 50) * max(1, len(r["decks"])) ** 2 * (r["fits"] / max(1, r["of"])) ** 3, r["card"].edhrec_rank or 99999))
+    rows = [r for r in rows if r["same"]][:same_limit] + [r for r in rows if not r["same"]][:limit]
+    prefetch_related_objects([r["card"] for r in rows], "default_printing")
+    return rows
 
 
 def _change_commander(deck, card):

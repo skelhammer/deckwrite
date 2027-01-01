@@ -255,6 +255,21 @@ class ThemeTests(DeckTestBase):
         self.client.post(reverse("decks:new"), {"name": "Fresh", "format": self.commander.pk, "theme": "Mill"})
         self.assertEqual(type(self.built).objects.get(name="Fresh").plan_theme, "Mill")
 
+    def test_commanders_in_the_decks_own_colors_come_first(self):
+        deck = self.deck("Vampires")
+        DeckSlot.objects.create(deck=deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
+        Card.objects.filter(pk=self.legend.pk).update(color_identity=["U", "B", "R"])
+
+        def legend(name, colors, rank):
+            return Card.objects.create(oracle_id=uuid.uuid4(), name=name, layout="normal", type_line="Legendary Creature — Vampire",
+                                       color_identity=colors, legalities={"commander": "legal"}, edhrec_rank=rank)
+        few = [legend(f"Two Colors {i}", ["B", "R"], i + 1) for i in range(4)]
+        same, liked = legend("Same Colors", ["B", "R", "U"], 9000), legend("Hearted", ["B", "R", "U"], 9999)
+        self.client.post(reverse("collection:heart"), {"card": str(liked.pk), "deck": deck.pk, "on": 1})
+        with mock.patch("collection.edhrec.fetch_tag", side_effect=edhrec.LookupFailed("offline")):
+            ideas = planner.commander_ideas(deck, [themes.Choice("Vampires", "vampires", "Vampire")], [], limit=2)
+        self.assertEqual([i["card"] for i in ideas], [liked, same, *few[:2]])
+
     def test_unknown_theme_or_commander_changes_nothing(self):
         self.assertContains(self.save(theme="zzz"), "No theme called")
         self.assertContains(self.save(commander="zzz"), "No card called")
