@@ -7,7 +7,7 @@
 {% if not deck %}{% head "Collection" %}{% endhead %}{% include "collection/_tabs.html" with tab="ask" %}{% endif %}
 {% if deck %}{% include "decks/_upgrade_nav.html" with sub="ask" %}{% endif %}
 {% head "Ask AI" level=2 %}{% endhead %}
-<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, the cards you own that could go in, and popular cards for its commander, all with rules text and prices, then answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p>
+<p class="note">{% if deck %}Claude gets this deck's list, its rule problems and jobs, the cards you own that could go in, other commanders to consider, and popular cards, all with rules text and prices, plus the names of everything else you own. Then it answers your question.{% else %}Claude gets your decks and the cards you aren't using, then answers your question.{% endif %} Card names in answers link to their pages.</p>
 
 {% if backends %}
 <form method="post" action="{% if deck %}{% url 'decks:ask_post' deck.pk %}{% else %}{% url 'collection:ask_post' %}{% endif %}" class="box askform">{% csrf_token %}

@@ -1,10 +1,14 @@
 import json
+import re
 import subprocess
+import uuid
 from unittest import mock
 
 from django.test import override_settings
 from django.urls import reverse
 
+from cards.models import Card
+from cards.tests import factories as f
 from collection import ai, edhrec
 from collection.models import AiQuestion, DeckSlot
 
@@ -14,6 +18,7 @@ from .test_decks import DeckTestBase
 class AiTests(DeckTestBase):
     def setUp(self):
         super().setUp()
+        self.dfc = Card.objects.get(pk=f.ORACLE_DFC)
         self.user.is_staff = True  # asking spends the owner's Claude plan
         self.user.save()
 
@@ -53,6 +58,33 @@ class AiTests(DeckTestBase):
         # Outside the commander's colors, not legal in the format, or not a card we know.
         for name in ("Day Side", "Arena Only Thing", "Not Real"):
             self.assertNotIn(name, popular)
+
+    def test_everything_owned_is_listed(self):
+        """Cards in other colors and in other decks too, or it says the player doesn't have them."""
+        deck, page = self.popular_deck()
+        self.own(self.rock)
+        self.own(self.dfc)
+        self.deck("Elsewhere", self.dfc)
+        Card.objects.create(oracle_id=uuid.uuid4(), name="Greta, Test Elf", type_line="Legendary Creature — Elf", color_identity=["G"],
+                            legalities={"commander": "legal"}, oracle_text="Elves are nice.")
+        with mock.patch.object(edhrec, "fetch", return_value=(page, 0)):
+            text = ai.deck_context(deck, "what about Greta, or test bolt?")
+            self.assertIn("Greta", ai.deck_context(deck, "would greta, test elf be better?").split("the question names")[1])
+        others = text.split("Every other card the player owns")[1]
+        self.assertRegex(others, rf"{re.escape(self.dfc.name)} \[in Elsewhere\]")
+        self.assertNotIn("Test Rock", others)  # already listed in full
+        self.assertIn("Test Bolt", text.split("the question names")[1].split("Every other")[0])
+        self.assertNotIn("[owned]", text.split("the question names")[1].split("Every other")[0])
+
+    def test_owned_legends_are_offered_as_commanders(self):
+        deck, page = self.popular_deck()
+        other = Card.objects.get(pk=self.dfc.pk)
+        Card.objects.filter(pk=other.pk).update(type_line="Legendary Creature — Elf", legalities={"commander": "legal"})
+        self.own(other)
+        with mock.patch.object(edhrec, "fetch", return_value=(page, 0)):
+            leaders = ai.deck_context(deck).split("Commanders the deck could switch to")[1]
+        self.assertIn(other.name, leaders.split("\n\n")[0])
+        self.assertIn("; owned]", leaders)
 
     def test_context_without_edhrec_still_works(self):
         deck, _ = self.popular_deck()
