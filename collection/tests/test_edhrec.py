@@ -64,7 +64,7 @@ class EdhrecTests(DeckTestBase):
     def test_page_marks_owned_and_in_deck(self):
         deck = self.popular_deck()
         self.own(self.rock)
-        rows = self.popular(deck, show="all").context["rows"]
+        rows = self.popular(deck, show="all", sort="share").context["rows"]
         self.assertEqual([(r["card"].name, r["share"], r["owned"], r["in_deck"]) for r in rows], [("Test Rock", 90, 1, False), ("Test Bolt", 50, 0, True)])
         self.assertEqual(self.names(self.popular(deck)), ["Test Rock"])
         self.assertEqual(self.names(self.popular(deck, show="owned")), ["Test Rock"])
@@ -74,7 +74,7 @@ class EdhrecTests(DeckTestBase):
         lists = PAGE["container"]["json_dict"]["cardlists"]
         page = {"container": {"json_dict": {"cardlists": [*lists, {"header": "Mana Artifacts", "cardviews": lists[0]["cardviews"][:1]}]}}}
         deck = self.popular_deck()
-        self.assertEqual(self.names(self.popular(deck, page, show="all")), ["Test Rock", "Test Bolt"])
+        self.assertEqual(self.names(self.popular(deck, page, show="all", sort="share")), ["Test Rock", "Test Bolt"])
         self.assertEqual(self.names(self.popular(deck, page, show="all", kind="Mana Artifacts")), ["Test Rock"])
 
     def test_a_deck_with_a_theme_starts_with_decks_of_that_theme(self):
@@ -82,7 +82,7 @@ class EdhrecTests(DeckTestBase):
         deck.plan_theme = "Angels"
         deck.save()
         self.assertEqual(self.names(self.popular(deck, show="all")), ["Test Bolt"])
-        self.assertEqual(self.names(self.popular(deck, show="all", **{"from": "commander"})), ["Test Rock", "Test Bolt"])
+        self.assertEqual(self.names(self.popular(deck, show="all", sort="share", **{"from": "commander"})), ["Test Rock", "Test Bolt"])
 
     def test_offline_message(self):
         deck = self.deck("Offline")
@@ -102,3 +102,12 @@ class EdhrecTests(DeckTestBase):
         self.assertEqual(self.popular(deck).context["view"], "compact")  # the last one picked is kept
         in_deck = [r for r in self.popular(deck, show="all").context["rows"] if r["in_deck"]]
         self.assertTrue(in_deck and not any(r["why"] for r in in_deck))
+
+    def test_best_for_this_deck_comes_first(self):
+        deck = self.popular_deck()
+        page = self.popular(deck, show="all")
+        self.assertEqual(page.context["sort"], "best")
+        self.assertEqual(self.names(page), ["Test Bolt", "Test Rock"])  # a Game Changer doesn't suit this bracket
+        deck.target_bracket = 3
+        deck.save()
+        self.assertEqual(self.names(self.popular(deck, show="all")), ["Test Rock", "Test Bolt"])

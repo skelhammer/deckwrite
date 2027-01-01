@@ -449,6 +449,40 @@
     toast("Version picked: press Save to keep it");
   });
 
+  /* ---- "Put in deck": a pop-up with what could come out for a card. It stays on this page. ---- */
+  let swapBox = null, swapFrom = null;
+  function closeSwap() {
+    if (!swapBox || swapBox.hidden) return;
+    swapBox.hidden = true; document.body.style.overflow = "";
+    if (swapFrom && swapFrom.isConnected) swapFrom.focus({ preventScroll: true });
+  }
+  document.addEventListener("click", async e => {
+    const a = e.target.closest && e.target.closest("[data-swap-in]");
+    if (!a || !modal || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    e.preventDefault(); hidePeek(true);
+    if (!swapBox) {
+      swapBox = document.createElement("div");
+      swapBox.className = "modal"; swapBox.setAttribute("role", "dialog"); swapBox.setAttribute("aria-modal", "true"); swapBox.setAttribute("aria-label", "Put in deck");
+      swapBox.innerHTML = '<div class="mbox swapmodal" tabindex="-1"><div class="mhd"><h2>Put in deck</h2><button class="iconbtn" type="button" data-swap-close aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div><div data-swap-body></div></div>';
+      swapBox.addEventListener("click", ev => { if (ev.target === swapBox || ev.target.closest("[data-swap-close]")) closeSwap(); });
+      modal.before(swapBox);
+    }
+    const body = $("[data-swap-body]", swapBox);
+    swapFrom = a;
+    body.innerHTML = '<p class="status"><span class="spinner"></span> Looking for what could come out…</p>';
+    swapBox.hidden = false; document.body.style.overflow = "hidden"; $(".mbox", swapBox).focus();
+    try {
+      const url = new URL(a.href);
+      url.searchParams.set("next", location.pathname + location.search);
+      url.searchParams.set("popup", "1");
+      const r = await fetch(url, { credentials: "same-origin" });
+      if (!r.ok) throw new Error(r.status);
+      body.innerHTML = await r.text();
+      $$("img", body).forEach(i => i.classList.add("in"));
+    } catch (err) { closeSwap(); location.href = a.href; }
+  });
+  document.addEventListener("keydown", e => { if (e.key === "Escape") closeSwap(); });
+
   /* ---- editing in place: forms marked data-live post in the background and swap in the new page ---- */
   let liveBusy = false;
   document.addEventListener("submit", async e => {
@@ -479,6 +513,7 @@
       if (r.url !== location.href) history.pushState(null, "", r.url);
       scrollTo(0, samePage ? y : 0);
       wire(next);
+      if (swapBox && swapBox.contains(form)) closeSwap();
       if (form.hasAttribute("data-close-modal")) closeCard(); else refreshBrowse();
       if (refocus) {
         const again = [...$$("form", next)].find(f => f.getAttribute("action") === action);

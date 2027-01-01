@@ -9,10 +9,12 @@ from cards.models import Card
 
 from . import edhrec, ownership, themes, wishlists
 from .deck_views import _get_deck, deck_reasons
+from .fix_views import judge
 
 SHOW = [("missing", "Not in the deck"), ("owned", "I own"), ("all", "Everything")]
 VIEWS = [("list", "List"), ("grid", "Images"), ("compact", "Compact")]
 SORTS = {
+    "best": ("Best for this deck", None),
     "share": ("Most played", lambda r: -(r["share"] or 0)),
     "synergy": ("Most typical of these decks", lambda r: -r["synergy"]),
     "price": ("Cheapest", lambda r: (r["price"] is None, r["price"] or 0)),
@@ -66,12 +68,17 @@ def deck_popular(request, pk):
     groups = {"missing": [r for r in rows if not r["in_deck"]], "owned": [r for r in rows if r["owned"] and not r["in_deck"]], "all": rows}
     show = pick("show") if pick("show") in groups else "missing"
     kind = pick("kind") if pick("kind") in kinds else ""
-    sort = pick("sort") if pick("sort") in SORTS else "share"
+    sort = pick("sort") if pick("sort") in SORTS else "best"
+    if sort == "best":  # the upgrade plan's judgment: how well a card fits this deck and which gaps it fills
+        plan = judge(deck)
+        rank = lambda r: -plan.worth(r["card"])  # noqa: E731
+    else:
+        rank = SORTS[sort][1]
     # The look picked last is kept.
     view = next((v for v in (pick("view"), request.session.get("popular_view")) if v in dict(VIEWS)), "list")
     if pick("view") == view:
         request.session["popular_view"] = view
-    shown = sorted((r for r in groups[show] if not kind or kind in r["kinds"]), key=lambda r: (SORTS[sort][1](r), -(r["share"] or 0), r["card"].name))
+    shown = sorted((r for r in groups[show] if not kind or kind in r["kinds"]), key=lambda r: (rank(r), -(r["share"] or 0), r["card"].name))
     reasons = deck_reasons(deck, [r["card"] for r in shown if not r["in_deck"]])
     for r in shown:
         r["why"] = [] if r["in_deck"] else reasons.why(r["card"], r["synergy"])

@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import ai_views, build_views, export, plan_views, popular_views, precon_views, share_views, wish_views
+from . import ai_views, build_views, export, fix_views, plan_views, popular_views, precon_views, share_views, wish_views
 from . import deck_views as views
 
 app_name = "decks"
@@ -25,6 +25,9 @@ urlpatterns = [
     path("<int:pk>/history/", views.deck_history, name="history"),
     path("<int:pk>/popular/", popular_views.deck_popular, name="popular"),
     path("<int:pk>/upgrades/", views.deck_upgrades, name="upgrades"),
+    path("<int:pk>/fix/", fix_views.deck_fix, name="fix"),
+    path("<int:pk>/swap/", fix_views.swap_pick, name="swap"),
+    path("<int:pk>/swap/make/", fix_views.swap_make, name="swap_make"),
     path("<int:pk>/plan/", plan_views.deck_plan, name="plan"),
     path("<int:pk>/plan/mark/", plan_views.plan_mark, name="plan_mark"),
     path("<int:pk>/plan/apply/", plan_views.plan_apply, name="plan_apply"),

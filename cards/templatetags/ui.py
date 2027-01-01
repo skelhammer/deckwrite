@@ -4,6 +4,8 @@ Every one of them is shown, with its code, on the Building blocks page (Settings
 loaded in every template, no {% load %} needed. Anything passed as an argument is escaped; what stands between
 the opening and closing tag is template markup.
 """
+from django.templatetags.static import static
+from django.conf import settings
 from django import template
 from django.template import Variable
 from django.urls import reverse
@@ -190,3 +192,10 @@ def tabrow(label, *tabs, now=""):
     links = [format_html('<a href="{}"{}>{}</a>', url, mark_safe(' aria-current="page"') if key == now else "", text)
              for key, text, url in zip(tabs[::3], tabs[1::3], tabs[2::3])]
     return format_html('<nav class="xtabs" aria-label="{}" data-inplace>{}</nav>', label, mark_safe("".join(links)))
+
+
+@register.simple_tag
+def asset(path):
+    """The address of one of the app's own style or script files. It changes whenever the file does, so a browser never
+    shows a new page with an old stylesheet it kept."""
+    return f"{static(path)}?v={int((settings.BASE_DIR / 'static' / path).stat().st_mtime)}"

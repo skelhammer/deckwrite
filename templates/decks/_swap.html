@@ -1,0 +1,18 @@
+{% load mtg %}{% comment %}What to take out for a card: in the pop-up that "Put in deck" opens, and on decks/swap.html.{% endcomment %}<div class="swapin">
+  <div class="swapnew">{% if card.default_printing.images %}<img src="{% card_img card.default_printing 'normal' 0 %}" alt="" width="244" height="340">{% endif %}
+    <div><h2>{{ card.name }}</h2><p class="note">{{ card.type_line }} {{ card.mana_cost|mana }}</p>
+      {% if already %}<p>It's in this deck already.</p>{% else %}
+      {% for w in why %}<p class="rwhy">{{ w }}</p>{% endfor %}
+      <p class="note">{% if spare %}<span class="ok">You have a spare.</span>{% elif owned %}You own {{ owned }}, but other decks use {{ owned|pluralize:"it,them" }}.{% elif not deck.on_arena %}You don't own it yet, so the deck will show it as missing.{% endif %}</p>
+      {% if not legal %}<p class="warn">It isn't legal in this deck (its colors, or the format).</p>{% elif not in_bracket %}<p class="warn">It would push the deck past bracket {{ bracket }}.</p>{% endif %}{% endif %}</div></div>
+  {% if not already %}
+  {% if cuts %}<h3>Take out</h3>
+  <ul class="cutlist">{% for c, whys in cuts %}<li>{% if c.default_printing.images %}<img src="{% card_img c.default_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}
+    <span class="wname"><b>{{ c.name }}</b><small>{{ whys|join:" · "|capfirst }}</small></span>
+    <form method="post" action="{% url 'decks:swap_make' deck.pk %}" data-live>{% csrf_token %}<input type="hidden" name="card" value="{{ card.pk }}"><input type="hidden" name="next" value="{{ next }}"><button class="btn sm{% if forloop.first %} primary{% endif %}" name="out" value="{{ c.pk }}" type="submit">{% icon "swap" %}Swap</button></form></li>{% endfor %}</ul>{% endif %}
+  <form method="post" action="{% url 'decks:swap_make' deck.pk %}" class="swapother" data-live>{% csrf_token %}<input type="hidden" name="card" value="{{ card.pk }}"><input type="hidden" name="next" value="{{ next }}">
+    <label>{% if cuts %}Or choose another{% else %}Take out{% endif %}<select name="out"><option value="">Nothing{% if open_slots %} ({{ open_slots }} open slot{{ open_slots|pluralize }}){% elif deck.format.deck_size_exact %} (one card too many){% endif %}</option>{% for s in slots %}<option value="{{ s.card_id }}">{{ s.card.name }}{% if s.quantity > 1 %} ×{{ s.quantity }}{% endif %}</option>{% endfor %}</select></label>
+    <button class="btn" type="submit">{% icon "plus" %}Put in deck</button>
+  </form>
+  {% endif %}
+</div>

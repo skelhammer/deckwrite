@@ -7,7 +7,7 @@
   <button class="btn primary" type="submit">{% icon "plus" %}Add</button>
 </form>
 <datalist id="binder-names">{% for n in binder_names %}<option value="{{ n }}">{% endfor %}</datalist>
-<ul class="witems">
+<ul class="witems{% if deck %} fordeck{% endif %}">
   {% for i in items %}{% url 'cards:detail' i.card_id as u %}
   <li class="witem">
     <a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ i.card.name }}"{% if i.shown_printing.images %} data-img="{% card_img i.shown_printing 'normal' 0 %}"{% endif %}{% if i.foil %} data-foil="foil"{% endif %}>{% if i.shown_printing.images %}<img src="{% card_img i.shown_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}</a>
@@ -19,6 +19,7 @@
         {% if i.alert_hit_at %}<p class="note">It was {{ i.alert_price|usd }} on {{ i.alert_hit_at|date:"M j" }}. You asked to hear at {{ i.alert_below|usd }} or less.</p><input type="hidden" name="below" value=""><button class="btn primary" type="submit">Clear the alert</button>
         {% else %}<label>Tell me when it costs this much or less ($)<input type="text" name="below" inputmode="decimal" value="{{ i.alert_below|default_if_none:'' }}" placeholder="e.g. 2.50"></label><button class="btn primary" type="submit">{% icon "bell" %}{% if i.alert_below %}Update{% else %}Set alert{% endif %}</button>{% if i.alert_below %}<p class="note">Empty the box to turn it off.</p>{% endif %}{% endif %}
       </form></div></details>
+    {% if deck %}<a class="btn sm putin" href="{% url 'decks:swap' deck.pk %}?card={{ i.card_id }}" data-swap-in title="Put it in the deck">{% icon "plus" %}Put in deck</a>{% endif %}
     {% popup "Got it" css="sm" icon="check" %}<form method="post" action="{% url 'collection:wishitem_got' i.pk %}" data-live>{% csrf_token %}
         <label>Where does it go?{% include "collection/_binder_pick.html" %}</label>
         <button class="btn primary" type="submit">{% icon "plus" %}Move to collection</button>

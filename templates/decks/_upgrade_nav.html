@@ -1,5 +1,6 @@
 <div class="seg popseg subnav" role="group" aria-label="Ways to upgrade">
-  {% if deck.format.has_commander %}<a href="{% url 'decks:plan' deck.pk %}" {% if sub == "plan" %}aria-current="true"{% endif %}>Plan</a>
+  {% if deck.format.has_commander %}<a href="{% url 'decks:fix' deck.pk %}" {% if sub == "fix" %}aria-current="true"{% endif %}>Fix gaps</a>
+  <a href="{% url 'decks:plan' deck.pk %}" {% if sub == "plan" %}aria-current="true"{% endif %}>Plan</a>
   <a href="{% url 'decks:popular' deck.pk %}" {% if sub == "popular" %}aria-current="true"{% endif %}>Popular cards</a>{% endif %}
   <a href="{% url 'decks:upgrades' deck.pk %}" {% if sub == "owned" %}aria-current="true"{% endif %}>Better cards you own</a>
   {% if user.is_staff %}<a href="{% url 'decks:ask' deck.pk %}" {% if sub == "ask" %}aria-current="true"{% endif %}>Ask AI</a>{% endif %}

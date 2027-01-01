@@ -20,6 +20,7 @@
     <div class="swapinfo">
       {% if s.spare > 0 %}<span class="ok">you have {{ s.spare }} spare</span>{% else %}<span class="warn">all yours are in {{ s.decks|join:", " }}</span>{% endif %}
     </div>
+    <form method="post" action="{% url 'decks:swap_make' deck.pk %}" class="swapdo" data-live>{% csrf_token %}<input type="hidden" name="card" value="{{ s.in.pk }}"><input type="hidden" name="out" value="{{ s.out.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm" type="submit">{% icon "swap" %}Swap</button></form>
     <div class="planwhy">
       <p><b>Why:</b> {{ s.gain|join:" · " }}</p>
       {% if s.lose %}<p><b>But you lose:</b> {{ s.lose|join:" · " }}</p>{% endif %}

@@ -109,16 +109,16 @@ class Reasons:
             lose.insert(0, f"One Game Changer too many for bracket {self.bracket}")
         return gain, lose
 
-    def why(self, card, synergy=0):
-        """Up to two reasons for a card, the most telling first."""
+    def why(self, card, synergy=0, skip=""):
+        """Up to two reasons for a card, the most telling first. ``skip`` is a job the page already names."""
         why, roles, land = [], self.roles.get(card.pk, set()), is_land(card)
         if card.is_game_changer and self.no_changers:
             why.append(f"Careful: one Game Changer too many for bracket {self.bracket}")
         if f := self.near.get(card.pk):
             why.append(f"Finishes a combo with {_and(c.name for c in f.others)}")
-        jobs = [self.jobs[k] for k in SHOWN if k in roles and k in self.jobs]
+        jobs = [self.jobs[k] for k in SHOWN if k in roles and k in self.jobs and k != skip]
         why += self._short(jobs)
-        if land and self.mana["land_status"] == "low":
+        if land and self.mana["land_status"] == "low" and skip != "lands":
             why.append(f"Lands: you have {self.mana['lands']}, aim for about {self.mana['target']}")
         if land and (colors := produces(card, self.identity)):
             every = len(self.identity) > 1 and colors >= set(self.identity)

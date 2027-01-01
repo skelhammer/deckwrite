@@ -1,11 +1,11 @@
-{% load static %}<!DOCTYPE html>
+{% load static ui %}<!DOCTYPE html>
 <html lang="en" data-theme="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <script>(function(){try{var t=localStorage.getItem("theme");if(!t)t=matchMedia("(prefers-color-scheme: light)").matches?"light":"dark";document.documentElement.dataset.theme=t;}catch(e){}document.documentElement.classList.add("js");})();</script>
   <title>{% block title %}Home{% endblock %} · Deckwrite</title>
-  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  <link rel="stylesheet" href="{% asset 'css/app.css' %}">
   <link rel="icon" href="{% static 'img/logo.svg' %}" type="image/svg+xml">
   <link rel="apple-touch-icon" href="{% static 'img/icon-512.png' %}">
 {% block extra_head %}{% endblock %}
@@ -47,7 +47,7 @@
     <div class="mbox"><div class="mhd"><h2>Card details</h2><span class="mnav" hidden><button class="iconbtn" type="button" data-modal-step="-1" aria-label="Previous card" title="Previous card (←)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><span data-modal-pos></span><button class="iconbtn" type="button" data-modal-step="1" aria-label="Next card" title="Next card (→)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button></span><button class="iconbtn" type="button" data-modal-close aria-label="Close" title="Close (Esc)">✕</button></div><div class="mdeck" hidden></div><div class="mslot"></div></div>
     <button class="mside prev" type="button" data-modal-step="-1" aria-label="Previous card" title="Previous card (←)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><button class="mside next" type="button" data-modal-step="1" aria-label="Next card" title="Next card (→)" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
-  <script src="{% static 'js/app.js' %}" defer></script>
+  <script src="{% asset 'js/app.js' %}" defer></script>
   {% endif %}
   {% block scripts %}{% endblock %}
 </body>

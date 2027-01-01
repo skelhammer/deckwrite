@@ -23,7 +23,7 @@
 {% else %}
 {% if not rows %}{% blank "No cards here" note="Try another kind of card, or Everything." %}{% endblank %}
 {% elif view == "grid" %}
-<ul class="cardgrid hearts bigart">{% for r in rows %}{% cardpic r.card own=r.owned price=r.price %}{{ r.card.name }}{% if r.card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}{% if r.share is not None %}<b class="capshare" title="{{ r.decks }} of {{ r.of }} decks">in {{ r.share }}% of decks</b>{% endif %}{% for w in r.why %}<span class="rwhy">{{ w }}</span>{% endfor %}{% endcardpic %}{% endfor %}</ul>
+<ul class="cardgrid hearts bigart">{% for r in rows %}{% cardpic r.card own=r.owned price=r.price %}{{ r.card.name }}{% if r.card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}{% if r.share is not None %}<b class="capshare" title="{{ r.decks }} of {{ r.of }} decks">in {{ r.share }}% of decks</b>{% endif %}{% for w in r.why %}<span class="rwhy">{{ w }}</span>{% endfor %}{% if not r.in_deck %}<a class="btn sm putin" href="{% url 'decks:swap' deck.pk %}?card={{ r.card.pk }}" data-swap-in>{% icon "plus" %}Put in deck</a>{% endif %}{% endcardpic %}{% endfor %}</ul>
 {% else %}
 <ul class="witems cardrows shares{% if view == "compact" %} compact{% endif %}">{% for r in rows %}{% include "cards/_cardrow.html" with card=r.card own=r.owned price=r.price shares=True share=r.share decks=r.decks of=r.of in_deck=r.in_deck why=r.why %}{% endfor %}</ul>
 {% endif %}

@@ -43,6 +43,7 @@ MIN_GAIN = 25
 MIN_ADD, MIN_FILL = 35, 20  # the least fit worth suggesting a card for, and for one that fills a job the deck is short of
 SHORT, OVER = 22, 4  # points for each card a job is short of, or over, its usual range
 PRICE_WEIGHT = 40  # points lost by a card that takes the whole budget
+ENOUGH = 0.35  # a spare card is offered as a fix when it's worth this much of the best one
 LAND_TRIES = 3  # plans made to settle on a land count
 LAND_BUDGET = Decimal("0.35")  # at most this much of the budget goes to lands
 THEME_CARDS, THEME_LIFT = 5, 6  # a theme: a tag on at least 5 cards, 6 times as common as usual
@@ -297,7 +298,7 @@ class Planner:
                     pairs[card] |= found
         return pairs
 
-    def _within_bracket(self, card):
+    def within_bracket(self, card):
         """Whether the deck, as it stands after the swaps so far, can take this card and stay in its bracket."""
         if self.key != "commander":
             return True
@@ -372,7 +373,7 @@ class Planner:
         none, memo = frozenset(), {}
         jobs = {c.pk: frozenset(self.roles.get(c.pk, ())) for c in [*adds, *cuts] if c}
         for a in adds:
-            if a and (self.price[a.pk] > self.left or not self._within_bracket(a)):
+            if a and (self.price[a.pk] > self.left or not self.within_bracket(a)):
                 continue
             up = self.fit[a.pk] - self._cost(a.pk) if a else 0
             ja = jobs[a.pk] if a else none
@@ -485,7 +486,7 @@ class Planner:
                 if is_land(c) and self.left - self.price[c.pk] >= allowance and self.price[c.pk] <= self.left:
                     v = (self.fit[c.pk] + 6 * len(produces(c, self.identity)) - self._cost(c.pk)
                          - (12 if enters_tapped(c) else 0))
-                    if v > value and self._within_bracket(c):
+                    if v > value and self.within_bracket(c):
                         best, value = c, v
             add = best or self.basics.get(weakest())
             cuts = [None] if open_slots > 0 else self._cuttable()
@@ -512,7 +513,8 @@ class Planner:
             self.lands -= 1
         return open_slots, over
 
-    def run(self):
+    def prepare(self):
+        """Judge the deck's cards and the ones it could add, without planning any swaps."""
         self.row, self.theme, self.fit = {}, {}, {}
         cards = [s.card for s in self.played]
         self.roles = dict(card_roles(cards))
@@ -535,6 +537,11 @@ class Planner:
         self.basics = {col: names[name] for col, name in BASICS.items() if name in names}
         if not self.identity and (wastes := Card.objects.filter(name="Wastes").select_related("default_printing").first()):
             self.basics[None] = wastes  # the basic of a colorless deck
+        self.lands, self.land_target = self.mana["lands"], self.mana["target"]
+        return self
+
+    def run(self):
+        self.prepare()
         # How many lands suit the deck depends on its curve, which the swaps change. So plan, count what the finished
         # deck wants, and plan again with that number when it came out differently.
         start = {k: copy(v) if isinstance(v, list | dict | set) else v for k, v in vars(self).items()}
@@ -550,6 +557,78 @@ class Planner:
         self._note_combos()
         prefetch_related_objects([c for s in self.swaps for c in (s.add, s.cut) if c], "default_printing")
         return self
+
+    # ---------------------------------------------------------------- one card at a time
+
+    @property
+    def open_slots(self):
+        return max(0, self.deck.format.deck_size - sum(s.quantity for s in self.played) - len(self.must))
+
+    def _know(self, cards):
+        if new := [c for c in cards if c.pk not in self.fit]:
+            self.roles.update(card_roles(new))
+            self._score(new)
+
+    def _land_value(self, card):
+        return self.fit[card.pk] + 6 * len(produces(card, self.identity)) - 12 * enters_tapped(card)
+
+    def worth(self, card):
+        """What a card would do for this deck as it is now: how well it fits, and the gaps it fills."""
+        self._know([card])
+        value = self.fit[card.pk]
+        if is_land(card):
+            value = self._land_value(card) + (SHORT if self.mana["land_status"] == "low" else 0)
+        else:
+            value += self._job_change(self.roles.get(card.pk, set()), set())
+        return value if self._legal(card) and self.within_bracket(card) else value - 1000
+
+    def cuts_for(self, card, most=6):
+        """The cards that could best make room for this one: [(card, why)], the best first."""
+        self._know([card])
+        if self.must:
+            return [(c, [self._why_must(c)]) for c in self.must][:most]
+        keep = set(self.deck.plan_keep)
+        if is_land(card) and self.mana["land_status"] != "low":  # a land for a land
+            held = {s.card_id: s for s in self.played if s.board == DeckSlot.Board.MAIN and is_land(s.card) and str(s.card_id) not in keep}
+            out = [s.card for s in held.values() if not s.card.is_basic_land or s.quantity > 3]
+            return [(c, self._why_land(c)) for c in sorted(out, key=self._land_value)[:most]]
+        mine = self.roles.get(card.pk, set())
+
+        def gain(cut):
+            jobs = self.roles.get(cut.pk, set())
+            like = 0 if is_land(card) else (15 * bool(mine & jobs & set(SHOWN)) + 8 * (_kind(card) == _kind(cut))
+                                            - 2 * abs(float(card.mana_value - cut.mana_value)))
+            return self._job_change(mine, jobs) - self.fit[cut.pk] + like
+
+        found = [(c, self._why_cut(c, self.roles.get(c.pk, set()))) for c in sorted(self._cuttable(), key=gain, reverse=True)[:most]]
+        if not is_land(card) and self.mana["land_status"] == "high":
+            basics = [s for s in self.played if s.card.is_basic_land and s.quantity > 1 and str(s.card_id) not in keep]
+            if basics:
+                found = [(max(basics, key=lambda s: s.quantity).card, [f"lands: {self.lands}, more than the {self.land_target} it needs"]), *found][:most]
+        return found
+
+    def _why_land(self, card):
+        makes = len(produces(card, self.identity))
+        why = ["enters tapped"] if enters_tapped(card) else []
+        if makes < len(self.identity):
+            why.append(f"makes {makes or 'none'} of your {len(self.identity)} colors")
+        return why or ["the least useful land here"]
+
+    def basic_for(self, color=None):
+        """The basic land the deck could use most, or the one of this color."""
+        need = {r["color"]: r["lands"] / (r["need"] or 1) for r in self.mana["colors"]}
+        return self.basics.get(color or min((c for c in self.identity if c in self.basics), key=lambda c: need.get(c, 9), default=None))
+
+    def fixes(self, fits, most=6):
+        """The best cards for which ``fits`` holds: those spare in the collection first, then the ones worth their price."""
+        cards = [c for c in self.options.values() if fits(c) and self.within_bracket(c)]
+        spare = sorted((c for c in cards if c.pk in self.spare), key=self.worth, reverse=True)
+        buy = sorted((c for c in cards if c.pk not in self.spare), key=lambda c: self.worth(c) - self._cost(c.pk), reverse=True)
+        # A spare card that would do little isn't a fix just because it's free.
+        best = max((self.worth(c) for c in cards), default=0)
+        spare = [c for c in spare if self.worth(c) >= ENOUGH * best]
+        mine = spare[:max(most - 2, most - len(buy))]
+        return mine + buy[:most - len(mine)]
 
     def _swap(self, land_target):
         """Pick what comes in and what goes out, aiming for this many lands."""
@@ -745,10 +824,10 @@ def _change_commander(deck, card):
         DeckSlot.objects.create(deck=deck, card=card, board=DeckSlot.Board.COMMANDER)
 
 
-def apply(deck, pairs, commander=None):
+def apply(deck, pairs, commander=None, label="Before the upgrade plan"):
     """Make swaps in the deck: ``pairs`` is [(cut card id or None, add card id or None)], ``commander`` a card to
     lead it instead. The old list stays in History."""
-    history.snapshot(deck, "Before the upgrade plan")
+    history.snapshot(deck, label)
     if commander:
         _change_commander(deck, commander)
     slots = {s.card_id: s for s in deck.slots.filter(board=DeckSlot.Board.MAIN)}

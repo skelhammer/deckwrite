@@ -1,0 +1,4 @@
+{% extends "decks/_frame.html" %}
+{% block title %}{{ deck.name }}: put in {{ card.name }}{% endblock %}
+{% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
+{% block deck_body %}{% include "decks/_swap.html" %}{% endblock %}
