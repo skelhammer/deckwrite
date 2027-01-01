@@ -673,7 +673,7 @@
       b.setAttribute("aria-pressed", String(on));
       b.title = (on ? "On " : "Add to ") + where;
       b.setAttribute("aria-label", (b.dataset.name ? b.dataset.name + ": " : "") + (on ? "take off " : "add to ") + where);
-      if (text) text.textContent = on ? "On the list" : "Add";
+      if (text) text.textContent = on ? "On the list" : text.dataset.heartText || "Add";
     });
     $$("[data-wishcount]").forEach(n => { n.textContent = Object.values(data.on).filter(l => l.includes(Number(n.dataset.wishcount))).length || ""; });
   }

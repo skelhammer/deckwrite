@@ -66,7 +66,6 @@ def deck_popular(request, pk):
     show = pick("show") if pick("show") in groups else "missing"
     kind = pick("kind") if pick("kind") in kinds else ""
     sort = pick("sort") if pick("sort") in SORTS else "share"
-    view = "list" if pick("view") == "list" else "grid"
     shown = sorted((r for r in groups[show] if not kind or kind in r["kinds"]), key=lambda r: (SORTS[sort][1](r), -(r["share"] or 0), r["card"].name))
 
     def link(**change):
@@ -77,9 +76,9 @@ def deck_popular(request, pk):
         return "?" + now.urlencode()
 
     return render(request, "decks/popular.html", context | {
-        "rows": shown, "show": show, "kind": kind, "sort": sort, "view": view, "kinds": [(k, sum(k in r["kinds"] for r in groups[show])) for k in kinds],
+        "rows": shown, "show": show, "kind": kind, "sort": sort, "kinds": [(k, sum(k in r["kinds"] for r in groups[show])) for k in kinds],
         "sorts": [(k, label) for k, (label, _) in SORTS.items()], "tabs": [(k, label, len(groups[k]), link(show=k)) for k, label in SHOW],
-        "views": [(k, label, link(view=k)) for k, label in (("grid", "Images"), ("list", "List"))], "again": link(refresh=1),
+        "again": link(refresh=1),
         "fetched": datetime.fromtimestamp(fetched), "in_deck_count": len(rows) - len(groups["missing"]), "total": len(rows),
         "edhrec_url": f"https://edhrec.com/tags/{source}" if source != "commander" else "https://edhrec.com/commanders/" + edhrec.slug([c.name for c in commanders]),
     })
