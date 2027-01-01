@@ -96,3 +96,18 @@ class WishListTests(DeckTestBase):
         r = self.client.post(reverse("collection:wishlist_add_any"), {"deck": deck.pk, "name": "Test Bolt"}, follow=True)
         self.assertEqual(r.redirect_chain[-1][0], reverse("decks:wishlist", args=[deck.pk]))
         self.assertEqual(deck.wishlist.items.get().card, self.bolt)
+
+    def test_taking_a_card_off_and_clearing_the_decks_list(self):
+        deck = self.deck("Spiders")
+        wl = wishlists.deck_list(deck)
+        item = wishlists.add(wl, self.bolt, 3)
+        wishlists.add(wl, self.rock, 1)
+        tab = reverse("decks:wishlist", args=[deck.pk])
+        self.assertContains(self.client.get(tab), 'name="delta" value="-3"')
+        r = self.client.post(reverse("collection:wishitem_step", args=[item.pk]), {"delta": -3}, follow=True)
+        self.assertContains(r, "Took Test Bolt off")
+        self.assertEqual(wl.items.get().card, self.rock)
+        r = self.client.post(reverse("collection:wishlist_delete", args=[wl.pk]), follow=True)
+        self.assertEqual(r.redirect_chain[-1][0], tab)
+        self.assertContains(r, "Nothing on this list yet")
+        self.assertFalse(WishItem.objects.exists())

@@ -23,6 +23,7 @@
         <label>Where does it go?{% include "collection/_binder_pick.html" %}</label>
         <button class="btn primary" type="submit">{% icon "plus" %}Move to collection</button>
       </form>{% endpopup %}
+    <form method="post" action="{% url 'collection:wishitem_step' i.pk %}" class="wdel" data-live>{% csrf_token %}<button class="btn sm" type="submit" name="delta" value="-{{ i.quantity }}" title="Take it off the list" aria-label="Take {{ i.card.name }} off the list">{% icon "trash" %}</button></form>
   </li>
   {% endfor %}
 </ul>

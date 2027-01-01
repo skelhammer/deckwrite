@@ -121,6 +121,7 @@ def wishitem_step(request, pk):
     item.quantity = min(MAX_COPIES, item.quantity + as_int(request.POST.get("delta")))
     if item.quantity <= 0:
         item.delete()
+        messages.success(request, f"Took {item.card.name} off {item.wishlist.title}.")
     else:
         item.save(update_fields=["quantity"])
     return redirect("collection:wishlist", pk=item.wishlist_id)
@@ -180,9 +181,12 @@ def wishlist_rename(request, pk):
 @require_POST
 def wishlist_delete(request, pk):
     wl = _list(request, pk)
-    name = wl.name
+    title, deck_id = wl.title, wl.deck_id
     wl.delete()
-    messages.success(request, f"Deleted the wish list {name}.")
+    if deck_id:  # the deck's tab stays, with nothing on it
+        messages.success(request, f"Cleared {title}.")
+        return redirect("decks:wishlist", pk=deck_id)
+    messages.success(request, f"Deleted the wish list {title}.")
     return redirect("collection:wishlists")
 
 
