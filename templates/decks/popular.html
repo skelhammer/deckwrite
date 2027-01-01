@@ -4,41 +4,37 @@
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="upgrade" %}{% endblock %}
 {% block deck_body %}
 {% include "decks/_upgrade_nav.html" with sub="popular" %}
-{% head "Popular cards" level=2 %}{% endhead %}
-<p class="note">Popular with {% for c in commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% empty %}this commander{% endfor %}.</p>
-{% if fetched %}<p class="note">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>: the share of decks with this commander that run each card. Checked {{ fetched|date:"M j, H:i" }} · <a href="?show={{ show }}&refresh=1">check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards listed.</p>{% endif %}
+{% head "Popular cards" level=2 note="What other players run in decks like this one, in your colors." %}{% endhead %}
 {% if not commanders %}
 <p class="muted">Pick this deck's commander first.</p>
-{% elif error %}
-<div class="notice warn"><p>{{ error }}</p></div>
 {% else %}
-{% if owned_missing %}
-<section class="notice ownedpop">
-  <p><b>You own {{ owned_missing|length }}{% if owned_missing|length == 24 %}+{% endif %} popular card{{ owned_missing|length|pluralize }} this deck doesn't run</b></p>
-  <div class="poprow">{% for r in owned_missing %}{% url 'cards:detail' r.card.pk as u %}<a class="popchip" href="{{ u }}" data-panel="{{ u }}panel/">{{ r.name }} <small>{{ r.share }}%</small></a>{% endfor %}</div>
-</section>
+<form method="get" class="results-head" data-swap>
+  <input type="hidden" name="show" value="{{ show|default:'missing' }}"><input type="hidden" name="view" value="{{ view|default:'grid' }}">
+  {% if not error %}<div class="seg" role="group" aria-label="Show">{% for k, label, n, url in tabs %}<a href="{{ url }}" data-swap{% if k == show %} aria-current="true"{% endif %}>{{ label }} <small>{{ n }}</small></a>{% endfor %}</div>{% endif %}
+  <span class="cstools">
+    {% if sources|length > 1 %}<select name="from" aria-label="Whose decks" data-autosubmit>{% for k, label in sources %}<option value="{{ k }}"{% if k == source %} selected{% endif %}>{{ label }}</option>{% endfor %}</select>{% endif %}
+    {% if not error %}<select name="kind" aria-label="Kind of card" data-autosubmit><option value="">All cards</option>{% for k, n in kinds %}<option value="{{ k }}"{% if k == kind %} selected{% endif %}>{{ k }} ({{ n }})</option>{% endfor %}</select>
+    <select name="sort" aria-label="Sort by" data-autosubmit>{% for v, l in sorts %}<option value="{{ v }}"{% if sort == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <span class="toggle">{% for k, label, url in views %}<a href="{{ url }}" data-swap{% if k == view %} aria-current="true"{% endif %}>{{ label }}</a>{% endfor %}</span>{% endif %}
+    <noscript><button class="btn" type="submit">Show</button></noscript>
+  </span>
+</form>
+{% if error %}<div class="notice warn"><p>{{ error }}</p></div>
+{% else %}
+{% if not rows %}{% blank "No cards here" note="Try another kind of card, or Everything." %}{% endblank %}
+{% elif view == "list" %}
+<table class="cardlist">
+  <thead><tr><th>Name</th><th>Cost</th><th class="hide-sm">Type</th><th class="num">In decks</th><th class="num">Own</th><th class="num">Price</th></tr></thead>
+  <tbody>{% for r in rows %}
+    <tr><td>{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ r.card.name }}"{% if r.card.default_printing.images %} data-img="{% card_img r.card.default_printing 'normal' 0 %}"{% endif %}>{{ r.card.name }}</a>{% if r.card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}</td>
+      <td class="cost">{{ r.card.mana_cost|mana }}</td><td class="hide-sm">{{ r.card.type_line|typeicon }}{{ r.card.type_line }}</td>
+      <td class="num">{% if r.share is not None %}<b>{{ r.share }}%</b>{% endif %}</td><td class="num">{{ r.owned|default:"–" }}</td><td class="num">{{ r.price|usd }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+{% else %}
+<ul class="cardgrid hearts">{% for r in rows %}{% cardpic r.card own=r.owned price=r.price %}{{ r.card.name }}{% if r.card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}{% if r.share is not None %}<b class="capshare" title="{{ r.decks }} of {{ r.of }} decks">in {{ r.share }}% of decks</b>{% endif %}{% endcardpic %}{% endfor %}</ul>
 {% endif %}
-<div class="seg popseg" role="group" aria-label="Show">
-  <a href="?show=missing" {% if show == "missing" %}aria-current="true"{% endif %}>Not in the deck</a>
-  <a href="?show=owned" {% if show == "owned" %}aria-current="true"{% endif %}>I own</a>
-  <a href="?show=all" {% if show == "all" %}aria-current="true"{% endif %}>Everything</a>
-</div>
-{% for heading, rows in lists %}
-<section class="popgroup">
-  <h2 class="fmt-title">{{ heading }} · {{ rows|length }}</h2>
-  <ul class="cardgrid popgrid hearts">
-    {% for r in rows %}
-    <li>
-      {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" title="{{ r.name }}" data-panel="{{ u }}panel/">{% card_img r.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ r.name }}" loading="lazy" width="244" height="340">{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}</a>{% else %}<span class="noimg">{{ r.name }}</span>{% endif %}
-      {% if r.share is not None %}<span class="pprice share" title="{{ r.decks }} of {{ r.of }} decks">{{ r.share }}%</span>{% endif %}
-      {% if r.owned %}<b class="pown" title="You own {{ r.owned }}">{{ r.owned }}</b>{% endif %}
-      <span class="cap">{{ r.name }}{% if r.in_deck %} <span class="badge own">in deck</span>{% endif %}</span>
-    </li>
-    {% endfor %}
-  </ul>
-</section>
-{% empty %}
-<p class="muted">Nothing to show here.</p>
-{% endfor %}
+<p class="note popsource">From <a href="{{ edhrec_url }}" rel="noopener" target="_blank">EDHREC</a>, checked {{ fetched|date:"M j, H:i" }}. <a href="{{ again }}" data-swap>Check again</a>. This deck has {{ in_deck_count }} of the {{ total }} cards {{ source_name }} play most.</p>
+{% endif %}
 {% endif %}
 {% endblock %}

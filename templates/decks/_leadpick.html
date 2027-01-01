@@ -1,6 +1,6 @@
 {% load mtg %}{% url 'cards:detail' i.card.pk as u %}<li data-find="{{ i.card.name|lower }} {{ i.card.type_line|lower }}">
   <a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ i.card.name }}"{% if i.card.default_printing.images %} data-img="{% card_img i.card.default_printing 'normal' 0 %}"{% endif %}>{% card_img i.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}</a>
-  <div><b title="{{ i.card.name }}">{{ i.card.name }}</b><small>{% for c in i.card.color_identity %}{{ c|pip }}{% endfor %} {% if i.in %}in {{ i.in|join:", " }}{% elif i.owned %}<span class="ok">you own it</span>{% elif i.price %}{{ i.price|usd }}{% endif %}</small>
+  <div><b title="{{ i.card.name }}"><a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ i.card.name }}"{% if i.card.default_printing.images %} data-img="{% card_img i.card.default_printing 'normal' 0 %}"{% endif %}>{{ i.card.name }}</a></b><small>{% for c in i.card.color_identity %}{{ c|pip }}{% endfor %} {% if i.in %}in {{ i.in|join:", " }}{% elif i.owned %}<span class="ok">you own it</span>{% elif i.price %}{{ i.price|usd }}{% endif %}</small>
   <small>{{ i.fits }} of your spare cards fit</small>
   <a class="btn sm" href="?commander={{ i.card.pk }}">Build a deck</a></div>
 </li>

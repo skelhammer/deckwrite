@@ -272,7 +272,7 @@
     const pane = el.matches(".dc") && el.closest("[data-pane]"), main = el.closest("main");
     const seen = c => c.offsetParent !== null;
     const list = pane ? $$("[data-card]", pane).filter(seen) : main ? panelsIn(main).filter(seen) : [];
-    const i = pane ? list.indexOf(el) : list.findIndex(c => c === el || c.dataset.panel === el.dataset.panel && c.closest("li, tr, div") === el.closest("li, tr, div"));
+    const i = pane ? list.indexOf(el) : list.findLastIndex(c => c === el || c.dataset.panel === el.dataset.panel && c.compareDocumentPosition(el) & 4);  // a name after its picture counts as the picture
     if (!modal || i < 0 || list.length < 2) return false;
     browse = { list, i, more: pane ? null : pagerOf(document) };
     browseTo(browse.i);
@@ -495,7 +495,7 @@
   });
   document.addEventListener("change", e => {
     const el = e.target;
-    if (el.form && el.form.matches("[data-autosubmit]")) el.form.requestSubmit();
+    if (el.form && (el.matches("[data-autosubmit]") || el.form.matches("[data-autosubmit]"))) el.form.requestSubmit();
     if (el.matches("select[data-newname]")) {
       el.classList.toggle("isnew", el.value === "__new__");
       if (el.value === "__new__") { const box = el.nextElementSibling; if (box) box.focus(); }

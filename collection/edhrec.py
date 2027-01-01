@@ -47,9 +47,9 @@ def fetch_theme(names, theme, transport=None):
     return _fetch(page, BASE.format(slug=page), transport)
 
 
-def fetch_tag(theme, transport=None):
+def fetch_tag(theme, transport=None, refresh=False):
     """The page of a theme over all commanders: its cards and its most played commanders."""
-    return _fetch(f"tags/{theme}", TAG_BASE.format(slug=theme), transport)
+    return _fetch(f"tags/{theme}", TAG_BASE.format(slug=theme), transport, refresh)
 
 
 def _fetch(page, url, transport=None, refresh=False):

@@ -852,7 +852,6 @@ form.busy { opacity: .55; pointer-events: none; transition: opacity .15s; }
 .popchip { display: inline-flex; gap: 6px; align-items: baseline; padding: 4px 10px; border-radius: 999px; background: var(--panel2); box-shadow: 0 0 0 1px var(--line2); color: var(--text); font-size: var(--f-sm); }
 .popchip small { color: var(--gold); font-weight: 700; }
 .popseg { margin: 4px 0 14px; }
-.popgroup { margin-bottom: 18px; }
 
 /* More menu on the deck page */
 .more { position: relative; }
@@ -2034,6 +2033,8 @@ button.chip { border: 0; cursor: pointer; }
 }
 :where(.plain, .movers) a[data-panel] { color: var(--text); font-weight: 500; }
 :is(.plain, .movers, .foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 @media (hover: hover) {
   .witem, .cmdideas li, .swap, .combo { transition: box-shadow var(--t); }
   .witem img, .cmdideas img, .swapcard img, .combocards img { transition: transform .2s var(--ease); }
@@ -2058,3 +2059,7 @@ button.chip { border: 0; cursor: pointer; }
 main.swapping { opacity: .6; transition: opacity .2s .15s; }
 @media (max-width: 760px) { .buildlead { flex-direction: column; } .buildlead > a { display: inline-block; } .buildlead img { width: 130px; } }
 .leadpick b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.capshare { display: block; margin-top: 2px; color: var(--gold); font-weight: 600; }
+.popsource { margin-top: 20px; } .seg a small { margin-left: 6px; color: var(--faint); font-weight: 500; }
+.cmdideas b a { color: inherit; } .cmdideas li:hover b { color: var(--gold); }
+td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
