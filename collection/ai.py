@@ -247,7 +247,7 @@ def _names_filter(rows):
 
 def _spare_cards(deck, owner, commanders=None):
     """Cards owned and free that the deck could play, most played first."""
-    in_deck = set(deck.slots.values_list("card_id", flat=True)) if deck else set()
+    in_deck = set(deck.slots.values_list("card_id", flat=True)) if deck and deck.pk else set()
     if deck and deck.on_arena:  # one Arena copy serves every deck
         rows = list(ArenaCard.objects.filter(owner=owner).select_related("card"))
         cards = [r.card for r in rows]

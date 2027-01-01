@@ -1,0 +1,5 @@
+<nav class="xtabs" aria-label="How to start a deck">
+  <a href="{% url 'decks:build' %}"{% if at == "build" %} aria-current="page"{% endif %}>Build around a commander</a>
+  <a href="{% url 'decks:new' %}"{% if at == "empty" %} aria-current="page"{% endif %}>Empty deck</a>
+  <a href="{% url 'decks:paste' %}"{% if at == "paste" %} aria-current="page"{% endif %}>Paste a list</a>
+</nav>

@@ -763,6 +763,44 @@
     }
   });
 
+  /* Forms and links marked data-swap (building a deck) load their page in place: no jump to the top, and what was typed
+     in the fields marked data-keep stays. */
+  let swapRequest;
+  async function swapPage(url) {
+    if (swapRequest) swapRequest.abort();
+    const mine = swapRequest = new AbortController(), main = $("main");
+    main.classList.add("swapping");
+    try {
+      const r = await fetch(url, { credentials: "same-origin", signal: mine.signal });
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html"), next = doc.querySelector("main");
+      if (!r.ok || !next || !$("[data-swap]", next)) throw new Error(r.status);
+      $$("[data-keep]", main).forEach(el => {
+        const to = $(`[data-keep][name="${el.name}"]`, next);
+        if (to) { to.value = el.value; to.checked = el.checked; }
+      });
+      const y = scrollY;
+      $("main").replaceWith(next);
+      history.pushState(null, "", r.url);
+      wire(next);
+      document.dispatchEvent(new Event("pageswap"));
+      scrollTo({ top: y, behavior: "instant" });
+    } catch (err) {
+      if (err.name !== "AbortError") location.href = url;
+    }
+  }
+  document.addEventListener("submit", e => {
+    const form = e.target;
+    if (!form.matches("form[data-swap]") || e.defaultPrevented || !window.fetch || !window.DOMParser) return;
+    e.preventDefault();
+    swapPage(location.pathname + "?" + new URLSearchParams(new FormData(form, e.submitter)));
+  });
+  document.addEventListener("click", e => {
+    const a = e.target.closest && e.target.closest("a[data-swap]");
+    if (!a || e.button || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || !window.fetch) return;
+    e.preventDefault();
+    swapPage(a.href);
+  });
+
   /* Import: choosing or dropping a file uploads it right away. */
   document.addEventListener("change", e => {
     const form = e.target.closest && e.target.closest("[data-dropform]");
@@ -1164,7 +1202,8 @@ document.addEventListener("change", (e) => {
 });
 
 // A text field holding several values with commas between them, shown as tags. Works as plain text without this.
-document.querySelectorAll("input[data-tokens]").forEach((field) => {
+const tagFields = () => document.querySelectorAll("input[data-tokens]").forEach((field) => {
+  if (field.toggleToken) return;
   const max = Number(field.dataset.tokens), box = document.createElement("span"), add = document.createElement("input");
   const list = document.getElementById(field.getAttribute("list"));
   const names = new Map([...(list ? list.options : [])].map((o) => [o.value.toLowerCase(), o.value]));
@@ -1218,6 +1257,8 @@ document.querySelectorAll("input[data-tokens]").forEach((field) => {
   field.form.addEventListener("submit", take, true);
   draw();
 });
+tagFields();
+document.addEventListener("pageswap", tagFields);
 
 // Upgrade plan: a theme button adds or removes that theme, a commander button fills it in; both update the plan.
 document.addEventListener("click", (e) => {

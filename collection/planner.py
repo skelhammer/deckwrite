@@ -131,13 +131,14 @@ def deck_themes(cards):
 
 
 class Planner:
-    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None):
+    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None, slots=None):
         self.deck, self.own_theme, self.chosen = deck, own_theme, list(chosen)
         self.budget = DEFAULT_BUDGET if budget is None else Decimal(budget)
         self.cap = cap
         self.left = self.budget
         self.key = deck.format.legality_key
-        self.slots = self.real_slots = list(deck.slots.select_related("card", "card__default_printing"))
+        # ``slots`` are given for a deck that isn't saved yet.
+        self.slots = self.real_slots = list(deck.slots.select_related("card", "card__default_printing")) if slots is None else slots
         # Without a target the deck stays in the bracket its cards are in now.
         self.bracket = deck.target_bracket or (rules.check_deck(deck, self.real_slots).bracket or {}).get("low", 2)
         self.old_commanders = [s.card for s in self.slots if s.board == DeckSlot.Board.COMMANDER]
@@ -510,6 +511,8 @@ class Planner:
         self.lands, self.land_target = self.mana["lands"], max(low, min(high, self.mana["target"]))
         names = {c.name: c for c in Card.objects.filter(name__in=BASICS.values(), type_line__startswith="Basic Land").select_related("default_printing")}
         self.basics = {col: names[name] for col, name in BASICS.items() if name in names}
+        if not self.identity and (wastes := Card.objects.filter(name="Wastes").select_related("default_printing").first()):
+            self.basics[None] = wastes  # the basic of a colorless deck
         self.deck_basics = {s.card.name: [s.card, s.quantity] for s in self.played if s.card.is_basic_land and str(s.card_id) not in keep}
 
         size = sum(s.quantity for s in self.played)
@@ -618,6 +621,22 @@ class Planner:
     @property
     def spent(self):
         return sum((s.price for s in [*self.swaps, *([self.commander_swap] if self.commander_swap else [])]), Decimal(0))
+
+    def even_basics(self, slots):
+        """The same slots with the basic lands shared out again by what the finished list needs. While a deck is filled
+        from nothing its lands are picked before its spells, so they can't know yet."""
+        mine = {self.basics[c].pk: c for c in self.identity if c in self.basics}
+        basics = sum(s.quantity for s in slots if s.card_id in mine and s.board == DeckSlot.Board.MAIN)
+        rest = [s for s in slots if s.card_id not in mine or s.board != DeckSlot.Board.MAIN]
+        if len(mine) < 2 or not basics:
+            return slots
+        colors = {r["color"]: r for r in mana_check(self.deck, rest, self.identity)["colors"]}
+        have, share = {c: colors[c]["lands"] for c in mine.values()}, Counter()
+        for _ in range(basics):
+            color = min(have, key=lambda c: (have[c] + 1) / (colors[c]["need"] or 0.5))
+            have[color] += 1
+            share[color] += 1
+        return rest + [DeckSlot(deck=self.deck, card=self.basics[c], board=DeckSlot.Board.MAIN, quantity=n) for c, n in share.items()]
 
     def slots_after(self):
         """The deck's cards once every swap is made, as unsaved slots."""

@@ -65,7 +65,7 @@ ABOVE = {
     "collection:copy_edit": ("collection:list", ".card.name"), "collection:import_preview": ("collection:import", "Preview"),
     "collection:reset": ("cards:settings", "Delete my collection"), "collection:wishlist": ("collection:wishlists", ".wl.name"),
     "blocks": ("cards:settings", "Building blocks"),
-    DECK: (DECKS, ".deck.name"), "decks:new": (DECKS, "New deck"), "decks:paste": (DECKS, "Paste a list"), "decks:precon": ("decks:explore", ".precon.name"),
+    DECK: (DECKS, ".deck.name"), "decks:new": (DECKS, "New deck"), "decks:build": (DECKS, "New deck"), "decks:paste": (DECKS, "Paste a list"), "decks:precon": ("decks:explore", ".precon.name"),
     "decks:plan": (DECK, "Upgrade"), "decks:upgrades": (DECK, "Better options"), "decks:popular": (DECK, "Popular cards"), "decks:ask": (DECK, "Ask AI"),
     "decks:combos": (DECK, "Combos"), "decks:wishlist": (DECK, "Wish list"), "decks:history": (DECK, "History"), "decks:settings": (DECK, "Settings"), "decks:edit": (DECK, "Edit"),
     "decks:play": (DECK, "Practice game"), "decks:delete": (DECK, "Delete"),

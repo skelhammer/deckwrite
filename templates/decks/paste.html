@@ -2,6 +2,7 @@
 {% block title %}Paste a decklist{% endblock %}
 {% block content %}
 {% head "Paste a decklist" %}{% endhead %}
+{% include "decks/_newtabs.html" with at="paste" %}
 <form method="post" class="paste">
   {% csrf_token %}
   <div class="twocol">

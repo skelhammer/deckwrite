@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}New deck: {{ leaders.0.card.name }}{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+{% head "New deck" note="Nothing is saved until you create it." %}<a class="btn" href="{% url 'decks:build' %}">{% icon "swap" %}Another commander</a>{% endhead %}
+<div class="buildlead">
+  {% for l in leaders %}{% url 'cards:detail' l.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ l.card.name }}">{% card_img l.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="{{ l.card.name }}" width="244" height="340">{% endif %}</a>{% endfor %}
+  <div>
+    <h2>{% for l in leaders %}{{ l.card.name }}{% if not forloop.last %} + {% endif %}{% endfor %} <span class="pips">{% for c in plan.identity %}{{ c|pip }}{% endfor %}</span></h2>
+    <p class="note">{% for l in leaders %}{% if l.owned %}<span class="ok">You have a spare copy</span>{% elif l.price %}To buy, {{ l.price|usd }}{% else %}To buy{% endif %}{% if not forloop.last %} · {% endif %}{% endfor %}</p>
+    <form method="get" id="buildform" class="planform" data-swap>
+      <input type="hidden" name="commander" value="{{ leaders.0.card.pk }}">
+      {% for s in skipped %}<input type="hidden" name="skip" value="{{ s.card.pk }}">{% endfor %}
+      <label class="themepick">Themes {{ form.theme }}{{ form.theme.errors }}</label>
+      <datalist id="theme-names">{% for n in theme_names %}<option value="{{ n }}">{% endfor %}</datalist>
+      {% if partners %}<label>Second commander <select name="partner"><option value="">None</option>{% for p in partners %}<option value="{{ p.card.pk }}"{% if p.on %} selected{% endif %}>{{ p.card.name }}{% if p.owned %} (you own it){% endif %}</option>{% endfor %}</select></label>{% endif %}
+      <label title="0 uses only cards you own">Budget ($) {{ form.upgrade_budget }}{{ form.upgrade_budget.errors }}</label>
+      <label>Most for one card ($) {{ form.per_card_cap }}{{ form.per_card_cap.errors }}</label>
+      <label>Bracket {{ form.target_bracket }}{{ form.target_bracket.errors }}</label>
+      <button class="btn primary" type="submit">{% icon "sync" %}Update the list</button>
+    </form>
+    <p class="note">A budget of 0 uses only the cards you own.</p>
+    {% if theme_ideas %}<div class="planthemes"><span class="note">Popular themes:</span>
+      {% for t in theme_ideas %}<button class="popchip" type="button" data-plan-set="theme" data-value="{{ t.name }}" aria-pressed="{% if t.name in draft.theme_list %}true{% else %}false{% endif %}">{{ t.name }} <small>{{ t.count }}</small></button>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+{% if plan.offline %}<div class="notice warn"><p>EDHREC couldn't be reached, so this goes by how much cards are played in general, not with this commander.</p></div>{% endif %}
+{% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: no other card fits these choices. A bigger budget would fill {{ open|pluralize:"it,them" }}.</p></div>{% endif %}
+
+<section class="plansum box" aria-label="The deck so far">
+  <div class="plancols">
+    <div class="planscores">{% if grade.letter %}<div class="planscore"><span>Grade</span><p><b class="g-{{ grade.letter }}">{{ grade.letter }}<small>{{ grade.score }}</small></b></p></div>{% endif %}
+      <div class="planscore"><span>To buy</span><p><b>{{ buy_count }}<small>{{ spent|usd }}</small></b></p></div></div>
+    <table class="planjobs"><thead><tr><th>In the deck</th><th class="num">Cards</th><th class="num">Aim for</th><th>Result</th></tr></thead><tbody>
+      {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num"><b>{{ j.then }}</b></td><td class="num was">{{ j.aim|default:"–" }}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
+      <tr><th scope="row">Average mana value</th><td class="num"><b>{{ mana.avg }}</b></td><td class="num was">–</td><td></td></tr>
+    </tbody></table>
+  </div>
+</section>
+
+<form method="post" class="box buildsave">{% csrf_token %}
+  <input type="hidden" name="commander" value="{{ leaders.0.card.pk }}">{% if leaders.1 %}<input type="hidden" name="partner" value="{{ leaders.1.card.pk }}">{% endif %}
+  {% for s in main %}<input type="hidden" name="card" value="{{ s.card_id }}:{{ s.quantity }}">{% endfor %}{% for s in skipped %}<input type="hidden" name="skip" value="{{ s.card.pk }}">{% endfor %}
+  <input type="hidden" name="theme" value="{{ draft.plan_theme }}"><input type="hidden" name="upgrade_budget" value="{{ draft.upgrade_budget|default_if_none:'' }}"><input type="hidden" name="per_card_cap" value="{{ draft.per_card_cap|default_if_none:'' }}"><input type="hidden" name="target_bracket" value="{{ draft.target_bracket|default_if_none:'' }}">
+  <label>Deck name <input type="text" name="name" value="{{ name }}" maxlength="190" required autocomplete="off" data-keep></label>
+  {% if buy_count %}<label class="check"><input type="checkbox" name="everything" value="1" data-keep> Also put the cards to buy in the deck</label>{% endif %}
+  <button class="btn primary" type="submit">{% icon "save" %}Create deck</button>
+  <p class="note">{% if buy_count %}The cards you own go in the deck. The {{ buy_count }} to buy go on its wish list.{% else %}You own every card in it.{% endif %}</p>
+</form>
+
+{% if skipped %}<p class="buildskips"><span class="note">Left out:</span> {% for s in skipped %}<a class="popchip" href="{{ s.undo }}" data-swap title="Allow {{ s.card.name }} again">{{ s.card.name }} ×</a> {% endfor %}</p>{% endif %}
+
+{% for g in groups %}
+<section class="buildgroup" id="{{ g.key }}">
+  <h2>{{ g.label }} <small class="muted">{{ g.count }}</small></h2>
+  <ul class="cardgrid">{% for i in g.items %}{% cardpic i.card qty=i.qty price=i.price %}<span class="bcap">{% if i.basic %}<span>basic land</span>{% elif i.price is not None %}<span title="{{ i.why }}">{% if i.in %}yours is in {{ i.in }}{% else %}to buy{% endif %}</span>{% else %}<span class="ok" title="{{ i.why }}">you own it</span>{% endif %}{% if not i.basic %}<button class="btn sm" form="buildform" name="skip" value="{{ i.card.pk }}" aria-label="Replace {{ i.card.name }}">{% icon "swap" %}Replace</button>{% endif %}</span>{% endcardpic %}{% endfor %}</ul>
+</section>
+{% endfor %}
+{% endblock %}

@@ -3,7 +3,7 @@
 {% block title %}Decks{% endblock %}
 {% block main_class %}page wide{% endblock %}
 {% block content %}
-{% head "Decks" %}<a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a>{% endhead %}
+{% head "Decks" %}<a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn primary" href="{% url 'decks:build' %}">{% icon "plus" %}New deck</a>{% endhead %}
 {% include "decks/_dtabs.html" with at="mine" %}
 {% if short %}
 <p class="notice warn">{{ short|length }} card{{ short|length|pluralize }} {{ short|length|pluralize:"is,are" }} used in more decks than you own. <a href="{% url 'collection:warnings' %}">See which</a></p>
@@ -47,6 +47,6 @@
 {% endfor %}
 <p class="muted dnone">No deck matches.</p>
 {% else %}
-{% blank "No decks yet" note="Start one, paste a list, or import your ManaBox binders as decks." %}<a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a> <a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn" href="{% url 'collection:import' %}">{% icon "import" %}Import</a>{% endblank %}
+{% blank "No decks yet" note="Start one, paste a list, or import your ManaBox binders as decks." %}<a class="btn primary" href="{% url 'decks:build' %}">{% icon "plus" %}New deck</a> <a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn" href="{% url 'collection:import' %}">{% icon "import" %}Import</a>{% endblank %}
 {% endif %}
 {% endblock %}

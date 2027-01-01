@@ -5,6 +5,7 @@
 {% block sheet %}{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="settings" %}{% endblock %}
 {% block deck_body %}
+{% if not deck %}{% include "decks/_newtabs.html" with at="empty" %}{% endif %}
 <form method="post" class="dset" data-deckset>{% csrf_token %}
   {% if not deck %}<header class="dset-head">
     {% if cover %}{% card_img cover "art_crop" 0 as art %}<img src="{{ art }}" alt="" data-cover-art data-auto="{{ art }}">{% endif %}

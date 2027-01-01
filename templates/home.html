@@ -11,7 +11,7 @@
 <div class="pagehead hometop">
   <h1>Your decks</h1>
   <form class="homefind" action="{% url 'cards:search' %}" method="get" role="search"><input type="search" name="q" placeholder="Find any card" aria-label="Find any card"></form>
-  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn primary" href="{% url 'decks:new' %}">{% icon "plus" %}New deck</a></div>
+  <div class="actions"><a class="btn" href="{% url 'decks:paste' %}">{% icon "paste" %}Paste a list</a> <a class="btn primary" href="{% url 'decks:build' %}">{% icon "plus" %}New deck</a></div>
 </div>
 
 <div class="homecols">

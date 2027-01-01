@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}New deck{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+{% head "New deck" %}{% endhead %}
+{% include "decks/_newtabs.html" with at="build" %}
+<form method="get" class="box buildfind"><label>Find any commander <input type="search" name="q" value="{{ q }}" placeholder="Type a name, e.g. Edgar" autocomplete="off"></label><button class="btn primary" type="submit">{% icon "search" %}Search</button></form>
+{% if q %}
+{% if found %}<h2 class="fmt-title">Found for “{{ q }}”</h2>
+<ul class="cmdideas leadpick">{% for i in found %}{% include "decks/_leadpick.html" %}{% endfor %}</ul>
+{% else %}<p class="note">No commander has “{{ q }}” in its name.</p>{% endif %}
+{% endif %}
+{% if legends %}
+<div class="buildhead"><div><h2>Commanders you own <small class="muted">{{ legends|length }}</small></h2><p class="note">The colors that fit the most of your spare cards come first. Commanders already in a deck are last.</p></div>
+  {% if legends|length > 9 %}<input type="search" class="vfilter" placeholder="Filter these" aria-label="Filter the commanders you own" data-filter=".mylegends > li">{% endif %}</div>
+<ul class="cmdideas leadpick mylegends">{% for i in legends %}{% include "decks/_leadpick.html" %}{% endfor %}</ul>
+{% elif not q %}{% blank "No commanders in your collection yet" note="Search for one above, or add your cards first." %}<a class="btn" href="{% url 'collection:import' %}">{% icon "import" %}Import cards</a>{% endblank %}{% endif %}
+{% endblock %}
