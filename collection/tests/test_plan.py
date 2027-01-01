@@ -267,8 +267,9 @@ class ThemeTests(DeckTestBase):
         same, liked = legend("Same Colors", ["B", "R", "U"], 9000), legend("Hearted", ["B", "R", "U"], 9999)
         self.client.post(reverse("collection:heart"), {"card": str(liked.pk), "deck": deck.pk, "on": 1})
         with mock.patch("collection.edhrec.fetch_tag", side_effect=edhrec.LookupFailed("offline")):
-            ideas = planner.commander_ideas(deck, [themes.Choice("Vampires", "vampires", "Vampire")], [], limit=2)
-        self.assertEqual([i["card"] for i in ideas], [liked, same, *few[:2]])
+            ideas = planner.commander_ideas(deck, [themes.Choice("Vampires", "vampires", "Vampire")], [])
+        self.assertEqual([i["card"] for i in ideas], [same, liked, *few])  # a heart only marks it
+        self.assertEqual([i["card"] for i in ideas if i["wished"]], [liked])
 
     def test_unknown_theme_or_commander_changes_nothing(self):
         self.assertContains(self.save(theme="zzz"), "No theme called")

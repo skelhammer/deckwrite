@@ -24,13 +24,9 @@
 {% if ideas %}
 <h2 class="fmt-title">Commanders for {{ plan.chosen_names }}</h2>
 {% regroup ideas by same as groups %}{% for group in groups %}
-<p class="note">{% if group.grouper %}In your deck's colors, so every card stays{% else %}In other colors, so some cards would have to go{% endif %}</p>
-<ul class="cmdideas">{% for i in group.list %}{% url 'cards:detail' i.card.pk as u %}<li class="{% if i.card == plan.new_commander %}on{% endif %}">
-  <a href="{{ u }}" data-panel="{{ u }}panel/">{% card_img i.card.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}</a>
-  <div><b>{{ i.card.name }}</b><small>{% for c in i.card.color_identity %}{{ c|pip }}{% endfor %} {% if i.owned %}<span class="ok">you own it</span>{% elif i.price %}${{ i.price }}{% endif %}{% if i.wished %} · on your wish list{% endif %}</small>
-  <small>{{ i.fits }} of your {{ i.of }} cards fit its colors</small>{% for name, n in i.decks.items %}<small>{{ n }} {{ name }} decks</small>{% endfor %}
-  {% if i.card == plan.new_commander %}<button class="btn sm" type="button" data-plan-set="commander" data-value="">Stop trying</button>{% else %}<button class="btn sm" type="button" data-plan-set="commander" data-value="{{ i.card.name }}">Try it</button>{% endif %}</div>
-</li>{% endfor %}</ul>{% endfor %}
+<p class="note">{% if group.grouper %}In your deck's colors, so every card stays. Best first.{% else %}In other colors, so some cards may have to go. Best first.{% endif %}</p>
+<ul class="cmdideas">{% for i in group.list|slice:":9" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul>
+{% if group.list|length > 9 %}<details class="cmdmore"><summary class="btn">Show all {{ group.list|length }}</summary><ul class="cmdideas">{% for i in group.list|slice:"9:" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul></details>{% endif %}{% endfor %}
 {% endif %}
 {% if not plan.chosen %}<div class="seg popseg" role="group" aria-label="What to aim for">
   <a href="?" {% if not popular_style %}aria-current="true"{% endif %}>Keep this deck's theme</a>

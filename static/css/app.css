@@ -1997,3 +1997,7 @@ button.chip { border: 0; cursor: pointer; }
 .cstools .heartto select { width: auto; margin: 0; max-width: 200px; text-overflow: ellipsis; }
 .mwish { margin: 0 0 12px; }
 .mwish select { width: auto; max-width: min(260px, 50vw); min-height: 36px; padding-top: 6px; padding-bottom: 6px; font-size: var(--f-sm); text-overflow: ellipsis; }
+
+.cmdmore { margin: -6px 0 18px; }
+.cmdmore[open] > summary { display: none; }
+.cmdmore .cmdideas { margin: 0; }

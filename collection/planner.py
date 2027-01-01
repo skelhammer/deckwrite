@@ -569,11 +569,11 @@ class Planner:
                        for pk, n in left.items() if n > 0]
 
 
-def commander_ideas(deck, themes, cards, limit=9, same_limit=18):
+def commander_ideas(deck, themes, cards):
     """Commanders for the themes: the ones their decks use most (EDHREC), and for a creature type the legends of that
     type in the deck's colors. Each says how many of ``cards`` (the deck's nonland cards) its colors allow.
-    Those in exactly the deck's colors come first and have their own, longer limit: they keep every card, however few
-    decks EDHREC has for them."""
+    All of them, best first, those in exactly the deck's colors before the rest: they keep every card, however few decks
+    EDHREC has for them."""
     counts = defaultdict(dict)  # name: {theme: decks}
     for theme in themes:
         try:
@@ -604,9 +604,8 @@ def commander_ideas(deck, themes, cards, limit=9, same_limit=18):
         rows.append({"card": c, "fits": fits, "of": len(cards), "decks": counts.get(c.name.split(" // ")[0], {}),
                      "price": price.get(c.pk), "owned": str(c.pk) in free,
                      "same": sorted(c.color_identity) == colors, "wished": c.pk in wished})
-    # Owned ones first, then those on the deck's wish list, then the well played that keep most of the deck.
-    rows.sort(key=lambda r: (not r["same"], not r["owned"], not r["wished"], -(sum(r["decks"].values()) + 50) * max(1, len(r["decks"])) ** 2 * (r["fits"] / max(1, r["of"])) ** 3, r["card"].edhrec_rank or 99999))
-    rows = [r for r in rows if r["same"]][:same_limit] + [r for r in rows if not r["same"]][:limit]
+    # Best is well played with these themes while keeping most of the deck. Owned and wished for are only marked.
+    rows.sort(key=lambda r: (not r["same"], -(sum(r["decks"].values()) + 50) * max(1, len(r["decks"])) ** 2 * (r["fits"] / max(1, r["of"])) ** 3, r["card"].edhrec_rank or 99999))
     prefetch_related_objects([r["card"] for r in rows], "default_printing")
     return rows
 
