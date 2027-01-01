@@ -301,6 +301,18 @@
     }
   });
 
+  /* Every link to a card shows its picture on hover: from data-img, else its own small picture, else the card's details.
+     Pictures that grow in place (the grids) don't need it. */
+  async function findPicture(el) {
+    if (!peek || el.closest(".cardgrid, .buildlead, .deck-mode-grid, .deck-mode-stack")) return false;
+    const img = $("img", el);
+    if (img) el.dataset.img = img.getAttribute("src").replace("/small/", "/normal/");
+    else {
+      const m = (await getPanel(el.dataset.panel).catch(() => "")).match(/<img[^>]+src="([^"]+)"/);
+      if (m) el.dataset.img = m[1].replace(/&amp;/g, "&");
+    }
+    return !!el.dataset.img;
+  }
   function bindCards(root) {
     $$("[data-panel]", root).forEach(el => {
       el.addEventListener("click", e => {
@@ -316,7 +328,10 @@
       if (el.classList.contains("pcard")) return;
       el.addEventListener("mouseenter", () => {
         clearTimeout(peekTimer); clearTimeout(hideTimer);
-        peekTimer = setTimeout(() => { if (el.matches(":hover")) showPeek(el); }, peek && !peek.hidden ? 0 : 150);
+        peekTimer = setTimeout(async () => {
+          if (!el.dataset.img && !await findPicture(el)) return;
+          if (el.matches(":hover")) showPeek(el);
+        }, peek && !peek.hidden ? 0 : 150);
       });
       el.addEventListener("mouseleave", () => hidePeek(false));
     });
