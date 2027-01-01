@@ -188,14 +188,16 @@ COMMANDER_BRACKET_NO_EXTRA_TURNS = 3
 COMMANDER_BRACKET_NO_TWO_CARD_COMBOS = 3
 
 # What a 100-card deck usually wants of each job: (low, high). Counted from Scryfall's
-# oracle tags; the deck page shows each count against these. The ranges span what common guides
-# say (EDHREC's "How to Build a Commander Deck", the Command Zone's template).
+# oracle tags; the deck page shows each count against these. The ranges span what two common guides say:
+# EDHREC's "How to Build a Commander Deck" (8-12 ramp, 8-10 card draw, 8-10 removal with at least 2 board
+# wipes in it) and the Command Zone's 2025 template (10-12 ramp, 12 card draw, 12 removal, 6 board wipes).
+# Neither counts protection by itself; that range is ours. Lands aren't here: they depend on the deck, and
+# collection/mana.py works them out with Frank Karsten's formula.
 COMMANDER_DECK_TARGETS = {
-    "lands": (36, 38),
     "ramp": (8, 12),
     "draw": (8, 12),
     "removal": (7, 12),
-    "wipes": (2, 4),
+    "wipes": (2, 6),
     "protection": (3, 6),
     # Answers to a permanent already on the battlefield.
     "answers-artifact": (3, 99),

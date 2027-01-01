@@ -20,6 +20,14 @@ if not errorlevel 1 (
     exit /b 0
 )
 
+rem Bring the database up to date with the app's code (does nothing when it already is).
+".venv\Scripts\python.exe" manage.py migrate --verbosity 0
+if errorlevel 1 (
+    echo Could not update the database. Is PostgreSQL running?
+    pause
+    exit /b 1
+)
+
 rem Open the browser once the app answers, while the server runs in this window.
 start "" /b cmd /c "curl.exe -s -f -o nul --retry 30 --retry-delay 1 --retry-connrefused %URL%/login/ && start %URL%"
 ".venv\Scripts\python.exe" manage.py serve --port %PORT%

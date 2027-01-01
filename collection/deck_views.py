@@ -17,7 +17,7 @@ from cards.templatetags.mtg import card_img
 
 from . import decklist, history, importing, ownership, rules, themes
 from .grade import grade as deck_grade
-from .mana import mana_check
+from .mana import fit_lands, mana_check
 from .synergy import look_up, synergy
 from .roles import ANSWERS, BY_KEY, ROLES, SHOWN, card_roles
 from . import ai, arena, deck_page
@@ -413,6 +413,7 @@ def deck_header(deck):
     checks = deck_check(deck, groups)
     identity = deck_identity(deck)
     mana = mana_check(deck, [s for g in groups.values() for s in g], identity)
+    fit_lands(checks, mana)
     return {
         "sidebar": deck_sidebar(deck.owner), "total": deck.card_count() - deck.card_count(DeckSlot.Board.SIDEBOARD),
         "identity": identity, "prices": deck_page.deck_prices(groups), "check": checks["check"], "find_query": checks["find_query"],
@@ -434,6 +435,7 @@ def deck_view(request, pk):
     checks = deck_check(deck, groups)
     slots = [s for g in groups.values() for s in g]
     mana = mana_check(deck, slots, deck_identity(deck))
+    fit_lands(checks, mana)
     # Grouping and order stick for the session, so every deck opens the way you last looked at one.
     view_by = request.GET.get("group") or request.session.get("deck_group", "type")
     view_sort = request.GET.get("sort") or request.session.get("deck_sort", "name")
@@ -896,16 +898,18 @@ def deck_summary(deck):
     slots = [s for g in groups.values() for s in g]
     mark_foils(deck, groups)
     checks = deck_check(deck, groups)
+    mana = mana_check(deck, slots, deck_identity(deck))
+    fit_lands(checks, mana)
     return {
         "deck": deck,
         "groups": groups,
         "identity": deck_identity(deck),
         "total": sum(s.quantity for s in slots if s.board != DeckSlot.Board.SIDEBOARD),
         "charts": deck_charts(groups),
-        "mana": mana_check(deck, slots, deck_identity(deck)),
+        "mana": mana,
         "value": deck_value(groups),
         "missing": sum(1 for s in slots if s.state and s.state.status == "missing"),
-        "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana_check(deck, slots, deck_identity(deck))),
+        "grade": deck_grade(deck, checks["check"], checks["jobs"], checks["answers"], mana),
         "names": {s.card.name: s for s in slots if s.board != DeckSlot.Board.SIDEBOARD},
         **checks,
     }

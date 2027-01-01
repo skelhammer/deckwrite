@@ -15,7 +15,7 @@ from .deck_views import _get_deck, annotate_slot, deck_check, deck_identity
 from .forms import ThemeForm
 from .grade import grade
 from .synergy import synergy
-from .mana import mana_check
+from .mana import fit_lands, mana_check
 from .models import Deck
 from .params import as_uuid
 from .roles import is_land
@@ -71,6 +71,7 @@ def _summary(deck, slots, identity=None):
         annotate_slot(s)
     checks = deck_check(deck, {"all": slots})
     mana = mana_check(deck, slots, deck_identity(deck) if identity is None else identity)
+    fit_lands(checks, mana)
     return {"jobs": checks["jobs"], "mana": mana,
             "grade": grade(deck, checks["check"], checks["jobs"], checks["answers"], mana), "synergy": synergy(deck, slots)}
 

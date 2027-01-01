@@ -32,6 +32,7 @@
     </ul>
     {% if decks %}<p class="note">In your decks: {% for s in decks %}<a href="{% url 'decks:view' s.deck_id %}">{{ s.deck.name }}</a>{% if s.quantity > 1 %} ×{{ s.quantity }}{% endif %}{% if s.is_proxy %} (proxy){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
     {% if card.edhrec_rank %}<p class="note">EDHREC rank {{ card.edhrec_rank }} · mana value {{ card.mana_value|floatformat:"-2" }}</p>{% endif %}
+    {% if heading and printing %}<p><a class="btn sm" href="{{ printing.scryfall_url }}" target="_blank" rel="noopener noreferrer">View on Scryfall ↗</a></p>{% endif %}
     {% block panel_extra %}{% endblock %}
   </div>
 </article>

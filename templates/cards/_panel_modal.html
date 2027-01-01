@@ -2,5 +2,6 @@
 {% include "cards/_panel.html" %}
 <div class="actions" style="margin-top:14px">
   <a class="btn primary" href="{% url 'cards:detail' card.pk %}">Open card page</a>
+  {% if printing %}<a class="btn" href="{{ printing.scryfall_url }}" target="_blank" rel="noopener noreferrer">View on Scryfall ↗</a>{% endif %}
   <span class="note">Printings, prices, tags and adding copies are on the card page.</span>
 </div>

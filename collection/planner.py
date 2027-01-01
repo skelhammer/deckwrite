@@ -13,6 +13,7 @@ the new commander's colors go first, then the deck is moved toward what decks of
 """
 
 from collections import Counter, defaultdict
+from copy import copy
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -42,6 +43,7 @@ MIN_GAIN = 25
 MIN_ADD, MIN_FILL = 35, 20  # the least fit worth suggesting a card for, and for one that fills a job the deck is short of
 SHORT, OVER = 22, 4  # points for each card a job is short of, or over, its usual range
 PRICE_WEIGHT = 40  # points lost by a card that takes the whole budget
+LAND_TRIES = 3  # plans made to settle on a land count
 LAND_BUDGET = Decimal("0.35")  # at most this much of the budget goes to lands
 THEME_CARDS, THEME_LIFT = 5, 6  # a theme: a tag on at least 5 cards, 6 times as common as usual
 TRIBE_CARDS = 8
@@ -495,7 +497,7 @@ class Planner:
             self.lands += 1
             for c in produces(add, self.identity):
                 have[c] = have.get(c, 0) + 1
-        for _ in range(min(5, max(0, -short - 2))):  # too many: basics of the best-covered color go first
+        for _ in range(min(5, max(0, -short - 1))):  # too many: basics of the best-covered color go first
             held = [(have.get(col, 0) / (need.get(col) or 1), self.deck_basics[name]) for col, name in BASICS.items()
                     if self.deck_basics.get(name) and self.deck_basics[name][1] > 1]
             if not held:
@@ -529,13 +531,30 @@ class Planner:
         self.spells = {s.card_id: s.card for s in self.played
                        if s.board == DeckSlot.Board.MAIN and not is_land(s.card) and str(s.card_id) not in keep}
         self.mana = mana_check(self.deck, self.played, self.identity)
-        # The mana check's number moves with the curve, which the swaps lower: stay inside the usual range.
-        low, high = self.targets.get("lands", (0, 999))
-        self.lands, self.land_target = self.mana["lands"], max(low, min(high, self.mana["target"]))
         names = {c.name: c for c in Card.objects.filter(name__in=BASICS.values(), type_line__startswith="Basic Land").select_related("default_printing")}
         self.basics = {col: names[name] for col, name in BASICS.items() if name in names}
         if not self.identity and (wastes := Card.objects.filter(name="Wastes").select_related("default_printing").first()):
             self.basics[None] = wastes  # the basic of a colorless deck
+        # How many lands suit the deck depends on its curve, which the swaps change. So plan, count what the finished
+        # deck wants, and plan again with that number when it came out differently.
+        start = {k: copy(v) if isinstance(v, list | dict | set) else v for k, v in vars(self).items()}
+        target = self.mana["target"]
+        for left in range(LAND_TRIES, 0, -1):
+            self._swap(target)
+            after = mana_check(self.deck, self.slots_after(), self.identity)
+            if abs(after["lands"] - after["target"]) <= 1 or after["target"] == target or left == 1:
+                break
+            target = after["target"]
+            vars(self).update({k: copy(v) if isinstance(v, list | dict | set) else v for k, v in start.items()})
+        self._pair_up()
+        self._note_combos()
+        prefetch_related_objects([c for s in self.swaps for c in (s.add, s.cut) if c], "default_printing")
+        return self
+
+    def _swap(self, land_target):
+        """Pick what comes in and what goes out, aiming for this many lands."""
+        keep = set(self.deck.plan_keep)
+        self.lands, self.land_target = self.mana["lands"], land_target
         self.deck_basics = {s.card.name: [s.card, s.quantity] for s in self.played if s.card.is_basic_land and str(s.card_id) not in keep}
 
         size = sum(s.quantity for s in self.played)
@@ -559,10 +578,6 @@ class Planner:
                 break
             self._take(add, cut)
         self.swaps += [Swap(None, c, why_cut=[self._why_must(c)]) for c in self.must]
-        self._pair_up()
-        self._note_combos()
-        prefetch_related_objects([c for s in self.swaps for c in (s.add, s.cut) if c], "default_printing")
-        return self
 
     def _pair_up(self):
         """Match like with like. The cards coming in and going out were each picked for the whole deck; which one

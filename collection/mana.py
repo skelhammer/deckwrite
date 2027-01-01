@@ -2,6 +2,7 @@
 
 Land count: Karsten's target for a 99-card deck is about 31.42 + 3.13 x the average mana value of
 the nonland cards - 0.28 x the number of cheap (mana value 2 or less) card draw and ramp cards.
+A spell with a land on its back counts as part of a land: 0.74 if the land can enter untapped, else 0.38.
 Colored sources: for each color, the spell that needs the most sources (by its pips of that color
 and its other mana) against Karsten's table of sources needed to cast it on curve about 90% of
 the time. Lands count as full sources; mana rocks and creatures are shown beside them.
@@ -96,6 +97,22 @@ def cost_needs(card):
     return {c: (n, total - n) for c, n in pips.items()}
 
 
+def land_part(card):
+    """How much of a land a spell with a land on its back is worth (Karsten 2022), or 0."""
+    if len(card.card_faces or []) < 2 or is_land(card) or "Land" not in card.card_faces[1].get("type_line", card.type_line.split(" // ")[-1]):
+        return 0
+    return 0.74 if "you may pay" in (card.card_faces[1].get("oracle_text") or "") else 0.38
+
+
+def fit_lands(checks, mana):
+    """Give the deck check's Lands row the range that suits this deck: Karsten's number, give or take one."""
+    if checks["targets"]:
+        target, lands = mana["target"], checks["jobs"][0]
+        lands.update(low=target - 1, high=target + 1, status={"low": "is-low", "high": "is-high"}.get(mana["land_status"], "is-ok"),
+                     width=min(100, round(lands["count"] / target * 100)))
+    return checks
+
+
 def mana_check(deck, slots, identity):
     played = [s for s in slots if s.board != DeckSlot.Board.SIDEBOARD]
     deck_colors = identity or sorted({c for s in played for c in s.card.color_identity}, key=COLORS.index)
@@ -115,6 +132,7 @@ def mana_check(deck, slots, identity):
         target = 31.42 + 3.13 * avg - 0.28 * cheap
     else:
         target = 19.59 + 1.90 * avg - 0.28 * cheap
+    target -= sum(s.quantity * land_part(s.card) for s in library)
     target = min(round(target), MOST_LANDS) if size >= 90 else round(target)
 
     rows, cast, wants = [], 0.0, 0

@@ -310,8 +310,8 @@ def deck_tokens(slots):
 def deck_prices(groups):
     """The deck's value at each store, and what the cards still to buy would cost."""
     played = [s for name, g in groups.items() if name != "Sideboard" for s in g]
-    usd = eur = tix = Decimal(0)
-    no_usd = no_eur = 0
+    usd = tix = Decimal(0)
+    no_usd = 0
     missing, missing_usd = [], Decimal(0)
     for s in played:
         price, value = unit_price(s), slot_value(s)
@@ -319,10 +319,6 @@ def deck_prices(groups):
             no_usd += 1
         else:
             usd += value
-        euros = [(p.price_eur_foil if foil and p.price_eur_foil is not None else p.price_eur, n) for p, foil, n in lots(s) if p]
-        if all(euro is None for euro, _ in euros):
-            no_eur += 1
-        eur += sum(euro * n for euro, n in euros if euro is not None)
         tix += sum(p.price_tix * n for p, _, n in lots(s) if p and p.price_tix is not None)
         status = getattr(s.state, "status", None)
         if status in ("missing", "short"):
@@ -331,7 +327,7 @@ def deck_prices(groups):
             missing.append(f"{n} {s.card.name}")
             missing_usd += (price or 0) * n
     return {
-        "usd": usd, "eur": eur, "tix": tix, "no_usd": no_usd, "no_eur": no_eur,
+        "usd": usd, "tix": tix, "no_usd": no_usd,
         "missing": sorted(missing, key=lambda line: line.split(" ", 1)[1]),
         "missing_usd": missing_usd,
     }

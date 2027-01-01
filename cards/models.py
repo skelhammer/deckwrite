@@ -1,6 +1,7 @@
 """Card knowledge synced from Scryfall's bulk data. Nothing here is edited by hand."""
 
 import re
+from urllib.parse import quote
 
 from django.contrib.postgres.fields import ArrayField
 from django.contrib.postgres.indexes import GinIndex
@@ -113,11 +114,9 @@ class Printing(models.Model):
     price_retail_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_retail_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     # Cash (buylist) prices arrive with the MTGJSON sync in a later phase.
-    # Other stores, from the same Scryfall data: Cardmarket in euros, MTGO in event tickets.
-    price_eur = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    price_eur_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # Magic Online's price in event tickets, from the same Scryfall data.
     price_tix = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    # Store pages to buy this printing: {"tcgplayer": url, "cardmarket": url, "cardhoarder": url}
+    # Store pages to buy this printing: {"tcgplayer": url, "cardhoarder": url}
     buy_links = models.JSONField(default=dict, blank=True)
     price_buylist = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_buylist_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
@@ -126,6 +125,10 @@ class Printing(models.Model):
     class Meta:
         ordering = ["-released_at", "set_code", "collector_number"]
         indexes = [models.Index(fields=["set_code", "collector_number"], name="printing_set_number")]
+
+    @property
+    def scryfall_url(self):
+        return f"https://scryfall.com/card/{quote(self.set_code)}/{quote(self.collector_number)}"
 
     def __str__(self):
         return f"{self.card.name} ({self.set_code.upper()} {self.collector_number})"

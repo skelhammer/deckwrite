@@ -33,6 +33,20 @@ class ManaTests(DeckTestBase):
         self.assertEqual(mana.sources_needed(9, 1, 99), 14)  # more than 5 other mana uses the 5 column
         self.assertEqual(mana.sources_needed(6, 3, 99), 26)  # no 5-other column for 3 pips: the next lower one
 
+    def test_a_spell_with_a_land_on_its_back_is_part_of_a_land(self):
+        def dfc(back, line="Sorcery // Land"):
+            return Card(name="x", type_line=line, card_faces=[{"type_line": line.split(" // ")[0]}, {"type_line": "Land", "oracle_text": back}])
+        self.assertEqual(mana.land_part(dfc("This land enters tapped.")), 0.38)
+        self.assertEqual(mana.land_part(dfc("As this land enters, you may pay 3 life. If you don't, it enters tapped.")), 0.74)
+        self.assertEqual(mana.land_part(dfc("This land enters tapped.", "Land // Land")), 0)
+        self.assertEqual(mana.land_part(self.bolt), 0)
+
+    def test_the_lands_row_follows_the_deck(self):
+        """Karsten: 31.42 + 3.13 x average mana value - 0.28 x cheap draw and ramp, not one range for every deck."""
+        checks = {"targets": True, "jobs": [{"count": 36}]}
+        mana.fit_lands(checks, {"target": 40, "lands": 36, "land_status": "low"})
+        self.assertEqual({k: checks["jobs"][0][k] for k in ("low", "high", "status")}, {"low": 39, "high": 41, "status": "is-low"})
+
     def test_deck_check_counts_and_page(self):
         deck = self.deck("Mana", self.bolt, self.rock)
         DeckSlot.objects.create(deck=deck, card=self.legend, board=DeckSlot.Board.COMMANDER)
