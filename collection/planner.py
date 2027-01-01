@@ -4,7 +4,7 @@ Each card gets a "fit" score: how many decks with this commander run it and how 
 (EDHREC), how much it is played overall, and whether it shares the deck's own themes (a creature type or Scryfall
 tags that many of its cards have), less a little for costing a lot of mana. A swap is worth the difference in fit, plus what it does for
 the deck's jobs: filling a job that is short counts for much, piling onto one that is full counts against.
-Swaps are picked one at a time, best first, each weighed against its price. Lands are settled first, against
+Swaps are picked one at a time, best first, each weighed against its price, then shown like for like. Lands are settled first, against
 the mana check's target. Pieces of combos the deck already has, and cards marked "keep", are never cut.
 
 A player can also choose a theme (from EDHREC's, or a creature type) and another commander to try. Cards outside
@@ -34,7 +34,7 @@ SHARED = 15  # points for each further chosen theme a card is typical of
 THEME_DECKS = 20  # a commander's theme page counts from this many decks
 OFF_THEME = 0.5  # what a commander's popular cards count for when they aren't popular in the chosen theme
 MIN_GAIN = 15
-SHORT, OVER = 14, 4  # points for each card a job is short of, or over, its usual range
+SHORT, OVER = 22, 4  # points for each card a job is short of, or over, its usual range
 PRICE_WEIGHT = 40  # points lost by a card that takes the whole budget
 LAND_BUDGET = Decimal("0.35")  # at most this much of the budget goes to lands
 THEME_CARDS, THEME_LIFT = 5, 6  # a theme: a tag on at least 5 cards, 6 times as common as usual
@@ -45,6 +45,14 @@ PER_THEME = 60  # popular cards looked at for each theme
 NOT_THEMES = {"alliteration", "namesake-spell", "single-english-word-name", "french-vanilla", "full-refund", "refund", "exile-self", "type-change", "noncreature-typal"}
 PER_JOB = 40  # popular cards looked at for each job that is short
 WILDCARD_COST = {"common": 1, "uncommon": 2, "rare": 6, "mythic": 9}
+GROUPS = {
+    "same": ("Upgrades", "Each new card is matched with the most similar one going out."),
+    "land": ("Better lands", "A land for a land."),
+    "more": ("More lands", "The deck is short on lands, so its weakest spells make room."),
+    "fewer": ("Fewer lands", "The deck has more lands than it needs, so spells take their place."),
+    "add": ("To add", "The deck has open slots."),
+    "cut": ("To take out", "Too many cards, or not allowed in this deck."),
+}
 BASICS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
 
 
@@ -55,6 +63,8 @@ class Swap:
     price: Decimal = Decimal(0)
     owned: str = ""  # "spare", "basic", or the decks using it
     is_land: bool = False
+    group: str = ""  # which part of the list it's shown in
+    match: str = ""  # what the two cards have in common: "Removal for removal"
     why_add: list = field(default_factory=list)
     why_cut: list = field(default_factory=list)
 
@@ -69,6 +79,14 @@ class Swap:
 
 def _front(card):
     return card.name.split(" // ")[0].lower()
+
+
+def _kind(card):
+    """What sort of card it is, for matching one with another."""
+    front = card.type_line.split(" // ")[0]
+    if is_land(card):
+        return "Land"
+    return next((k for k in ("Creature", "Planeswalker", "Artifact", "Enchantment") if k in front), "Spell")
 
 
 def creature_types(card):
@@ -515,9 +533,50 @@ class Planner:
                 break
             self._take(add, cut)
         self.swaps += [Swap(None, c, why_cut=[self._why_must(c)]) for c in self.must]
+        self._pair_up()
         self._note_combos()
         prefetch_related_objects([c for s in self.swaps for c in (s.add, s.cut) if c], "default_printing")
         return self
+
+    def _pair_up(self):
+        """Match like with like. The cards coming in and going out were each picked for the whole deck; which one
+        stands across from which is only how they're shown: a land for a land, removal for removal, a creature for a
+        creature, near the same mana value. What's left over is the deck gaining (or losing) lands."""
+        both = [s for s in self.swaps if s.add and s.cut]
+        missing = [s.cut for s in both if s.cut.pk not in self.roles]
+        self.roles.update(card_roles(missing) if missing else {})
+        jobs = {c.pk: [j for j in SHOWN if j in self.roles.get(c.pk, ())] for s in both for c in (s.add, s.cut)}
+
+        def likeness(add, cut):
+            if is_land(add) or is_land(cut):
+                return 200 if is_land(add) and is_land(cut) else -200
+            return (40 * bool(set(jobs[add.pk]) & set(jobs[cut.pk])) + 30 * (_kind(add) == _kind(cut))
+                    - 4 * abs(float(add.mana_value - cut.mana_value)))
+
+        ranked = sorted(((likeness(a.add, b.cut), -i, -j) for i, a in enumerate(both) for j, b in enumerate(both)), reverse=True)
+        taken_in, taken_out, out = set(), set(), {}
+        for _, i, j in ranked:
+            if i not in taken_in and j not in taken_out:
+                taken_in.add(i)
+                taken_out.add(j)
+                out[-i] = (both[-j].cut, both[-j].why_cut)
+        for i, s in enumerate(both):
+            s.cut, s.why_cut = out[i]
+        for s in self.swaps:
+            s.group, s.match = self._describe(s, jobs)
+        order = list(GROUPS)
+        self.swaps.sort(key=lambda s: order.index(s.group))
+
+    def _describe(self, swap, jobs):
+        add, cut = swap.add, swap.cut
+        if not add or not cut:
+            return ("add", "To add") if add else ("cut", "To take out")
+        if is_land(add) or is_land(cut):
+            return ("land", "Land for land") if is_land(add) and is_land(cut) else ("more", "Makes room for a land") if is_land(add) else ("fewer", "Takes a land's place")
+        shared = [j for j in jobs[add.pk] if j in jobs[cut.pk]]
+        if shared:
+            return "same", f"{BY_KEY[shared[0]].label} for {BY_KEY[shared[0]].label.lower()}"
+        return "same", f"{_kind(cut)} out, {_kind(add).lower()} in" if _kind(add) != _kind(cut) else f"{_kind(add)} for {_kind(add).lower()}"
 
     def _price_commander(self):
         self.commander_swap = None
@@ -547,6 +606,14 @@ class Planner:
                     break
 
     # ---------------------------------------------------------------- results
+
+    @property
+    def groups(self):
+        """The swaps under their headings: [(heading, note, swaps)]."""
+        found = defaultdict(list)
+        for s in self.swaps:
+            found[s.group].append(s)
+        return [(*GROUPS[key], found[key]) for key in GROUPS if found[key]]
 
     @property
     def spent(self):

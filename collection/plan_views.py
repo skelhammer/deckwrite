@@ -75,6 +75,17 @@ def _summary(deck, slots, identity=None):
             "grade": grade(deck, checks["check"], checks["jobs"], checks["answers"], mana), "synergy": synergy(deck, slots)}
 
 
+def _job_row(before, after):
+    """One line of the before and after table: the counts, what to aim for, and how the plan leaves it."""
+    low, high, n = after["low"], after["high"], after["count"]
+    if low is None:
+        aim, verdict, css = "", "", ""
+    else:
+        aim = f"{low}–{high}" if high else f"{low}+"
+        verdict, css = (f"{low - n} short", "warn") if n < low else (f"{n - high} over", "warn") if high and n > high else ("On target", "ok")
+    return {"label": after["label"], "now": before["count"], "then": n, "aim": aim, "verdict": verdict, "css": css}
+
+
 def deck_plan(request, pk):
     deck = _get_deck(request, pk)
     if not (deck.format.has_commander and deck.commanders()):
@@ -95,7 +106,9 @@ def deck_plan(request, pk):
     kept = Card.objects.in_bulk([as_uuid(c) for c in deck.plan_keep + deck.plan_skip])
     return render(request, "decks/plan.html", {
         "deck": deck, "plan": plan, "popular_style": popular, "form": PlanForm(instance=deck), "before": before, "after": after,
-        "jobs": [(b, a) for b, a in zip(before["jobs"], after["jobs"])],
+        "jobs": [_job_row(b, a) for b, a in zip(before["jobs"], after["jobs"])],
+        "scores": [(name, b, a) for name, b, a in (("Grade", before["grade"], after["grade"]), ("Synergy", before["synergy"], after["synergy"]))
+                   if b and a and (name == "Grade" or b["complete"] and a["complete"])],
         "buys": [s for s in [plan.commander_swap, *plan.swaps] if s and s.buy],
         "must_go": {s.cut.pk for s in plan.swaps if s.cut and not plan._legal(s.cut)},
         "ideas": ideas, "theme_ideas": themes.for_commander([c.name for c in plan.commanders])[:12], "theme_names": themes.all_names(),

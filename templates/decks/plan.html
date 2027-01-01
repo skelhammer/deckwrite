@@ -39,9 +39,15 @@
 {% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: nothing suitable fits the rest of the budget.</p></div>{% endif %}
 {% if plan.swaps or plan.commander_swap %}
 <section class="plansum box" aria-label="The deck before and after">
-  {% if before.grade and after.grade %}<p class="plangrade">Grade <b class="chip g-{{ before.grade.letter }}">{{ before.grade.letter }} {{ before.grade.score }}</b> → <b class="chip g-{{ after.grade.letter }}">{{ after.grade.letter }} {{ after.grade.score }}</b>{% if before.synergy.complete and after.synergy.complete %} · Synergy <b class="chip g-{{ before.synergy.letter }}">{{ before.synergy.letter }} {{ before.synergy.score }}</b> → <b class="chip g-{{ after.synergy.letter }}">{{ after.synergy.letter }} {{ after.synergy.score }}</b>{% endif %} <small class="muted">with every swap made</small></p>{% endif %}
-  <ul class="planjobs">{% for b, a in jobs %}<li class="{{ a.status }}"><span>{{ b.label }}</span> <b>{{ b.count }}{% if a.count != b.count %} → {{ a.count }}{% endif %}</b>{% if b.low is not None %} <small>of {{ b.low }}{% if b.high %}–{{ b.high }}{% else %}+{% endif %}</small>{% endif %}</li>{% endfor %}
-  <li><span>Average mana value</span> <b>{{ before.mana.avg }}{% if after.mana.avg != before.mana.avg %} → {{ after.mana.avg }}{% endif %}</b></li></ul>
+  <h2>If you make every swap</h2>
+  <div class="plancols">
+    {% if scores %}<div class="planscores">{% for name, b, a in scores %}<div class="planscore"><span>{{ name }}</span>
+      <p><b class="g-{{ b.letter }}">{{ b.letter }}<small>{{ b.score }}</small></b><i aria-label="becomes">→</i><b class="g-{{ a.letter }}">{{ a.letter }}<small>{{ a.score }}</small></b></p></div>{% endfor %}</div>{% endif %}
+    <table class="planjobs"><thead><tr><th>In the deck</th><th class="num">Now</th><th class="num">After</th><th class="num">Aim for</th><th>Result</th></tr></thead><tbody>
+      {% for j in jobs %}<tr><th scope="row">{{ j.label }}</th><td class="num was">{{ j.now }}</td><td class="num"><b>{{ j.then }}</b></td><td class="num was">{{ j.aim|default:"–" }}</td><td>{% if j.verdict %}<span class="{{ j.css }}">{{ j.verdict }}</span>{% endif %}</td></tr>{% endfor %}
+      <tr><th scope="row">Average mana value</th><td class="num was">{{ before.mana.avg }}</td><td class="num"><b>{{ after.mana.avg }}</b></td><td class="num was">–</td><td></td></tr>
+    </tbody></table>
+  </div>
 </section>
 <form method="post" id="planform" action="{% url 'decks:plan_apply' deck.pk %}" data-plan>{% csrf_token %}
   <div class="planbar">
@@ -60,9 +66,10 @@
     {% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>
   </li>
   {% endif %}{% endwith %}
-  {% for s in plan.swaps %}
+  {% for heading, note, swaps in plan.groups %}<li class="swaphead"><h2>{{ heading }} <small>{{ swaps|length }}</small></h2><p class="note">{{ note }}</p></li>
+  {% for s in swaps %}
   <li class="swap">
-    <label class="planpick"><input type="checkbox" form="planform" name="swap" value="{{ s.key }}" checked {% if s.buy %}data-buy data-price="{{ s.price|stringformat:'s' }}"{% endif %}> Swap {{ forloop.counter }}
+    <label class="planpick"><input type="checkbox" form="planform" name="swap" value="{{ s.key }}" checked {% if s.buy %}data-buy data-price="{{ s.price|stringformat:'s' }}"{% endif %}> {{ s.match }}
       <span class="grow"></span>{% if s.owned == "spare" %}<span class="chip ok">you own it</span>{% elif s.owned == "basic" %}<span class="chip">basic land</span>{% elif s.add %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</label>
     {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b><small>{{ s.cut.mana_cost|mana }}</small></span></a>{% else %}<span class="swapcard out muted">Open spot</span>{% endif %}
     <span class="swaparrow" aria-hidden="true">→</span>
@@ -76,7 +83,7 @@
       {% if s.add and not s.add.is_basic_land %}<form method="post" action="{% url 'decks:plan_mark' deck.pk %}">{% csrf_token %}<input type="hidden" name="what" value="skip"><button class="btn sm" name="card" value="{{ s.add.pk }}" aria-label="Don't suggest {{ s.add.name }}">Don't suggest this</button></form>{% endif %}
     </div>
   </li>
-  {% endfor %}
+  {% endfor %}{% endfor %}
 </ul>
 {% else %}
 <p class="muted">No clear upgrades within this budget. Try a higher budget, or see <a href="{% url 'decks:popular' deck.pk %}">popular cards</a>.</p>

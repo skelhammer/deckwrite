@@ -1501,9 +1501,29 @@ dialog.vpickbox::backdrop { background: rgba(0, 0, 0, .62); backdrop-filter: blu
 .planform input, .planform select { width: 150px; }
 .planform input[name=commander] { width: 230px; }
 .plansum { margin-bottom: 14px; }
-.plangrade { margin: 0 0 10px; }
-.planjobs { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px 22px; font-variant-numeric: tabular-nums; }
-.planjobs span, .planjobs small { color: var(--muted); }
+.plansum h2 { margin: 0 0 14px; font-size: var(--f-lg); }
+.plancols { display: grid; grid-template-columns: 210px minmax(0, 1fr); gap: 24px; align-items: start; }
+.planscores { display: grid; gap: 12px; }
+.planscore { padding: 12px 16px; border-radius: 12px; background: var(--bg2); box-shadow: 0 0 0 1px var(--line); }
+.planscore > span { color: var(--muted); font-size: var(--f-sm); font-weight: 600; }
+.planscore p { display: flex; align-items: center; gap: 14px; margin: 6px 0 0; }
+.planscore b { display: inline-flex; align-items: baseline; gap: 6px; color: var(--gc); font-size: 28px; line-height: 1; }
+.planscore b:first-child { opacity: .7; }
+.planscore small { color: var(--muted); font-size: var(--f-sm); font-weight: 500; }
+.planscore i { color: var(--faint); font-style: normal; }
+.planjobs { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.planjobs :is(th, td) { padding: 7px 12px; text-align: left; border-bottom: 1px solid var(--line); }
+.planjobs .num { text-align: right; width: 15%; }
+.planjobs thead th { color: var(--muted); font-size: var(--f-sm); font-weight: 600; }
+.planjobs tbody th { font-weight: 500; }
+.planjobs .was { color: var(--muted); }
+.planjobs tr > :last-child { padding-left: 28px; width: 20%; white-space: nowrap; }
+.planjobs tbody tr:last-child > * { border-bottom: 0; }
+@media (max-width: 760px) {
+  .plancols { grid-template-columns: minmax(0, 1fr); gap: 14px; }
+  .planscores { grid-template-columns: 1fr 1fr; gap: 8px; } .planscore { padding: 10px 12px; } .planscore p { gap: 8px; } .planscore b { font-size: 22px; }
+  .planjobs :is(th, td) { padding: 7px 5px; } .planjobs tr > :last-child { padding-left: 12px; }
+}
 .planbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 14px; }
 .planbar > span { font-weight: 600; margin-right: auto; font-variant-numeric: tabular-nums; }
 .swaps.plan .swap { grid-template-areas: "pick pick pick" "out arrow in" "why why why" "acts acts acts"; align-content: start; }
@@ -2024,3 +2044,4 @@ button.chip { border: 0; cursor: pointer; }
   .witem > a:hover img, .cmdideas li > a:hover img { transform: scale(1.06); }
 }
 @media (prefers-reduced-motion: reduce) { .witem img, .cmdideas img { transform: none !important; } }
+.swaphead { grid-column: 1 / -1; margin: 10px 0 0; } .swaphead h2 { margin: 0; font-size: var(--f-lg); } .swaphead h2 small { color: var(--muted); font-weight: 500; } .swaphead .note { margin: 2px 0 0; }

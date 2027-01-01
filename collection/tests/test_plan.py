@@ -8,7 +8,7 @@ from pathlib import Path
 from unittest import mock
 
 import httpx
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
 from cards.combos import import_combos, read_variants
@@ -177,6 +177,26 @@ class PlanTests(DeckTestBase):
             self.assertEqual(self.client.get(reverse(f"decks:{name}", args=[self.built.pk])).status_code, 404)
         for name in ("plan", "plan_mark", "plan_apply"):
             self.assertEqual(self.client.post(reverse(f"decks:{name}", args=[self.built.pk]), {}).status_code, 404)
+
+
+class PairingTests(SimpleTestCase):
+    """Cards coming in stand across from similar cards going out."""
+
+    def test_like_for_like(self):
+        def card(name, type_line, mv=0):
+            return Card(pk=uuid.uuid4(), name=name, type_line=type_line, mana_value=mv)
+
+        bear, wolf = card("Bear", "Creature — Bear", 2), card("Wolf", "Creature — Wolf", 2)
+        bolt, zap = card("Bolt", "Instant", 1), card("Zap", "Sorcery", 2)
+        tower, signet = card("Tower", "Land"), card("Signet", "Artifact", 2)
+        plan = object.__new__(planner.Planner)
+        plan.roles = {bolt.pk: {"removal"}, zap.pk: {"removal"}, bear.pk: set(), signet.pk: set()}
+        plan.swaps = [planner.Swap(tower, bear, why_cut=["bear"]), planner.Swap(wolf, bolt, why_cut=["bolt"]), planner.Swap(zap, signet, why_cut=["signet"])]
+        plan._pair_up()
+        self.assertEqual([(s.cut.name, s.add.name, s.why_cut) for s in plan.swaps if s.group == "same"],
+                         [("Bear", "Wolf", ["bear"]), ("Bolt", "Zap", ["bolt"])])
+        self.assertEqual([(s.cut.name, s.add.name) for s in plan.swaps if s.group == "more"], [("Signet", "Tower")])
+        self.assertEqual([h for h, _, _ in plan.groups], ["Upgrades", "More lands"])
 
 
 class ThemeTests(DeckTestBase):
