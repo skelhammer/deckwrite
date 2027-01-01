@@ -10,21 +10,19 @@
 <ul class="witems">
   {% for i in items %}{% url 'cards:detail' i.card_id as u %}
   <li class="witem">
-    <a href="{{ u }}" data-panel="{{ u }}panel/">{% if i.shown_printing.images %}<img src="{% card_img i.shown_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}</a>
-    <span class="wname"><a href="{{ u }}" data-panel="{{ u }}panel/"><b>{{ i.card.name }}</b></a><small>{% if i.printing %}{{ i.printing.set_code|upper }} #{{ i.printing.collector_number }}{% else %}any version{% endif %}{% if i.foil %} · foil{% endif %}{% if i.owned %} · <span class="ok">you own {{ i.owned }}</span>{% endif %}</small></span>
-    <form method="post" action="{% url 'collection:wishitem_step' i.pk %}" class="stepper" data-live>{% csrf_token %}<button type="submit" name="delta" value="-1" aria-label="One fewer">−</button><b>{{ i.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more">+</button></form>
-    <span class="wprice">{{ i.total|usd }}{% if i.quantity > 1 %}<br><small class="muted">{{ i.price|usd }} each</small>{% endif %}</span>
-    <form method="post" action="{% url 'collection:wishitem_alert' i.pk %}" class="walert{% if i.alert_hit_at %} hit{% endif %}" data-live>{% csrf_token %}
-      {% if i.alert_hit_at %}<span class="small"><b>Price drop:</b> {{ i.alert_price|usd }} on {{ i.alert_hit_at|date:"M j" }} (alert at {{ i.alert_below|usd }})</span>
-      {% else %}<label class="small muted">Alert at $<input type="text" name="below" inputmode="decimal" size="6" value="{{ i.alert_below|default_if_none:'' }}" placeholder="price" aria-label="Tell me when it costs this much or less"></label>{% endif %}
-      <button class="btn sm" type="submit">{% if i.alert_hit_at %}Clear{% elif i.alert_below %}Update{% else %}Set{% endif %}</button>
-      {% if i.alert_hit_at %}<input type="hidden" name="below" value="">{% endif %}
-    </form>
-    <form method="post" action="{% url 'collection:wishitem_got' i.pk %}" class="wgot" data-live>{% csrf_token %}
-      <span class="small muted">Got it →</span>
-      {% include "collection/_binder_pick.html" %}
-      <button class="btn sm" type="submit">{% icon "plus" %}Move to collection</button>
-    </form>
+    <a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ i.card.name }}"{% if i.shown_printing.images %} data-img="{% card_img i.shown_printing 'normal' 0 %}"{% endif %}{% if i.foil %} data-foil="foil"{% endif %}>{% if i.shown_printing.images %}<img src="{% card_img i.shown_printing 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}</a>
+    <span class="wname"><a href="{{ u }}" data-panel="{{ u }}panel/" data-name="{{ i.card.name }}"{% if i.shown_printing.images %} data-img="{% card_img i.shown_printing 'normal' 0 %}"{% endif %}{% if i.foil %} data-foil="foil"{% endif %}><b>{{ i.card.name }}</b></a><small>{% if i.printing %}{{ i.printing.set_code|upper }} #{{ i.printing.collector_number }}{% else %}any version{% endif %}{% if i.foil %} · foil{% endif %}{% if i.owned %} · <span class="ok">you own {{ i.owned }}</span>{% endif %}</small></span>
+    <form method="post" action="{% url 'collection:wishitem_step' i.pk %}" class="stepper" data-live>{% csrf_token %}<button type="submit" name="delta" value="-1" aria-label="{% if i.quantity == 1 %}Take it off the list{% else %}One fewer{% endif %}">−</button><b>{{ i.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more">+</button></form>
+    <span class="wprice">{{ i.total|usd }}{% if i.quantity > 1 %}<small>{{ i.price|usd }} each</small>{% endif %}</span>
+    <details class="popform walert"><summary class="btn sm{% if i.alert_hit_at %} hit{% endif %}" title="Tell me when the price drops">{% icon "bell" %}{% if i.alert_hit_at %}Price drop{% elif i.alert_below %}At {{ i.alert_below|usd }}{% else %}Alert{% endif %}</summary><div class="popbody">
+      <form method="post" action="{% url 'collection:wishitem_alert' i.pk %}" data-live>{% csrf_token %}
+        {% if i.alert_hit_at %}<p class="note">It was {{ i.alert_price|usd }} on {{ i.alert_hit_at|date:"M j" }}. You asked to hear at {{ i.alert_below|usd }} or less.</p><input type="hidden" name="below" value=""><button class="btn primary" type="submit">Clear the alert</button>
+        {% else %}<label>Tell me when it costs this much or less ($)<input type="text" name="below" inputmode="decimal" value="{{ i.alert_below|default_if_none:'' }}" placeholder="e.g. 2.50"></label><button class="btn primary" type="submit">{% icon "bell" %}{% if i.alert_below %}Update{% else %}Set alert{% endif %}</button>{% if i.alert_below %}<p class="note">Empty the box to turn it off.</p>{% endif %}{% endif %}
+      </form></div></details>
+    {% popup "Got it" css="sm" icon="check" %}<form method="post" action="{% url 'collection:wishitem_got' i.pk %}" data-live>{% csrf_token %}
+        <label>Where does it go?{% include "collection/_binder_pick.html" %}</label>
+        <button class="btn primary" type="submit">{% icon "plus" %}Move to collection</button>
+      </form>{% endpopup %}
   </li>
   {% endfor %}
 </ul>
