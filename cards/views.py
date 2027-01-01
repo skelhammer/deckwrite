@@ -18,7 +18,7 @@ from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSea
 
 from .icons import ICONS
 from . import backups, glossary, glossary_text, images
-from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, SyncLog, Token
+from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, Set, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
 from .templatetags.mtg import TYPE_GLYPH, card_img
@@ -49,6 +49,8 @@ def _type_hint(form, query):
 
 
 def search(request):
+    from collection.themes import creature_kinds
+
     form = CardSearchForm(request.GET or None, owner=request.user)
     query = request.GET.copy()
     query.pop("page", None)
@@ -75,6 +77,9 @@ def search(request):
         "query": query.urlencode(),
         "view": "list" if request.GET.get("view") == "list" else "grid",
         "tag_options": popular_tags(),
+        "groups": form.groups(),
+        "type_options": sorted(creature_kinds().values()),
+        "set_options": Set.objects.order_by("-released_at").values_list("name", flat=True),
         "keyword_options": [e["name"] for e in glossary.entries().values() if e["kind"] != "name" and e["count"]],
         "newest_owned": newest_owned(request.user),
         "saved": list(SavedSearch.objects.filter(owner=request.user)),

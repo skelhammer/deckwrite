@@ -44,5 +44,10 @@ def get_image(printing, size, face, client=None):
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(f"{path.name}.{threading.get_ident()}.part")  # two pages can ask for one picture at once
     tmp.write_bytes(content)
-    tmp.replace(path)
+    try:
+        tmp.replace(path)
+    except PermissionError:  # Windows: someone is reading the same picture, saved a moment ago
+        tmp.unlink(missing_ok=True)
+        if not path.exists():
+            raise
     return path

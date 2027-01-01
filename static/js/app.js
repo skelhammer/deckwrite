@@ -175,7 +175,10 @@
     return true;
   }
   function closeCard() {
-    if (modal && !modal.hidden) { modal.hidden = true; document.body.style.overflow = ""; browse = null; $(".mdeck", modal).hidden = true; }
+    if (modal && !modal.hidden) {
+      const last = browse && browse.list[browse.i];  // leave the page at the card you got to
+      if (last && last.isConnected && !last.closest(".dcw")) last.scrollIntoView({ block: "nearest" });
+      modal.hidden = true; document.body.style.overflow = ""; browse = null; $(".mdeck", modal).hidden = true; }
   }
   /* Flip through a deck's cards in the pop-up: arrows, arrow keys or a swipe. */
   let browse = null;
@@ -184,14 +187,40 @@
     browse.i = i;
     const nav = $(".mnav", modal);
     nav.hidden = false;
-    $("[data-modal-pos]", nav).textContent = `${i + 1} / ${browse.list.length}`;
-    $('[data-modal-step="-1"]', nav).disabled = i === 0;
-    $('[data-modal-step="1"]', nav).disabled = i === browse.list.length - 1;
+    const more = browse.more || {};
+    $("[data-modal-pos]", nav).textContent = `${(more.first || 1) + i} / ${more.total || browse.list.length}`;
+    [[-1, i === 0 && !more.prev], [1, i === browse.list.length - 1 && !more.next]].forEach(([dir, end]) =>
+      $$(`[data-modal-step="${dir}"]`, modal).forEach(b => { b.disabled = end; b.hidden = false; }));
     browse.slot = slotOf(browse.list[i]);
     modalCtx = ctxOf(browse.list[i]);
     fillDeckBar(browse.list[i]);
     openCard(browse.list[i].dataset.panel, foilOf(browse.list[i]));
+    [i + 1, i - 1].forEach(n => { if (browse.list[n]) getPanel(browse.list[n].dataset.panel).catch(() => {}); });  // ready before it's asked for
   }
+  /* One card on or back; past the end of a page of results, the next page's cards follow. */
+  async function step(dir) {
+    const now = browse;
+    if (!now || now.busy) return;
+    const i = now.i + dir, side = dir > 0 ? "next" : "prev", url = now.more && now.more[side];
+    if (now.list[i] || !url) { browseTo(i); return; }
+    now.busy = true;
+    try {
+      const r = await fetch(url, { credentials: "same-origin" });
+      if (!r.ok) throw new Error(r.status);
+      const doc = new DOMParser().parseFromString(await r.text(), "text/html"), cards = panelsIn($("main", doc)), pager = pagerOf(doc);
+      now.more[side] = pager[side];
+      if (dir > 0) now.list.push(...cards);
+      else { now.list.unshift(...cards); now.i += cards.length; now.more.first = pager.first; }
+      if (browse === now) browseTo(now.i + dir);
+    } catch (e) { /* offline: stay on this card */ }
+    now.busy = false;
+  }
+  const pagerOf = doc => {
+    const p = $(".pager[data-total]", doc), link = rel => { const a = p && $(`a[rel=${rel}]`, p); return a ? new URL(a.getAttribute("href"), location.href).href : null; };
+    return p ? { first: +p.dataset.first, total: +p.dataset.total, prev: link("prev"), next: link("next") } : {};
+  };
+  /* The cards of a page in order, each once in a row (a picture and its name are one card). */
+  const panelsIn = root => $$("[data-panel]", root).filter((c, n, all) => !n || all[n - 1].dataset.panel !== c.dataset.panel);
   const slotOf = card => { const w = card.closest(".dcw"); return w ? w.dataset.slot : null; };
   /* In the pop-up, a deck card gets its count and a remove button (when the deck is unlocked). */
   function fillDeckBar(card) {
@@ -236,26 +265,29 @@
     $("[data-modal-pos]", modal).textContent = `${i + 1} / ${list.length}`;
     fillDeckBar(list[i]);
   }
+  const hideNav = () => { $(".mnav", modal).hidden = true; $$(".mside", modal).forEach(b => { b.hidden = true; }); };
   function browseFrom(el) {
-    const root = el.closest("[data-pane]");
-    const list = root ? $$("[data-card]", root).filter(c => c.offsetParent !== null) : [];
-    if (!modal || list.length < 2) return false;
-    browse = { list, i: list.indexOf(el) };
+    const pane = el.matches(".dc") && el.closest("[data-pane]"), main = el.closest("main");
+    const seen = c => c.offsetParent !== null;
+    const list = pane ? $$("[data-card]", pane).filter(seen) : main ? panelsIn(main).filter(seen) : [];
+    const i = pane ? list.indexOf(el) : list.findIndex(c => c === el || c.dataset.panel === el.dataset.panel && c.closest("li, tr, div") === el.closest("li, tr, div"));
+    if (!modal || i < 0 || list.length < 2) return false;
+    browse = { list, i, more: pane ? null : pagerOf(document) };
     browseTo(browse.i);
     return true;
   }
   if (modal) {
     modal.addEventListener("click", e => {
       if (e.target === modal || e.target.closest("[data-modal-close]")) closeCard();
-      const step = e.target.closest("[data-modal-step]");
-      if (step && browse) browseTo(browse.i + Number(step.dataset.modalStep));
+      const b = e.target.closest("[data-modal-step]");
+      if (b) step(Number(b.dataset.modalStep));
     });
     let x0 = null, y0 = null;
     modal.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
     modal.addEventListener("touchend", e => {
       if (x0 === null || !browse) return;
       const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0;
-      if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) browseTo(browse.i + (dx < 0 ? 1 : -1));
+      if (Math.abs(dx) > 60 && Math.abs(dx) > 1.5 * Math.abs(dy)) step(dx < 0 ? 1 : -1);
       x0 = null;
     }, { passive: true });
   }
@@ -263,7 +295,7 @@
     if (e.key === "Escape") closeCard();
     const flip = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
     if (flip && browse && modal && !modal.hidden && !e.target.matches("input, select, textarea")) {
-      e.preventDefault(); browseTo(browse.i + flip);
+      e.preventDefault(); step(flip);
     }
   });
 
@@ -272,10 +304,10 @@
       el.addEventListener("click", e => {
         if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;  // new tab: follow the link
         e.preventDefault(); hidePeek(true);
-        if (!(el.matches(".dc") && browseFrom(el))) {
+        if (!browseFrom(el)) {
           browse = null;
           modalCtx = ctxOf(el);
-          if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); }
+          if (modal) { hideNav(); fillDeckBar(null); }
           openCard(el.dataset.panel, foilOf(el));
         }
       });
@@ -317,7 +349,7 @@
     copyText((src.value !== undefined ? src.value : src.textContent).trim(), b.dataset.copied || "Copied");
   });
   /* For page scripts (the playtester): show a card's details in the pop-up. */
-  window.mtgOpenCard = url => { browse = null; if (modal) { $(".mnav", modal).hidden = true; fillDeckBar(null); } openCard(url); };
+  window.mtgOpenCard = url => { browse = null; if (modal) { hideNav(); fillDeckBar(null); } openCard(url); };
 
   /* ---- filter boxes over a list (e.g. a card's printings) ---- */
   document.addEventListener("input", e => {

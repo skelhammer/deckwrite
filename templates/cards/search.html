@@ -11,41 +11,79 @@
     <button class="btn primary" type="submit">{% icon "search" %}Search</button>
   </div>
   <div class="csfields" id="cardFilters" aria-label="Filters">
-    <label>{{ form.deck.label }}{{ form.deck }}</label>
-    <fieldset class="colors">
-      <legend>Colors</legend>
-      {% for value, label in form.colors.field.choices %}
-      <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in form.colors.value %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>
-      {% endfor %}
-    </fieldset>
-    <label>What it does{{ form.role }}</label>
-    <label>Type<input type="text" name="type" value="{{ form.type.value|default:'' }}" placeholder="e.g. vampire, instant"></label>
-    <label>Rules text<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder="e.g. draw a card"></label>
-    <div class="cspair">
-      <fieldset class="mv">
-        <legend>Mana value</legend>
-        <input type="number" name="mv_min" min="0" step="1" value="{{ form.mv_min.value|default_if_none:'' }}" aria-label="Lowest mana value" placeholder="from">
-        <input type="number" name="mv_max" min="0" step="1" value="{{ form.mv_max.value|default_if_none:'' }}" aria-label="Highest mana value" placeholder="to">
-      </fieldset>
-      <label>Up to ($)<input type="number" name="max_price" min="0" step="0.01" value="{{ form.max_price.value|default_if_none:'' }}" placeholder="any"></label>
-    </div>
-    <label class="check">{{ form.owned }} {{ form.owned.label }}</label>
+    <label>Legal in{{ form.format }}</label>
     <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
-    <details class="csmore"{% if form.keyword.value or form.tag.value or form.format.value or form.rarity.value or form.since.value or form.game_changer.value or form.arena.value or form.paper.value %} open{% endif %}>
-      <summary>More filters</summary>
-      <label>{{ form.keyword.label }}<input type="text" name="keyword" list="keyword-options" value="{{ form.keyword.value|default:'' }}" placeholder="e.g. flying"></label>
-      <label>Format{{ form.format }}</label>
-      <label>{{ form.rarity.label }}{{ form.rarity }}</label>
-      <label>{{ form.tag.label }}<input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. mana-rock"></label>
-      <label>{{ form.since.label }}{{ form.since }}</label>
-      <label class="check">{{ form.game_changer }} {{ form.game_changer.label }}</label>
-      <label class="check">{{ form.arena }} {{ form.arena.label }}</label>
+
+    <div class="cscolors">
+      <fieldset class="colors">
+        <legend>Colors</legend>
+        {% for value, label in form.colors.field.choices %}
+        <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in form.colors.value %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>
+        {% endfor %}
+      </fieldset>
+      <select name="cmode" aria-label="How to match the colors">{% for v, l in form.cmode.field.choices %}<option value="{{ v }}"{% if v == form.color_mode %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <div class="csrows">
+        <label>How many{{ form.ncolors }}</label>
+        <label title="Color identity counts every mana symbol on the card, as Commander does. A card's own colors come from its mana cost.">Look at{{ form.cwhat }}</label>
+      </div>
+    </div>
+
+    <fieldset class="cskinds">
+      <legend>Card type</legend>
+      {% for v, l in form.kind.field.choices %}<label class="kchip"><input type="checkbox" name="kind" value="{{ v }}"{% if v in form.kind.value %} checked{% endif %}><span>{{ v|typeicon }}{{ l }}</span></label>{% endfor %}
+    </fieldset>
+    <fieldset class="cskinds">
+      <legend>That is also</legend>
+      {% for v, l in form.also.field.choices %}<label class="kchip"><input type="checkbox" name="also" value="{{ v }}"{% if v in form.also.value %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}
+    </fieldset>
+    <label>Creature type or other type words<input type="text" name="type" list="type-options" value="{{ form.type.value|default:'' }}" placeholder="e.g. vampire, equipment"></label>
+    <label title="Put a phrase in quotes to find it word for word. A minus in front leaves cards with that word out.">Rules text<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder='"draw a card" -opponent'></label>
+    <label>What it does{{ form.role }}</label>
+
+    <details class="csmore"{% if groups.size %} open{% endif %}>
+      <summary>Mana value, power, toughness</summary>
+      <fieldset class="cstwo"><legend>Mana value</legend>
+        <input type="number" name="mv_min" min="0" value="{{ form.mv_min.value|default_if_none:'' }}" aria-label="Lowest mana value" placeholder="from">
+        <input type="number" name="mv_max" min="0" value="{{ form.mv_max.value|default_if_none:'' }}" aria-label="Highest mana value" placeholder="to"></fieldset>
+      <fieldset class="cstwo"><legend>Power</legend>
+        <input type="number" name="power_min" value="{{ form.power_min.value|default_if_none:'' }}" aria-label="Lowest power" placeholder="from">
+        <input type="number" name="power_max" value="{{ form.power_max.value|default_if_none:'' }}" aria-label="Highest power" placeholder="to"></fieldset>
+      <fieldset class="cstwo"><legend>Toughness</legend>
+        <input type="number" name="tough_min" value="{{ form.tough_min.value|default_if_none:'' }}" aria-label="Lowest toughness" placeholder="from">
+        <input type="number" name="tough_max" value="{{ form.tough_max.value|default_if_none:'' }}" aria-label="Highest toughness" placeholder="to"></fieldset>
+      <label>{{ form.produces.label }}{{ form.produces }}</label>
+    </details>
+    <details class="csmore"{% if groups.price %} open{% endif %}>
+      <summary>Price, collection, decks</summary>
+      <fieldset class="cstwo"><legend>Price ($)</legend>
+        <input type="number" name="min_price" min="0" step="0.01" value="{{ form.min_price.value|default_if_none:'' }}" aria-label="Lowest price" placeholder="from">
+        <input type="number" name="max_price" min="0" step="0.01" value="{{ form.max_price.value|default_if_none:'' }}" aria-label="Highest price" placeholder="to"></fieldset>
+      <label>{{ form.owned.label }}{{ form.owned }}</label>
+      <label>{{ form.deck.label }}{{ form.deck }}</label>
       <label class="check">{{ form.paper }} {{ form.paper.label }}</label>
+      <label class="check">{{ form.arena }} {{ form.arena.label }}</label>
+    </details>
+    <details class="csmore"{% if groups.print %} open{% endif %}>
+      <summary>Set, rarity, artist, date</summary>
+      <label>{{ form.set.label }}<input type="text" name="set" list="set-options" value="{{ form.set.value|default:'' }}" placeholder="name or code"></label>
+      <label>{{ form.rarity.label }}{{ form.rarity }}</label>
+      <label>{{ form.artist.label }}<input type="text" name="artist" value="{{ form.artist.value|default:'' }}" placeholder="e.g. Rebecca Guay"></label>
+      <label>{{ form.since.label }}{{ form.since }}</label>
+      <label>{{ form.until.label }}{{ form.until }}</label>
+      <label class="check">{{ form.reserved }} {{ form.reserved.label }}</label>
+    </details>
+    <details class="csmore"{% if groups.more %} open{% endif %}>
+      <summary>Keyword, tag, Game Changers</summary>
+      <label>{{ form.keyword.label }}<input type="text" name="keyword" list="keyword-options" value="{{ form.keyword.value|default:'' }}" placeholder="e.g. flying"></label>
+      <label>{{ form.tag.label }}<input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. mana-rock"></label>
+      <label class="check">{{ form.game_changer }} {{ form.game_changer.label }}</label>
     </details>
     <a class="btn sm" href="{% url 'cards:search' %}">{% icon "x" %}Clear all</a>
   </div>
   {% if form.not_in.value %}<input type="hidden" name="not_in" value="{{ form.not_in.value }}">{% endif %}
   <input type="hidden" name="view" value="{{ view }}">
+  <datalist id="type-options">{% for t in type_options %}<option value="{{ t }}">{% endfor %}</datalist>
+  <datalist id="set-options">{% for t in set_options %}<option value="{{ t }}">{% endfor %}</datalist>
   <datalist id="keyword-options">{% for k in keyword_options %}<option value="{{ k }}">{% endfor %}</datalist>
   <datalist id="tag-options">{% for t in tag_options %}<option value="{{ t }}">{% endfor %}</datalist>
 </form>
@@ -99,6 +137,8 @@
 <div class="saved">
   {% if newest_owned %}<a class="chip" href="?since={{ newest_owned|date:'Y-m-d' }}&sort=newest&paper=on" title="First printed since the newest card you own ({{ newest_owned|date:'M j, Y' }})">New cards</a>{% endif %}
   <a class="chip" href="?commander=on&sort=popular">Commanders</a>
+  <a class="chip" href="?commander=on&ncolors=2&sort=popular">Two-color commanders</a>
+  <a class="chip" href="?commander=on&ncolors=3&sort=popular">Three-color commanders</a>
   <a class="chip" href="{% url 'cards:banned' %}?show=gc">Game Changers</a>
 </div>
 {% endif %}

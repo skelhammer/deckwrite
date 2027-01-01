@@ -5,31 +5,54 @@ import re
 from django import forms
 from django.contrib.postgres.search import TrigramSimilarity
 from django.core.cache import cache
-from django.db.models import Case, Count, Exists, F, OuterRef, Q, Subquery, Value, When
-from django.db.models.functions import Least
+from django.db.models import Case, Count, Exists, F, IntegerField, OuterRef, Q, Subquery, Value, When
+from django.db.models.functions import Cast, Least
 
 from . import glossary
-from .models import Card, CardTag, OracleTag, Printing, SyncLog
+from .models import COMMANDER_LINE, COMMANDER_SHIP, Card, CardTag, OracleTag, Printing, SyncLog
 
 COLOR_CHOICES = [("W", "White"), ("U", "Blue"), ("B", "Black"), ("R", "Red"), ("G", "Green"), ("C", "Colorless")]
-FORMAT_CHOICES = [
-    ("", "Any format"),
-    ("commander", "Commander legal"),
-    ("standard", "Standard legal"),
-    ("brawl", "Historic Brawl legal"),
-    ("standardbrawl", "Standard Brawl legal"),
-    ("historic", "Historic legal"),
-    ("timeless", "Timeless legal"),
-    ("alchemy", "Alchemy legal"),
+# How the chosen colors are meant.
+COLOR_MODES = [
+    ("exact", "Exactly these colors"),
+    ("within", "These colors or fewer"),
+    ("all", "These colors and maybe more"),
+    ("any", "At least one of these"),
 ]
+COLOR_COUNTS = [("", "Any number"), ("0", "Colorless"), ("1", "One color"), ("2", "Two colors"), ("3", "Three colors"), ("4", "Four colors"),
+                ("5", "All five"), ("multi", "Two or more")]
+FORMATS = [
+    ("commander", "Commander"), ("standard", "Standard"), ("pioneer", "Pioneer"), ("modern", "Modern"), ("legacy", "Legacy"), ("vintage", "Vintage"),
+    ("pauper", "Pauper"), ("oathbreaker", "Oathbreaker"), ("brawl", "Historic Brawl"), ("standardbrawl", "Standard Brawl"), ("historic", "Historic"),
+    ("timeless", "Timeless"), ("alchemy", "Alchemy"),
+]
+FORMAT_CHOICES = [("", "Any format")] + [(key, f"{name} legal") for key, name in FORMATS]
+# Formats led by a commander: one picked there has to be legal there, instead of in Commander.
+LED = ("commander", "oathbreaker", "brawl", "standardbrawl")
+KINDS = ["Creature", "Instant", "Sorcery", "Artifact", "Enchantment", "Planeswalker", "Land", "Battle"]
+ALSO = ["Legendary", "Basic", "Snow", "Equipment", "Aura", "Vehicle", "Saga"]
 SORT_CHOICES = [
     ("", "Best match"),
+    ("popular", "Most played (EDHREC)"),
     ("name", "Name"),
-    ("mv", "Mana value"),
-    ("price", "Cheapest price"),
-    ("popular", "EDHREC popularity"),
+    ("mv", "Mana value, lowest"),
+    ("mv_high", "Mana value, highest"),
+    ("price", "Price, lowest"),
+    ("price_high", "Price, highest"),
+    ("power", "Power, highest"),
+    ("toughness", "Toughness, highest"),
     ("newest", "Newest"),
+    ("oldest", "Oldest"),
 ]
+# Settings of another filter, which filter nothing by themselves.
+HOW = ("sort", "cmode", "cwhat")
+# The filters kept in closed groups on the page, which open when one of theirs is in use.
+GROUPS = {
+    "size": ("mv_min", "mv_max", "power_min", "power_max", "tough_min", "tough_max", "produces"),
+    "price": ("min_price", "max_price", "owned", "deck", "arena", "paper"),
+    "print": ("set", "rarity", "artist", "since", "until", "reserved"),
+    "more": ("keyword", "tag", "game_changer"),
+}
 
 
 def is_set(value):
@@ -42,13 +65,22 @@ class CardSearchForm(forms.Form):
     text = forms.CharField(label="Rules text", required=False)
     type = forms.CharField(label="Type", required=False)
     keyword = forms.CharField(label="Keyword", required=False)
-    colors = forms.MultipleChoiceField(
-        label="Color identity within", choices=COLOR_CHOICES, required=False, widget=forms.CheckboxSelectMultiple
-    )
+    kind = forms.MultipleChoiceField(label="Card type", choices=[(k, k) for k in KINDS], required=False)
+    also = forms.MultipleChoiceField(label="Also", choices=[(k, k) for k in ALSO], required=False)
+    colors = forms.MultipleChoiceField(label="Colors", choices=COLOR_CHOICES, required=False, widget=forms.CheckboxSelectMultiple)
+    cmode = forms.ChoiceField(label="Match", choices=COLOR_MODES, required=False)
+    cwhat = forms.ChoiceField(label="Look at", choices=[("", "Color identity"), ("card", "The card's own colors")], required=False)
+    ncolors = forms.ChoiceField(label="How many colors", choices=COLOR_COUNTS, required=False)
     mv_min = forms.DecimalField(label="MV from", required=False, min_value=0, max_digits=4, decimal_places=1)
     mv_max = forms.DecimalField(label="MV to", required=False, min_value=0, max_digits=4, decimal_places=1)
-    format = forms.ChoiceField(choices=FORMAT_CHOICES, required=False)
+    power_min = forms.IntegerField(label="Power from", required=False)
+    power_max = forms.IntegerField(label="Power to", required=False)
+    tough_min = forms.IntegerField(label="Toughness from", required=False)
+    tough_max = forms.IntegerField(label="Toughness to", required=False)
+    produces = forms.ChoiceField(label="Makes mana", choices=[("", "Any card"), ("any", "Any color or kind")] + COLOR_CHOICES, required=False)
+    format = forms.ChoiceField(label="Legal in", choices=FORMAT_CHOICES, required=False)
     tag = forms.CharField(label="Tag", required=False)
+    min_price = forms.DecimalField(label="Min price ($)", required=False, min_value=0, max_digits=8, decimal_places=2)
     max_price = forms.DecimalField(label="Max price ($)", required=False, min_value=0, max_digits=8, decimal_places=2)
     commander = forms.BooleanField(label="Can be a commander", required=False)
     game_changer = forms.BooleanField(label="Game Changers only", required=False)
@@ -58,8 +90,12 @@ class CardSearchForm(forms.Form):
         required=False,
         choices=[("", "Any rarity"), ("common", "Common"), ("uncommon", "Uncommon"), ("rare", "Rare"), ("mythic", "Mythic")],
     )
-    since = forms.DateField(label="Printed since", required=False, widget=forms.DateInput(attrs={"type": "date"}))
-    owned = forms.BooleanField(label="Only cards I own", required=False)
+    since = forms.DateField(label="First printed since", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    until = forms.DateField(label="First printed before", required=False, widget=forms.DateInput(attrs={"type": "date"}))
+    set = forms.CharField(label="Set", required=False)
+    artist = forms.CharField(label="Artist", required=False)
+    reserved = forms.BooleanField(label="On the Reserved List", required=False)
+    owned = forms.ChoiceField(label="My collection", choices=[("", "All cards"), ("on", "Cards I own"), ("no", "Cards I don't own")], required=False)
     arena = forms.BooleanField(label="On MTG Arena", required=False)
     paper = forms.BooleanField(label="Printed on paper", required=False)
     # Cards a deck could take: its colors, legal in its format, not in it yet.
@@ -85,7 +121,15 @@ class CardSearchForm(forms.Form):
 
     def has_criteria(self):
         data = self.cleaned_data
-        return any(is_set(data.get(k)) for k in self.fields if k != "sort")
+        return any(is_set(data.get(k)) for k in self.fields if k not in HOW)
+
+    def color_mode(self):
+        """The mode to show. Links and searches saved before there was a choice meant "or fewer"."""
+        return self["cmode"].value() or ("within" if self["colors"].value() else "exact")
+
+    def groups(self):
+        """{group: whether one of its filters is in use}"""
+        return {name: any(is_set(self[f].value()) for f in fields) for name, fields in GROUPS.items()}
 
     def active(self):
         """[(field, label)] for each filter in use, shown as removable chips."""
@@ -95,15 +139,22 @@ class CardSearchForm(forms.Form):
             "text": lambda v: f"Says “{v}”", "type": lambda v: f"Type: {v}", "tag": lambda v: f"Tag: {v}", "keyword": lambda v: f"Keyword: {v}",
             "mv_min": lambda v: f"Mana value {v:g} or more", "mv_max": lambda v: f"Mana value {v:g} or less",
             "max_price": lambda v: f"Up to ${v:g}", "since": lambda v: f"New since {v:%b} {v.day}, {v.year}",
+            "min_price": lambda v: f"${v:g} or more", "until": lambda v: f"Older than {v:%b} {v.day}, {v.year}",
+            "power_min": lambda v: f"Power {v} or more", "power_max": lambda v: f"Power {v} or less",
+            "tough_min": lambda v: f"Toughness {v} or more", "tough_max": lambda v: f"Toughness {v} or less",
+            "set": lambda v: f"Set: {v}", "artist": lambda v: f"Art by {v}", "kind": lambda v: " or ".join(v), "also": lambda v: " ".join(v),
+            "ncolors": lambda v: choice("ncolors"), "produces": lambda v: "Makes mana" if v == "any" else f"Makes {choice('produces').lower()} mana",
             "not_in": lambda v: f"Not in {choice('not_in')}", "deck": lambda v: f"Fits {choice('deck')}",
         }
         for key, field in self.fields.items():
             value = data.get(key)
-            if key in ("q", "sort") or not is_set(value):
+            if key == "q" or key in HOW or not is_set(value):
                 continue
             if key == "colors":
                 names = dict(COLOR_CHOICES)
-                out.append((key, "Colors: " + ", ".join(names[c] for c in value)))
+                how = {"exact": "Exactly ", "all": "At least ", "any": "Any of "}.get(data.get("cmode"), "")
+                less = "" if how else " or fewer"
+                out.append((key, how + ", ".join(names[c] for c in value) + less + (" (card color)" if data.get("cwhat") == "card" else "")))
             elif key in labels:
                 out.append((key, labels[key](value)))
             else:
@@ -262,6 +313,35 @@ def fits_deck(qs, pk, owner):
     return qs.exclude(Exists(DeckSlot.objects.filter(deck=deck, card=OuterRef("pk"))))
 
 
+def terms(text):
+    """[(wanted, words)] of a typed filter: each word, or a "quoted phrase"; a minus in front leaves cards with it out."""
+    return [(not minus, phrase or word) for minus, phrase, word in re.findall(r'(-?)(?:"([^"]+)"|([^\s"]+))', text or "") if phrase or word != "-"]
+
+
+def legal_in(key):
+    return Q(legalities__contains={key: "legal"}) | Q(legalities__contains={key: "restricted"})
+
+
+def with_colors(qs, colors, mode, field="color_identity"):
+    """Cards of these colors: exactly them, them or fewer ("within", for a deck), them and maybe more, or any of them."""
+    wanted = [c for c in colors if c != "C"]  # colorless is having none
+    if not wanted:
+        return qs.filter(**{field: []})
+    if mode == "exact":
+        return qs.filter(**{f"{field}__contains": wanted, f"{field}__contained_by": wanted})
+    if mode == "all":
+        return qs.filter(**{f"{field}__contains": wanted})
+    if mode == "any":
+        found = Q(**{f"{field}__overlap": wanted})
+        return qs.filter(found | Q(**{field: []}) if "C" in colors else found)
+    return qs.filter(**{f"{field}__contained_by": wanted})
+
+
+def _number(field):
+    """Power or toughness as a number; cards with * or nothing there have none."""
+    return Case(When(**{f"{field}__regex": r"^-?[0-9]+$"}, then=Cast(field, IntegerField())), default=None, output_field=IntegerField())
+
+
 def search_cards(data, owner=None):
     from collection.models import DeckSlot, OwnedCopy
 
@@ -275,19 +355,39 @@ def search_cards(data, owner=None):
             qs.filter(every_word | Q(name__trigram_similar=name)).annotate(similarity=TrigramSimilarity("name", name)),
             name,
         )
-    for word in (data.get("text") or "").split():
-        qs = qs.filter(oracle_text__icontains=word)
-    for word in (data.get("type") or "").split():
-        qs = qs.filter(type_line__icontains=word)
-    colors = data.get("colors")
-    if colors:
-        qs = qs.filter(color_identity__contained_by=list(colors))
+    for field, text in (("oracle_text", data.get("text")), ("type_line", data.get("type"))):
+        for wanted, words in terms(text):
+            found = Q(**{f"{field}__icontains": words})
+            qs = qs.filter(found if wanted else ~found)
+    if data.get("kind"):
+        kinds = Q()
+        for kind in data["kind"]:
+            kinds |= Q(type_line__contains=kind)
+        qs = qs.filter(kinds)
+    for word in data.get("also") or ():  # all of them: a legendary Vehicle
+        qs = qs.filter(type_line__contains=word)
+    color_field = "colors" if data.get("cwhat") == "card" else "color_identity"
+    if data.get("colors"):
+        qs = with_colors(qs, data["colors"], data.get("cmode"), color_field)
+    if data.get("ncolors"):
+        n = data["ncolors"]
+        qs = qs.filter(**({f"{color_field}__len__gte": 2} if n == "multi" else {f"{color_field}__len": int(n)}))
+    for field, key in (("power", "power"), ("toughness", "tough")):
+        low, high = data.get(f"{key}_min"), data.get(f"{key}_max")
+        if low is not None or high is not None or data.get("sort") == field:
+            qs = qs.annotate(**{f"{field}_n": _number(field)})
+        if low is not None:
+            qs = qs.filter(**{f"{field}_n__gte": low})
+        if high is not None:
+            qs = qs.filter(**{f"{field}_n__lte": high})
+    if data.get("produces"):
+        qs = qs.exclude(produced_mana=[]) if data["produces"] == "any" else qs.filter(produced_mana__contains=[data["produces"]])
     if data.get("mv_min") is not None:
         qs = qs.filter(mana_value__gte=data["mv_min"])
     if data.get("mv_max") is not None:
         qs = qs.filter(mana_value__lte=data["mv_max"])
     if data.get("format"):
-        qs = qs.filter(legalities__contains={data["format"]: "legal"})
+        qs = qs.filter(legal_in(data["format"]))
     if data.get("keyword"):
         qs = qs.filter(keywords__overlap=glossary.spellings(data["keyword"]))
     if data.get("tag"):
@@ -295,20 +395,34 @@ def search_cards(data, owner=None):
         if tag:
             qs = qs.filter(oracle_id__in=cards_with_tag(tag))
     if data.get("commander"):
-        qs = qs.filter(
-            Q(type_line__contains="Legendary", type_line__icontains="creature")
-            | Q(oracle_text__icontains="can be your commander")
-        )
+        qs = qs.filter(Q(type_line__regex=COMMANDER_LINE) | Q(type_line__regex=COMMANDER_SHIP) & ~Q(power="") | Q(oracle_text__icontains="can be your commander"))
+        if data.get("format") not in LED and not data.get("deck"):
+            qs = qs.filter(legal_in("commander"))  # never one that's banned or can't be played there
     if data.get("game_changer"):
         qs = qs.filter(is_game_changer=True)
     if data.get("role"):
         qs = with_role(qs, data["role"])
+    # One printing has to match all of these: rare in that set, by that artist.
+    printed = Q()
     if data.get("rarity"):
-        qs = qs.filter(Exists(Printing.objects.filter(card=OuterRef("pk"), rarity=data["rarity"])))
+        printed &= Q(rarity=data["rarity"])
+    if data.get("artist"):
+        printed &= Q(artist__icontains=data["artist"].strip())
+    if data.get("set"):
+        name_or_code = data["set"].strip()
+        exact = Q(set_code__iexact=name_or_code) | Q(set_name__iexact=name_or_code)
+        printed &= exact if Printing.objects.filter(exact).exists() else Q(set_name__icontains=name_or_code)
+    if printed:
+        qs = qs.filter(Exists(Printing.objects.filter(printed, card=OuterRef("pk"))))
+    if data.get("reserved"):
+        qs = qs.filter(is_reserved=True)
+    if data.get("until"):
+        qs = qs.filter(first_released_at__lt=data["until"])
     if data.get("since"):
         qs = qs.filter(first_released_at__gte=data["since"])
     if data.get("owned") and owner is not None:
-        qs = qs.filter(Exists(OwnedCopy.objects.filter(owner=owner, printing__card=OuterRef("pk"))))
+        mine = Exists(OwnedCopy.objects.filter(owner=owner, printing__card=OuterRef("pk")))
+        qs = qs.exclude(mine) if data["owned"] == "no" else qs.filter(mine)
     if data.get("arena"):
         qs = qs.exclude(arena_rarity="")
     if data.get("paper"):
@@ -321,13 +435,20 @@ def search_cards(data, owner=None):
     qs = qs.annotate(cheapest=cheapest_price_expr())
     if data.get("max_price") is not None:
         qs = qs.filter(cheapest__lte=data["max_price"])
+    if data.get("min_price") is not None:
+        qs = qs.filter(cheapest__gte=data["min_price"])
 
     sort = data.get("sort") or ("relevance" if name else "name")
     order = {
         "relevance": ["name_rank", F("edhrec_rank").asc(nulls_last=True), F("similarity").desc(nulls_last=True), "name"],
         "name": ["name"],
         "mv": ["mana_value", "name"],
+        "mv_high": ["-mana_value", "name"],
         "price": [F("cheapest").asc(nulls_last=True), "name"],
+        "price_high": [F("cheapest").desc(nulls_last=True), "name"],
+        "power": [F("power_n").desc(nulls_last=True), "name"] if sort == "power" else [],
+        "toughness": [F("toughness_n").desc(nulls_last=True), "name"] if sort == "toughness" else [],
+        "oldest": [F("first_released_at").asc(nulls_last=True), "name"],
         "popular": [F("edhrec_rank").asc(nulls_last=True), "name"],
         "newest": [F("first_released_at").desc(nulls_last=True), "name"],
     }[sort]

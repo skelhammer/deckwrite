@@ -66,7 +66,70 @@ class SearchTests(LoadedTestCase):
         self.assertIn("Test Bolt", self.names(max_price="0.50"))
         self.assertEqual(self.names(mv_min=2, mv_max=2, sort="mv"), ["Test Rock", "Two Sided Reprint"])
         self.assertEqual(self.names(game_changer=True), ["Test Rock"])
-        self.assertEqual(self.names(commander=True), ["Testa, the Unifier"])
+
+    def test_commanders_have_to_be_legal(self):
+        testa = Card.objects.get(name="Testa, the Unifier")
+        for status, found in (("banned", []), ("not_legal", []), ("legal", [testa.name])):
+            testa.legalities = {**testa.legalities, "commander": status, "brawl": "legal"}
+            testa.save()
+            self.assertEqual(self.names(commander=True), found, status)
+            self.assertEqual(self.names(commander=True, format="brawl"), [testa.name])  # the picked format decides
+
+    def test_color_modes(self):
+        Card.objects.update(color_identity=["G"])
+        for name, colors in (("Test Bolt", ["U", "B", "R"]), ("Test Rock", ["U", "B"]), ("Testa, the Unifier", ["W", "U", "B", "R"]),
+                             ("Two Sided Reprint", [])):
+            Card.objects.filter(name=name).update(color_identity=colors)
+        bolt, rock, testa, blank = "Test Bolt", "Test Rock", "Testa, the Unifier", "Two Sided Reprint"
+        grixis = ["U", "B", "R"]
+        self.assertEqual(self.names(colors=grixis, cmode="exact"), [bolt])
+        self.assertEqual(set(self.names(colors=grixis, cmode="within")), {bolt, rock, blank})
+        self.assertEqual(set(self.names(colors=grixis, cmode="all")), {bolt, testa})
+        self.assertEqual(set(self.names(colors=["U", "W"], cmode="any")), {bolt, rock, testa})
+        self.assertEqual(self.names(colors=["C"], cmode="exact"), [blank])
+        self.assertEqual(self.names(ncolors="3"), [bolt])
+        self.assertEqual(set(self.names(ncolors="multi")), {bolt, rock, testa})
+
+    def test_old_links_keep_their_color_meaning(self):
+        r = self.client.get(reverse("cards:search"), {"colors": "R"})
+        self.assertContains(r, '<option value="within" selected>')
+        self.assertContains(r, "Red or fewer")
+        self.assertIsNone(self.client.get(reverse("cards:search"), {"cmode": "exact"}).context["page"])  # a mode alone isn't a search
+
+    def test_text_phrases_and_exclusions(self):
+        Card.objects.filter(name="Test Bolt").update(oracle_text="Target opponent draws a card.")
+        Card.objects.filter(name="Test Rock").update(oracle_text="You may draw a card.")
+        self.assertEqual(set(self.names(text="card draw")), {"Test Bolt", "Test Rock"})
+        self.assertEqual(self.names(text='"draw a card"'), ["Test Rock"])
+        self.assertEqual(self.names(text="draw -opponent card"), ["Test Rock"])
+
+    def test_card_types(self):
+        Card.objects.update(type_line="Sorcery")
+        for name, line in (("Test Bolt", "Legendary Artifact — Vehicle"), ("Test Rock", "Artifact — Vehicle"), ("Testa, the Unifier", "Legendary Creature — Human")):
+            Card.objects.filter(name=name).update(type_line=line)
+        self.assertEqual(set(self.names(kind=["Artifact", "Creature"])), {"Test Bolt", "Test Rock", "Testa, the Unifier"})  # either
+        self.assertEqual(self.names(also=["Legendary", "Vehicle"]), ["Test Bolt"])  # both
+
+    def test_power_ignores_stars(self):
+        Card.objects.update(power="", toughness="")
+        for name, power in (("Test Bolt", "*"), ("Test Rock", "5"), ("Testa, the Unifier", "10")):
+            Card.objects.filter(name=name).update(power=power)
+        self.assertEqual(self.names(power_min=5, sort="power"), ["Testa, the Unifier", "Test Rock"])
+        self.assertEqual(self.names(power_max=9), ["Test Rock"])
+
+    def test_set_rarity_and_artist_are_one_printing(self):
+        p = Card.objects.get(name="Test Bolt").printings.first()
+        p.set_code, p.set_name, p.rarity, p.artist = "zz1", "Zed One", "mythic", "Ann Example"
+        p.save()
+        self.assertEqual(self.names(set="zz1", rarity="mythic", artist="ann"), ["Test Bolt"])
+        self.assertEqual(self.names(set="Zed One"), ["Test Bolt"])
+        self.assertEqual(self.names(set="zz1", rarity="common"), [])
+
+    def test_results_say_where_they_are_for_flipping(self):
+        with mock.patch("cards.views.PAGE_SIZE", 2):
+            r = self.client.get(reverse("cards:search"), {"q": "test", "page": "2"})
+        self.assertContains(r, 'data-first="3" data-total="3"')
+        self.assertContains(r, 'rel="prev"')
 
     def test_unknown_tag_is_a_form_error(self):
         form = CardSearchForm({"tag": "definitely-not-a-tag"})
@@ -104,7 +167,7 @@ class PageTests(LoadedTestCase):
         response = self.client.get(reverse("cards:search"), {"q": "test", "type": "instant", "mv_max": "0", "sort": "name"})
         self.assertContains(response, "Type: instant")
         self.assertContains(response, "Mana value 0 or less")
-        self.assertContains(response, 'name="mv_max" min="0" step="1" value="0"')
+        self.assertContains(response, 'name="mv_max" min="0" value="0"')
         self.assertIn({"label": "Type: instant", "query": "q=test&mv_max=0&sort=name"}, response.context["chips"])
 
     def test_search_page_shows_tag_error(self):

@@ -8,6 +8,9 @@ from django.db import models
 from django.utils import timezone
 
 COLORS = ["W", "U", "B", "R", "G"]
+# Front sides that can lead a deck: a legendary creature, or a legendary Vehicle or Spacecraft that has power and toughness.
+COMMANDER_LINE = r"^[^/]*Legendary[^/]*Creature"
+COMMANDER_SHIP = r"^[^/]*Legendary[^/]*(Vehicle|Spacecraft)"
 
 
 class Card(models.Model):
@@ -63,9 +66,8 @@ class Card(models.Model):
 
     @property
     def can_be_commander(self):
-        front = self.type_line.split(" // ")[0]
-        legendary_creature = "Legendary" in front and "Creature" in front
-        return legendary_creature or "can be your commander" in (self.oracle_text or "").lower()
+        leads = re.match(COMMANDER_LINE, self.type_line) or (self.power and re.match(COMMANDER_SHIP, self.type_line))
+        return bool(leads) or "can be your commander" in (self.oracle_text or "").lower()
 
     @property
     def arena_only(self):
