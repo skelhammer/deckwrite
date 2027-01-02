@@ -96,15 +96,5 @@ def table(printing):
 
 
 def lowest(printings):
-    """The least any of these printings goes for, in any finish: TCGplayer's low, or the market price where there's no
-    low. A low under half the market price is left out: that's a wrecked copy or a teaser listing, not what it costs."""
-    lows = {}
-    for pk, low, market in TcgPrice.objects.filter(printing__in=printings, low__isnull=False).values_list("printing_id", "low", "market"):
-        if market and low < market / 2:
-            continue
-        lows[pk] = min(low, lows.get(pk, low))
-    prices = list(lows.values())
-    for p in printings:
-        if p.pk not in lows:
-            prices += [x for x in (p.price_retail, p.price_retail_foil, p.price_retail_etched) if x is not None]
-    return min(prices, default=None)
+    """The cheapest market price of these printings, in any finish (as card search counts it). Not the low: that's often a worn copy or a teaser listing."""
+    return min((x for p in printings for x in (p.price_retail, p.price_retail_foil, p.price_retail_etched) if x is not None), default=None)
