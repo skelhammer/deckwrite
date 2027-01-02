@@ -15,9 +15,17 @@
       <li>Open the menu at the top right and pick <b>Export</b>.</li>
       <li>Get the file onto this computer and drop it here.</li>
     </ol>
-    <p class="note">Importing the same file twice never doubles your cards.</p>
+    <p class="note">Export everything, every time: only what changed in ManaBox comes in, and your swaps here stay. Importing the same file twice never doubles your cards.</p>
   </section>
 </div>
+
+{% if to_manabox is not None %}
+{% rows "Back to ManaBox" %}
+{% url 'collection:to_manabox' as back %}
+{% if to_manabox %}{% row "Update ManaBox" note="Cards you swapped or moved here, as files ManaBox can import." %}<span class="badge">{{ to_manabox|length }} binder{{ to_manabox|length|pluralize }} changed</span> <a class="btn" href="{{ back }}">{% icon "export" %}Open</a>{% endrow %}
+{% else %}{% row "ManaBox is up to date" note="Cards you swap or move here will show up as files to import there." %}{% endrow %}{% endif %}
+{% endrows %}
+{% endif %}
 
 <h2 class="fmt-title">Something else to add?</h2>
 {% url 'decks:paste' as paste %}{% url 'decks:explore' as explore %}{% url 'collection:arena' as arena %}

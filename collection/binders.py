@@ -9,6 +9,8 @@ added to the deck, cards moved out or removed are taken out of the deck.
 """
 
 from collections import Counter
+from contextlib import contextmanager
+from functools import wraps
 
 from django.db import transaction
 from django.db.models import Sum
@@ -16,6 +18,7 @@ from django.db.models import Sum
 from .models import Deck, DeckSlot, OwnedCopy
 
 MAX_NAME = 100
+PLAYED = (DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER)
 
 
 class BinderError(ValueError):
@@ -42,6 +45,8 @@ def sync_deck_place(deck):
     """After a deck is renamed: give its place in the collection the same name.
 
     Returns why it couldn't (another binder already has that name), else None."""
+    from . import manabox
+
     old = deck.source_binder
     if not old or old == deck.name:
         return None
@@ -54,6 +59,7 @@ def sync_deck_place(deck):
     OwnedCopy.objects.filter(owner=deck.owner, location=old).update(location=new)
     deck.source_binder = new
     deck.save(update_fields=["source_binder"])
+    manabox.renamed(deck.owner, old, new)
     return None
 
 
@@ -61,6 +67,85 @@ def linked_deck(owner, location):
     if not location:
         return None
     return Deck.objects.filter(owner=owner, source_binder=location).first()
+
+
+def _held(owner, location, card_id):
+    return OwnedCopy.objects.filter(owner=owner, location=location, printing__card_id=card_id).aggregate(n=Sum("quantity"))["n"] or 0
+
+
+def _played(deck):
+    counts = Counter()
+    for card_id, n in DeckSlot.objects.filter(deck=deck, is_proxy=False).values_list("card_id", "quantity"):
+        counts[str(card_id)] += n
+    return counts
+
+
+@contextmanager
+def filing(deck):
+    """Change a deck's list inside this, and the cards follow: one that joins the deck comes out of a binder
+    (never another deck), one that leaves goes back to the biggest binder."""
+    before = _played(deck)
+    with transaction.atomic():
+        yield
+        place = Deck.objects.filter(pk=deck.pk).values_list("source_binder", flat=True).first()
+        if not place:  # a deck without a place of its own: its cards aren't filed
+            return
+        now = _played(deck)
+        # Cards leaving go first, while the binder they go back to still has its cards.
+        for card_id in sorted({*before, *now}, key=lambda c: now[c] - before[c]):
+            diff = now[card_id] - before[card_id]
+            gap = now[card_id] - _held(deck.owner, place, card_id)
+            if diff > 0 and gap > 0:
+                _bring(deck, place, card_id, min(diff, gap))
+            elif diff < 0 and gap < 0:
+                _send_back(deck, place, card_id, min(-diff, -gap))
+
+
+def _shown(deck, card_id):
+    """(printing id, finish) the deck shows for the card."""
+    slot = DeckSlot.objects.filter(deck=deck, card_id=card_id).first()
+    return (slot.preferred_printing_id, slot.finish) if slot else (None, None)
+
+
+def _move_some(copies, location, count):
+    for c in copies:
+        take = min(count, c.quantity)
+        if take <= 0:
+            return
+        _put(c.owner, c.printing_id, c.condition, c.finish, c.language, location, take)
+        count -= take
+        c.quantity -= take
+        if c.quantity:
+            c.save(update_fields=["quantity", "updated_at"])
+        else:
+            c.delete()
+
+
+def _bring(deck, place, card_id, count):
+    printing, finish = _shown(deck, card_id)
+    copies = OwnedCopy.objects.filter(owner=deck.owner, printing__card_id=card_id).exclude(location__in=[*deck_places(deck.owner), place])
+    _move_some(sorted(copies, key=lambda c: (c.printing_id != printing, c.finish != finish, c.pk)), place, count)
+
+
+def _send_back(deck, place, card_id, count):
+    places = set(deck_places(deck.owner))
+    homes = OwnedCopy.objects.filter(owner=deck.owner).exclude(location="").values("location").annotate(n=Sum("quantity")).order_by("-n")
+    home = next((h["location"] for h in homes if h["location"] not in places), "")
+    printing, finish = _shown(deck, card_id)
+    copies = OwnedCopy.objects.filter(owner=deck.owner, location=place, printing__card_id=card_id)
+    _move_some(sorted(copies, key=lambda c: (c.printing_id == printing, c.finish == finish, c.pk)), home, count)
+
+
+def files_cards(view):
+    """For a view that edits deck ``pk``'s list: the cards follow (see ``filing``)."""
+    @wraps(view)
+    def inner(request, pk, *args, **kwargs):
+        deck = Deck.objects.filter(pk=pk, owner=request.user).first()
+        if deck is None:
+            return view(request, pk, *args, **kwargs)
+        with filing(deck):
+            return view(request, pk, *args, **kwargs)
+    return inner
 
 
 def deck_adjust(owner, location, deltas, printings=None):
@@ -84,7 +169,18 @@ def deck_adjust(owner, location, deltas, printings=None):
         slots.setdefault(str(s.card_id), {})[s.board] = s
     for card_id, delta in deltas.items():
         card_id = str(card_id)
-        if delta > 0:
+        if delta > 0:  # copies the deck was still waiting for don't make its list longer
+            held = _held(owner, location, card_id)
+            on = [s for board, s in slots.get(card_id, {}).items() if board in PLAYED]
+            waiting = max(0, sum(s.quantity for s in on) - held)
+            if waiting:
+                for s in on:
+                    if s.is_proxy:
+                        s.is_proxy = False
+                        s.save(update_fields=["is_proxy"])
+                delta = max(0, delta - waiting)
+                if not delta:
+                    continue
             slot = slots.get(card_id, {}).get(DeckSlot.Board.MAIN)
             if slot:
                 slot.quantity += delta
@@ -95,8 +191,8 @@ def deck_adjust(owner, location, deltas, printings=None):
                     preferred_printing_id=printings.get(card_id),
                 )
         elif delta < 0:
-            held = OwnedCopy.objects.filter(owner=owner, location=location, printing__card_id=card_id).aggregate(n=Sum("quantity"))["n"] or 0
-            played = sum(s.quantity for board, s in slots.get(card_id, {}).items() if board in (DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER))
+            held = _held(owner, location, card_id)
+            played = sum(s.quantity for board, s in slots.get(card_id, {}).items() if board in PLAYED)
             left = min(-delta, max(0, played - max(0, held + delta)))
             for board in (DeckSlot.Board.MAIN, DeckSlot.Board.COMMANDER):
                 slot = slots.get(card_id, {}).get(board)
@@ -214,6 +310,8 @@ def add_copies(owner, printing, quantity, location, condition="NM", finish="nonf
 @transaction.atomic
 def rename_binder(owner, old, new):
     """Rename a binder. Renaming onto an existing binder merges the two."""
+    from . import manabox
+
     new = clean_name(new)
     if not new:
         raise BinderError("Give the binder a name.")
@@ -236,6 +334,7 @@ def rename_binder(owner, old, new):
             old_deck.name = new
             fields.append("name")
         old_deck.save(update_fields=fields)
+    manabox.renamed(owner, old, new)
     return len(copies)
 
 

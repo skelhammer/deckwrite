@@ -1,0 +1,9 @@
+{% load mtg %}
+<div class="tablewrap"><table class="cardlist"><tbody>
+{% for r in rows %}<tr>
+  <td class="num mbn">{{ r.n }}×</td>
+  <td><a href="{% url 'cards:detail' r.printing.card_id %}" data-panel="{% url 'cards:panel' r.printing.card_id %}?printing={{ r.printing.pk }}" data-img="{% card_img r.printing 'normal' 0 %}">{{ r.printing.card.name }}</a>{{ r.printing.card|cost }}{% if r.finish != "nonfoil" %} <span class="badge foil">{{ r.finish|title }}</span>{% endif %}</td>
+  <td>{{ r.printing|seticon }}{{ r.printing.set_code|upper }} <span class="muted">#{{ r.printing.collector_number }}</span></td>
+  <td class="muted">{% if r.to %}goes to {{ r.to }}{% endif %}</td>
+</tr>{% endfor %}
+</tbody></table></div>

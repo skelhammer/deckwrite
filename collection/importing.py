@@ -352,6 +352,7 @@ Key = tuple  # (printing_id, condition, finish, language, location)
 SCOPE_FULL = "full"
 SCOPE_BINDERS = "binders"
 SCOPE_NEW = "new"  # only rows scanned after the last import: adds, never removes
+SCOPE_SYNC = "sync"  # only what changed in ManaBox since the last import (see manabox.py)
 
 
 def parse_added(value):
@@ -407,6 +408,8 @@ class Plan:
     lines: frozenset = frozenset()  # line numbers of the rows the plan uses
     targets: dict = field(default_factory=dict)  # binder in the file -> the existing Deck it replaces
     places: dict = field(default_factory=dict)  # binder in the file -> that deck's place in the collection
+    where: dict = field(default_factory=dict)  # binder in the file -> its place in the collection
+    whole: bool = True  # the file is the whole collection, not one binder
 
     @property
     def has_changes(self):
@@ -465,10 +468,15 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location="", targets
     targets = targets or {}
     places = {binder: target_place(deck, binder) for binder, deck in targets.items()}
     cutoff = scan_cutoff(batch.owner) if newest_scan(rows) else None
-    if scope == SCOPE_NEW and cutoff is None:
+    from . import manabox
+
+    state = manabox.get(batch.owner) if manabox.is_from_manabox(rows, batch.has_binders) else None
+    names = state.names if state else {}
+    whole = len({r.binder for r in rows}) > 1
+    if (scope == SCOPE_NEW and cutoff is None) or (scope == SCOPE_SYNC and state is None):
         scope = None
     scope = scope or (
-        SCOPE_NEW if cutoff else SCOPE_FULL if batch.has_binders and len({r.binder for r in rows}) > 1 else SCOPE_BINDERS
+        SCOPE_SYNC if state else SCOPE_NEW if cutoff else SCOPE_FULL if batch.has_binders and len({r.binder for r in rows}) > 1 else SCOPE_BINDERS
     )
 
     wanted = Counter()
@@ -491,13 +499,15 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location="", targets
         if not printing_id:
             unmatched.append(row)
             continue
-        where = places.get(row.binder) or row.binder or location
+        where = places.get(row.binder) or names.get(row.binder, row.binder) or location
         binders[where] += row.quantity
         lines.add(row.line)
         wanted[(printing_id, row.condition, row.finish, row.language, where)] += row.quantity
 
     existing_qs = OwnedCopy.objects.filter(owner=batch.owner)
-    if scope != SCOPE_FULL:
+    if scope == SCOPE_SYNC and not whole:
+        existing_qs = existing_qs.filter(location__in={places.get(r.binder) or names.get(r.binder, r.binder) for r in rows})
+    elif scope not in (SCOPE_FULL, SCOPE_SYNC):
         existing_qs = existing_qs.filter(location__in=list(binders) or [location])
     existing = {_key_of(c): c.quantity for c in existing_qs}
 
@@ -506,6 +516,16 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location="", targets
         replaced = set(places.values()) & set(binders)
         wanted = Counter({key: qty if key[4] in replaced else existing.get(key, 0) + qty for key, qty in wanted.items()})
         existing = {key: qty for key, qty in existing.items() if key in wanted or key[4] in replaced}
+    if scope == SCOPE_SYNC:
+        replaced = set(places.values())
+        in_file = {r.binder for r in rows}
+        before = Counter()
+        for key, qty in manabox.counts_of(state).items():
+            if whole or key[4] in in_file:
+                before[(*key[:4], names.get(key[4], key[4]))] += qty
+        kept = lambda counts: Counter({k: n for k, n in counts.items() if k[4] not in replaced})  # noqa: E731
+        merged = manabox.merge(kept(before), kept(existing), kept(wanted), whole)
+        wanted = merged + Counter({k: n for k, n in wanted.items() if k[4] in replaced})
     for key, qty in wanted.items():
         if key not in existing:
             added.append(PlanItem(key, key[0], 0, qty))
@@ -533,11 +553,13 @@ def build_plan(batch: ImportBatch, scope=None, fixups=None, location="", targets
         proxies=proxies,
         binders=dict(sorted(binders.items())),
         printings=printings,
-        cutoff=cutoff if scope == SCOPE_NEW else None,
+        cutoff=cutoff if scope in (SCOPE_NEW, SCOPE_SYNC) else None,
         older=older,
         lines=frozenset(lines),
         targets=targets,
         places=places,
+        where={r.binder: places.get(r.binder) or names.get(r.binder, r.binder) or location for r in rows},
+        whole=whole,
     )
 
 
@@ -668,13 +690,14 @@ def sync_deck_from_binder(owner, binder, cards, format_profile, keep_proxies=Fal
 @transaction.atomic
 def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None, location=""):
     """Write the plan. ``deck_binders`` maps binder name -> FormatProfile for binders that are decks."""
-    from . import history, wishlists
+    from . import history, manabox, wishlists
 
     owner = batch.owner
     wish_rows = [r for r in rows_from_json(batch.rows) if not r.owned]
-    if plan.scope == SCOPE_NEW:
+    if plan.scope in (SCOPE_NEW, SCOPE_SYNC):
         wish_rows = [r for r in wish_rows if (parse_added(r.added) or plan.cutoff) > plan.cutoff]
-    wishlists.import_rows(owner, wish_rows, replace=plan.scope != SCOPE_NEW)
+    wishlists.import_rows(owner, wish_rows, replace=plan.scope not in (SCOPE_NEW, SCOPE_SYNC))
+    changed_decks = _adjust_decks(owner, plan, remove) if plan.scope == SCOPE_SYNC else []
     to_write = [
         OwnedCopy(
             owner=owner,
@@ -703,7 +726,7 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None, locatio
                 q |= Q(printing_id=pid, condition=condition, finish=finish, language=language, location=location)
             removed += OwnedCopy.objects.filter(owner=owner).filter(q).delete()[0]
 
-    decks = []
+    decks = changed_decks
     for binder, profile in (deck_binders or {}).items():
         if binder in plan.targets:
             deck, place = plan.targets[binder], plan.places[binder]
@@ -716,15 +739,18 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None, locatio
                 deck.save(update_fields=["source_binder"])
             decks.append(sync_deck_from_binder(owner, place, cards, profile).name)
             continue
+        place = plan.where.get(binder, binder) or location
+        if plan.scope == SCOPE_SYNC and binder_ops.linked_deck(owner, place):
+            continue  # its changes are in already
         if plan.scope == SCOPE_NEW:
             # New scans go into the deck already made from the binder; a binder
             # with no deck yet becomes one from its (all new) cards.
             cards = deck_cards_from_rows(batch, binder, fixups, lines=plan.lines)
             if not cards:
                 continue
-            if binder_ops.linked_deck(owner, binder or location):
+            if binder_ops.linked_deck(owner, place):
                 deck = binder_ops.deck_adjust(
-                    owner, binder or location, {cid: real for cid, (real, _p, _pr) in cards.items() if real},
+                    owner, place, {cid: real for cid, (real, _p, _pr) in cards.items() if real},
                     {cid: pr for cid, (_r, _p, pr) in cards.items() if pr},
                 )
                 decks.append(deck.name)
@@ -732,7 +758,11 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None, locatio
         else:
             cards = deck_cards_from_rows(batch, binder, fixups)
         if cards:
-            decks.append(sync_deck_from_binder(owner, binder or location, cards, profile).name)
+            decks.append(sync_deck_from_binder(owner, place, cards, profile).name)
+
+    rows = rows_from_json(batch.rows)
+    if manabox.is_from_manabox(rows, batch.has_binders):
+        manabox.record(owner, rows, fixups, plan.where, whole=plan.whole or plan.scope == SCOPE_FULL)
 
     batch.status = ImportBatch.Status.APPLIED
     batch.applied_at = timezone.now()
@@ -750,6 +780,21 @@ def apply_plan(batch, plan, remove=True, deck_binders=None, fixups=None, locatio
     return batch.summary
 
 
+def _adjust_decks(owner, plan, remove):
+    """Put a sync's changes in the lists of the decks they're in. Call before the copies change."""
+    deltas, printings = defaultdict(Counter), defaultdict(dict)
+    for item in plan.added + plan.changed + (plan.removed if remove else []):
+        place = item.key[4]
+        if place in plan.places.values():
+            continue
+        card_id = str(plan.printings[item.printing_id].card_id)
+        deltas[place][card_id] += item.new_quantity - item.old_quantity
+        if item.new_quantity > item.old_quantity:
+            printings[place][card_id] = item.printing_id
+    decks = [binder_ops.deck_adjust(owner, place, cards, printings[place]) for place, cards in deltas.items()]
+    return [d.name for d in decks if d]
+
+
 def default_format():
     return FormatProfile.objects.filter(slug="commander").first() or FormatProfile.objects.first()
 
@@ -759,7 +804,7 @@ class BinderInfo:
     name: str
     cards: int
     deck: Deck | None
-    looks_like_deck: bool  # ManaBox binder type says "deck"
+    looks_like_deck: bool  # ManaBox binder type says "deck", and it's new
 
 
 def binder_summary(batch):
@@ -768,11 +813,16 @@ def binder_summary(batch):
     A file without binders is one unnamed binder, so a single deck's export can be a deck too."""
     if not batch.has_binders:
         return [BinderInfo("", sum(r.quantity for r in rows_from_json(batch.rows) if r.owned), None, False)]
+    from . import manabox
+
+    state = manabox.get(batch.owner) if manabox.is_from_manabox(rows_from_json(batch.rows), True) else None
+    names = state.names if state else {}
+    known = {key[4] for key in manabox.counts_of(state)} if state else set()
     counts, deck_type = defaultdict(int), set()
     for row in rows_from_json(batch.rows):
         if row.owned and row.binder:
             counts[row.binder] += row.quantity
-            if "deck" in row.binder_type:
+            if "deck" in row.binder_type and row.binder not in known:  # not one you've chosen about before
                 deck_type.add(row.binder)
-    decks = {d.source_binder: d for d in Deck.objects.filter(owner=batch.owner, source_binder__in=list(counts))}
-    return [BinderInfo(n, counts[n], decks.get(n), n in deck_type) for n in sorted(counts)]
+    decks = {d.source_binder: d for d in Deck.objects.filter(owner=batch.owner, source_binder__in=[names.get(n, n) for n in counts])}
+    return [BinderInfo(n, counts[n], decks.get(names.get(n, n)), n in deck_type) for n in sorted(counts)]

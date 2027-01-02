@@ -25,6 +25,7 @@ from cards.models import Card, CardTag, Combo, ComboCard, OracleTag
 from . import ai, combos, edhrec, history, ownership, rules, wants, wishlists
 from .mana import enters_tapped, mana_check, produces
 from .models import DeckSlot, WishItem
+from . import binders as binder_ops
 from .roles import BY_KEY, SHOWN, card_roles, is_land, role_tags
 
 DEFAULT_BUDGET = Decimal(50)
@@ -869,6 +870,11 @@ def _change_commander(deck, card):
 def apply(deck, pairs, commander=None, label="Before the upgrade plan"):
     """Make swaps in the deck: ``pairs`` is [(cut card id or None, add card id or None)], ``commander`` a card to
     lead it instead. The old list stays in History."""
+    with binder_ops.filing(deck):
+        return _apply(deck, pairs, commander, label)
+
+
+def _apply(deck, pairs, commander, label):
     history.snapshot(deck, label)
     if commander:
         _change_commander(deck, commander)

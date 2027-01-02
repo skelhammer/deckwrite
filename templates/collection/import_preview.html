@@ -4,14 +4,18 @@
 {% block content %}
 <h1>Preview: {{ batch.filename }}</h1>
 <p class="muted">{{ row_count }} row{{ row_count|pluralize }} read. Nothing is saved until you press <strong>Import</strong>.</p>
-{% if cutoff and plan.scope != scope_new %}<p class="notice warn">This file is treated as a full copy of your collection, so binders and cards you organized here will be changed back to match it. Choose “Only cards scanned since my last import” to keep your changes.</p>{% endif %}
+{% if can_sync and plan.scope != scope_sync or cutoff and not can_sync and plan.scope != scope_new %}<p class="notice warn">This file is treated as a full copy of your collection, so binders and cards you organized here will be changed back to match it. Choose “{% if can_sync %}Only what changed in ManaBox{% else %}Only cards scanned since my last import{% endif %}” to keep your changes.</p>{% endif %}
 
 <form method="post" id="preview">
   {% csrf_token %}
   <section class="box">
     <h2>What this file is</h2>
     <div class="stack">
-      {% if cutoff %}
+      {% if can_sync %}
+      <label class="check"><input type="radio" name="scope" value="{{ scope_sync }}" {% if plan.scope == scope_sync %}checked{% endif %}>
+        <span><strong>Only what changed in ManaBox</strong> since your last import: new scans, and cards you moved or took out there. Swaps and moves you made here stay.</span>
+      </label>
+      {% elif cutoff %}
       <label class="check"><input type="radio" name="scope" value="{{ scope_new }}" {% if plan.scope == scope_new %}checked{% endif %}>
         <span><strong>Only cards scanned since my last import</strong> ({{ cutoff|date:"M j, g:i A" }}): they're added; nothing you organized here is moved, lowered or removed{% if plan.scope == scope_new and plan.older %} · {{ plan.older }} older row{{ plan.older|pluralize }} skipped{% endif %}</span>
       </label>
@@ -99,9 +103,9 @@
   {% endif %}
   {% if removed %}
   <details class="changes" open>
-    <summary><strong>Removed ({{ plan.removed|length }})</strong>: not in this file</summary>
+    <summary><strong>{% if plan.scope == scope_sync %}Taken out or moved in ManaBox ({{ plan.removed|length }}){% else %}Removed ({{ plan.removed|length }})</strong>: not in this file{% endif %}{% if plan.scope == scope_sync %}</strong>{% endif %}</summary>
     {% include "collection/_plan_rows.html" with items=removed show_old=True %}
-    <label class="check"><input type="checkbox" name="remove" value="1" {% if choices.remove %}checked{% endif %}> Remove these from my collection</label>
+    <label class="check"><input type="checkbox" name="remove" value="1" {% if choices.remove %}checked{% endif %}> {% if plan.scope == scope_sync %}Take these out of their binders here too{% else %}Remove these from my collection{% endif %}</label>
   </details>
   {% else %}
   <input type="hidden" name="remove" value="1">

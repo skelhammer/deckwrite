@@ -90,6 +90,7 @@ flowchart LR
 | `Precon`, `PreconCard` | name, set_code, kind, released_at, card_count, cover; card, printing, board, quantity, finish | Every precon deck ever sold, from MTGJSON. Reference data like cards, replaced on each load. |
 | `DeckSlot` | deck, card, board (commander/main/sideboard), quantity, preferred_printing, is_proxy, house_rule, finish (nonfoil/foil/etched), tags | References the card, not a copy, so any owned printing can fill it. |
 | `ImportBatch` | owner, filename, status, has_binders, rows (JSON), summary | A parsed, matched upload waiting for confirmation; the preview is recomputed from it. |
+| `ManaBoxState` | owner, cards (JSON), names (JSON) | What ManaBox had when it and the app last met. |
 | `ImportAlias` | owner, name, set_code, collector_number, printing | A hand-picked match for a row the importer couldn't match, reused on the next import. |
 
 ### Ownership rules
@@ -103,7 +104,7 @@ flowchart LR
 
 ## Importing
 
-The collection comes from a [ManaBox](https://manabox.app/guides/collection/import-export/) CSV export; ManaBox is only the scanner and this app owns the data.
+The collection comes from a [ManaBox](https://manabox.app/guides/collection/import-export/) CSV export; ManaBox is the scanner and this app is where decks are worked on; the two are kept in step (see ManaBox sync).
 
 | Importer | Input | Behavior |
 | --- | --- | --- |
@@ -246,7 +247,8 @@ Other screens:
 - **Search results:** each card shows its cheapest price and how many you own.
 - **Deck page:** a sample hand on the Test tab: draw 7, mulligan, or draw a card.
 - **Organizing:** this app is where the collection is organized; ManaBox is the scanner. Make, rename (renaming onto another binder merges them) and delete binders; tick cards and move them to another binder or remove them; change counts with +/−; change a copy's version, foil, condition, language or binder; add a card to a binder by name with picture suggestions. Edits apply in place without reloading the page. A binder that a deck was made from is that deck's box: cards added to it or moved in join the deck, cards moved out or removed leave it (collection/binders.py).
-- **Imports after the first:** ManaBox exports date every scan ("Added"). After an import, the next one defaults to *only cards scanned since*, which adds them (and adds new scans in a deck's binder to that deck) without moving, lowering or removing anything organized here. Treating the file as the whole collection is still a choice, with a warning.
+- **ManaBox sync, both ways** (`collection/manabox.py`): `ManaBoxState` keeps what ManaBox had at the last import, per binder, and the binders called something else here. The next ManaBox file is merged three ways (what it had, what's here, what it has now), so only what changed in ManaBox comes in, whatever its dates say: new scans, moves and removals. Swaps and moves made here stay; a card changed in both is counted once, going by ManaBox. A file of one binder only speaks for that binder. Treating the file as the whole collection is still a choice, with a warning. The other way, `collection:to_manabox` lists the binders that changed here with a CSV of the cards to add to each (ManaBox's import adds to one binder the player picks) and the cards to take out by hand.
+- **Cards follow the deck list:** in a deck with a place of its own, a card added to the list comes out of a binder into the deck, never out of another deck, and a card taken out goes to the biggest binder (`binders.filing`, around swaps, plans, the editor, pasting over a deck and History).
 - **Deck editing:** phone-first rows with +/−, board, proxy and remove, plus the same add-a-card box.
 - **Binder to deck:** bulk scan a deck into its own ManaBox binder, import, then "Make a deck from this binder" on that binder's collection page (or tick the binder at import). The deck uses the scanned versions, shows foils, and gets its commander picked automatically when only one card can be it (otherwise you tap one). "Update from binder" re-matches the deck after you change the binder.
 - **Phones:** the main tabs sit in a bar at the bottom of the screen.

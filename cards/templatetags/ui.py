@@ -64,7 +64,7 @@ TABS = {"collection:wishlists": ("collection:list", "Wish lists"), "decks:explor
 ABOVE = {
     "cards:detail": (CARDS, ".card.name"), "cards:sets": (CARDS, "Sets"), "cards:set": ("cards:sets", ".set.name"),
     "cards:banned": (CARDS, "Ban list"), "cards:glossary": (CARDS, "Glossary"),
-    "collection:copy_edit": ("collection:list", ".card.name"), "collection:import_preview": ("collection:import", "Preview"),
+    "collection:copy_edit": ("collection:list", ".card.name"), "collection:import_preview": ("collection:import", "Preview"), "collection:to_manabox": ("collection:import", "Update ManaBox"),
     "collection:reset": ("cards:settings", "Delete my collection"), "collection:wishlist": ("collection:wishlists", ".wl.name"),
     "blocks": ("cards:settings", "Building blocks"),
     DECK: (DECKS, ".deck.name"), "decks:new": (DECKS, "New deck"), "decks:build": (DECKS, "New deck"), "decks:paste": (DECKS, "Paste a list"), "decks:precon": ("decks:explore", ".precon.name"),

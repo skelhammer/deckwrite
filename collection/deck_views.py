@@ -1,5 +1,6 @@
 """Deck screens: list, create, view (phone-friendly), build (laptop), paste a decklist."""
 
+from contextlib import nullcontext
 import re
 from collections import OrderedDict
 
@@ -575,6 +576,7 @@ def set_cover(request, pk, slot_pk):
 
 
 @require_POST
+@binder_ops.files_cards
 def slots_bulk(request, pk):
     """Select mode: move, tag or remove several deck cards at once."""
     deck = _get_deck(request, pk)
@@ -764,6 +766,7 @@ def slot_version(request, pk, slot_pk):
 
 
 @require_POST
+@binder_ops.files_cards
 def slot_add(request, pk):
     deck = _get_deck(request, pk)
     history.before_change(deck)
@@ -793,6 +796,7 @@ def slot_add(request, pk):
 
 
 @require_POST
+@binder_ops.files_cards
 def slot_step(request, pk, slot_pk):
     """One more or one fewer copy of a deck card; at zero it leaves the deck."""
     deck = _get_deck(request, pk)
@@ -809,6 +813,7 @@ def slot_step(request, pk, slot_pk):
 
 
 @require_POST
+@binder_ops.files_cards
 def slot_update(request, pk, slot_pk):
     deck = _get_deck(request, pk)
     history.before_change(deck)
@@ -828,6 +833,7 @@ def slot_update(request, pk, slot_pk):
 
 
 @require_POST
+@binder_ops.files_cards
 def slot_remove(request, pk, slot_pk):
     deck = _get_deck(request, pk)
     history.before_change(deck)
@@ -848,7 +854,9 @@ def deck_paste(request):
         if not lines:
             form.add_error("text", "No cards found in that text.")
         elif request.POST.get("action") == "save":
-            deck = _save_pasted(request.user, form.cleaned_data, lines)
+            replaced = form.cleaned_data.get("deck") if form.cleaned_data["mode"] != PasteDeckForm.MODE_NEW else None
+            with binder_ops.filing(replaced) if replaced else nullcontext():
+                deck = _save_pasted(request.user, form.cleaned_data, lines)
             skipped = sum(1 for i in lines if not i.card_id)
             messages.success(request, f"Saved {deck.name}." + (f" {skipped} unknown lines were skipped." if skipped else ""))
             return redirect("decks:view", pk=deck.pk)
@@ -1000,6 +1008,7 @@ def version_save(request, pk):
 
 
 @require_POST
+@binder_ops.files_cards
 def version_restore(request, pk, version_pk):
     deck = _get_deck(request, pk)
     version = get_object_or_404(deck.versions, pk=version_pk)

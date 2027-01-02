@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import ai_views, arena_views, export, value_views, views, wish_views
+from . import ai_views, arena_views, export, manabox_views, value_views, views, wish_views
 
 app_name = "collection"
 
@@ -18,6 +18,9 @@ urlpatterns = [
     path("import/", views.import_upload, name="import"),
     path("import/<int:pk>/", views.import_preview, name="import_preview"),
     path("import/<int:pk>/cancel/", views.import_cancel, name="import_cancel"),
+    path("import/manabox/", manabox_views.to_manabox, name="to_manabox"),
+    path("import/manabox/file.csv", manabox_views.to_manabox_file, name="to_manabox_file"),
+    path("import/manabox/done/", manabox_views.to_manabox_done, name="to_manabox_done"),
     path("reset/", views.collection_reset, name="reset"),
     path("warnings/", views.ownership_warnings, name="warnings"),
     path("export.csv", export.export_collection, name="export"),

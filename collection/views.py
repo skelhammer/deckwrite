@@ -16,11 +16,11 @@ from cards import backups
 from cards.models import Card, Printing
 
 from . import binders as binder_ops
-from . import decklist, importing, values
+from . import decklist, importing, manabox, values
 from .filters import SORTS, CollectionForm
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
 from .params import MAX_COPIES, as_int, as_uuid, local_next
-from .models import Deck, Finish, FormatProfile, ImportBatch, OwnedCopy
+from .models import Deck, Finish, FormatProfile, ImportBatch, ManaBoxState, OwnedCopy
 
 PAGE_SIZE = 100
 PREVIEW_LIMIT = 300
@@ -383,7 +383,8 @@ def import_upload(request):
             )
             return redirect("collection:import_preview", pk=batch.pk)
     recent = ImportBatch.objects.filter(owner=request.user).defer("rows")[:5]
-    return render(request, "collection/import_upload.html", {"form": form, "recent": recent})
+    state = manabox.get(request.user)
+    return render(request, "collection/import_upload.html", {"form": form, "recent": recent, "to_manabox": manabox.outgoing(state) if state else None})
 
 
 def _preview_choices(request, batch, binders):
@@ -438,9 +439,11 @@ def import_preview(request, pk):
                 for b in binders
                 if b.deck or b.looks_like_deck
             },
-            "targets": importing.remembered_targets(batch),
+            "targets": {},
             "fixups": {},
         }
+        if importing.build_plan(batch).scope != importing.SCOPE_SYNC:  # a sync knows each binder's place, and keeps your changes
+            choices["targets"] = importing.remembered_targets(batch)
         for name, deck in choices["targets"].items():
             choices["deck_binders"][name] = deck.format
     plan = importing.build_plan(
@@ -500,6 +503,8 @@ def import_preview(request, pk):
             "scope_full": importing.SCOPE_FULL,
             "scope_binders": importing.SCOPE_BINDERS,
             "scope_new": importing.SCOPE_NEW,
+            "scope_sync": importing.SCOPE_SYNC,
+            "can_sync": plan.scope == importing.SCOPE_SYNC or importing.build_plan(batch).scope == importing.SCOPE_SYNC,
             "cutoff": importing.scan_cutoff(request.user) if importing.newest_scan(importing.rows_from_json(batch.rows)) else None,
         },
     )
@@ -538,6 +543,7 @@ def collection_reset(request):
             OwnedCopy.objects.filter(owner=owner).delete()
             # Without this the next import would skip everything scanned before the last one.
             ImportBatch.objects.filter(owner=owner).delete()
+            ManaBoxState.objects.filter(owner=owner).delete()
             if request.POST.get("decks"):
                 Deck.objects.filter(owner=owner).delete()
                 done.append(f"{counts['decks']} decks")

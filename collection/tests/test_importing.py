@@ -126,9 +126,8 @@ class PlanAndApplyTests(ImportTestBase):
             ("Test Rock", "tst", "NM", "foil", "Rares"): 1,
         })
         plan = importing.build_plan(self.batch(data))
-        self.assertEqual(plan.scope, importing.SCOPE_NEW)  # after a first import, only new scans count
+        self.assertEqual(plan.scope, importing.SCOPE_SYNC)  # after a first import, only changes count
         self.assertFalse(plan.has_changes)
-        self.assertEqual(plan.older, 3)  # every row of the file was imported before
         plan = importing.build_plan(self.batch(data), scope=importing.SCOPE_FULL)
         self.assertFalse(plan.has_changes)
         self.assertEqual(plan.unchanged, 2)

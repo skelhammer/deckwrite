@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Update ManaBox{% endblock %}
+{% block content %}
+{% head "Update ManaBox" %}{% endhead %}
+{% if not state %}
+{% blank "Import from ManaBox first" note="Once this app knows what ManaBox has, this page lists what changed here." %}<a class="btn primary" href="{% url 'collection:import' %}">{% icon "import" %}Import from ManaBox</a>{% endblank %}
+{% elif not changes %}
+{% blank "ManaBox is up to date" note="Swap or move cards here and the binders to update show up on this page." %}<a class="btn" href="{% url 'collection:list' %}">Your collection</a>{% endblank %}
+{% else %}
+<p class="muted">These binders changed here since ManaBox last matched. Do them one at a time, and tick each one off when it's done.</p>
+{% for c in changes %}
+<section class="box mbsync">
+  <div class="mbhead">
+    <div><h2>{{ c.name }}</h2>
+      <p class="note">{% if c.new %}Not in ManaBox yet: make a binder with this name there first.{% elif c.deck and c.deck != c.name %}Your {{ c.deck }} deck.{% elif c.deck %}Your deck.{% endif %}</p></div>
+    <form method="post" action="{% url 'collection:to_manabox_done' %}">{% csrf_token %}<input type="hidden" name="binder" value="{{ c.name }}">
+      <button class="btn" type="submit" title="Only once ManaBox really has these changes">{% icon "check" %}Done in ManaBox</button></form>
+  </div>
+  {% if c.take_rows %}
+  <h3>Take out {{ c.take_count }} by hand</h3>
+  {% include "collection/_manabox_rows.html" with rows=c.take_rows %}
+  {% endif %}
+  {% if c.add_rows %}
+  <div class="mbstep"><h3>Add {{ c.add_count }} with a file</h3>
+    <a class="btn primary" href="{% url 'collection:to_manabox_file' %}?binder={{ c.name|urlencode }}">{% icon "export" %}Download file</a></div>
+  <p class="note">Import it once in ManaBox and pick “{{ c.name }}” as the binder.</p>
+  <details class="changes"><summary>See the {{ c.add_count }} card{{ c.add_count|pluralize }}</summary>{% include "collection/_manabox_rows.html" with rows=c.add_rows %}</details>
+  {% endif %}
+  {% if c.take_rows and not c.new %}
+  <details class="changes"><summary>Too many to do by hand? Start this binder over</summary>
+    <p class="note">Back up ManaBox first. Delete “{{ c.name }}” there, which deletes its cards too, make a binder with the same name, and import this file of everything it should hold.</p>
+    <a class="btn" href="{% url 'collection:to_manabox_file' %}?all=1&amp;binder={{ c.name|urlencode }}">{% icon "export" %}Download the whole binder</a>
+  </details>
+  {% endif %}
+</section>
+{% endfor %}
+{% endif %}
+{% endblock %}

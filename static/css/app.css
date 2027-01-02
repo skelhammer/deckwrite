@@ -2156,3 +2156,14 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .mcost { display: inline-flex; gap: 2px; align-items: center; margin-left: 7px; vertical-align: middle; white-space: nowrap; } :is(.cost, .rcost, .dc-cost, .swapcard small, .swapnew) .mcost { margin-left: 0; } .sopt b .mcost { margin-left: 8px; } .sopt i:is(.pp, .pp *) { width: 16px; height: 16px; border-radius: 50%; }
 .dc-cost .si { margin: 0 0 0 8px; } .deck-mode-list .dc-cost { display: flex; align-items: center; } .deck-mode-list .dc-cost .si { order: -1; margin: 0 8px 0 0; } .deck-mode-grid .dc-sub { gap: 0; }
 .vtset { display: block; margin-top: 5px; text-align: center; font-size: var(--f-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Update ManaBox */
+.mbsync { margin-bottom: 1rem; max-width: none; }
+.mbhead, .mbstep { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
+.mbhead h2, .mbhead .note, .mbstep h3 { margin: 0; }
+.mbhead h2 { font-size: 1.15rem; }
+.mbsync > h3 { margin: 1rem 0 .5rem; }
+.mbsync td:nth-child(3) { white-space: nowrap; }
+.mbstep { margin-top: 1rem; }
+.mbn { width: 3rem; white-space: nowrap; }
+.mbsync details.changes { margin-top: .75rem; }

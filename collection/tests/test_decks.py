@@ -498,8 +498,7 @@ class NewScanImportTests(DeckTestBase):
             manabox_row("Deckbox", "Test Bolt", binder_type="deck", qty=2, added="2026-03-05T09:00:00Z"),
         )
         plan = importing.build_plan(batch)
-        self.assertEqual(plan.scope, importing.SCOPE_NEW)
-        self.assertEqual(plan.older, 2)
+        self.assertEqual(plan.scope, importing.SCOPE_SYNC)
         self.assertFalse(plan.removed)
         importing.apply_plan(batch, plan, deck_binders={"Deckbox": self.commander})
         self.assertTrue(OwnedCopy.objects.filter(location="Moved here", printing__card=self.rock).exists())  # edit kept

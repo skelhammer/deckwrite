@@ -375,3 +375,15 @@ class SavedSearch(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class ManaBoxState(models.Model):
+    """What ManaBox had when it and this app last met (see collection.manabox)."""
+
+    owner = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="manabox")
+    cards = models.JSONField(default=list)  # [[printing id, condition, finish, language, binder in ManaBox, copies]]
+    names = models.JSONField(default=dict, blank=True)  # {binder in ManaBox: its place here}, where they differ
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"ManaBox of {self.owner}"
