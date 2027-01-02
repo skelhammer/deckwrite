@@ -4,7 +4,7 @@ from django.conf import settings
 from django.contrib.postgres.fields import ArrayField
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
-from django.db.models import Q
+from django.db.models import Q, Value
 
 
 class FormatProfile(models.Model):
@@ -96,6 +96,8 @@ class Deck(models.Model):
     # The themes chosen for the deck, with commas between them (empty: guessed from its cards), and a commander the planner tries out.
     plan_theme = models.CharField(max_length=200, blank=True)
     plan_commander = models.ForeignKey("cards.Card", null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    # The Plan page's other choices: colors, want, avoid, most_swaps, top_cost. Only those that are set.
+    plan_options = models.JSONField(default=dict, blank=True, db_default=Value({}, models.JSONField()))
     notes = models.TextField(blank=True)
     # The ManaBox binder this deck is imported from, if any. Re-importing that
     # binder updates the deck's cards.

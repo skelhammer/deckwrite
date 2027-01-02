@@ -11,7 +11,7 @@ from django.views.decorators.http import require_POST
 
 from cards.models import Card, Combo
 
-from . import combos, ownership, planner, themes, wishlists
+from . import combos, ownership, planner, themes, wants, wishlists
 from .deck_views import _get_deck, annotate_slot, deck_check, deck_identity, deck_reasons, find_query
 from .forms import ThemeForm
 from .grade import grade
@@ -26,7 +26,19 @@ from .upgrades import better_options
 NEAR_LIMIT = 60
 
 
+def _tags(placeholder):
+    return forms.CharField(required=False, max_length=300, widget=forms.TextInput(attrs={
+        "list": "tag-names", "placeholder": placeholder, "autocomplete": "off", "data-tokens": wants.MOST}))
+
+
 class PlanForm(ThemeForm):
+    OPTIONS = ("colors", "want", "avoid", "most_swaps", "top_cost")  # kept in Deck.plan_options
+
+    colors = forms.MultipleChoiceField(required=False, choices=[(k, v.capitalize()) for k, v in planner.COLOR_NAMES.items()])
+    want = _tags("e.g. tokens, lifegain")
+    avoid = _tags("e.g. tutors, extra turns")
+    most_swaps = forms.IntegerField(required=False, min_value=1, max_value=99, label="Most swaps", widget=forms.NumberInput(attrs={"placeholder": "any"}))
+    top_cost = forms.IntegerField(required=False, min_value=0, max_value=20, label="Highest mana value", widget=forms.NumberInput(attrs={"placeholder": "any"}))
     commander = forms.CharField(required=False, max_length=200, widget=forms.TextInput(attrs={"list": "commander-names", "placeholder": "the deck's own", "autocomplete": "off"}))
 
     class Meta:
@@ -42,6 +54,21 @@ class PlanForm(ThemeForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         self.fields["commander"].initial = self.instance.plan_commander.name if self.instance.plan_commander else ""
+        for name in self.OPTIONS:
+            value = self.instance.plan_options.get(name)
+            self.fields[name].initial = ", ".join(value) if value and name in ("want", "avoid") else value
+
+    def _clean_tags(self, name):
+        found, unknown = wants.find_all(self.cleaned_data[name])
+        if unknown:
+            raise forms.ValidationError(f"No tag called “{unknown[0]}”. Pick one from the list.")
+        return found[:wants.MOST]
+
+    def clean_want(self):
+        return self._clean_tags("want")
+
+    def clean_avoid(self):
+        return self._clean_tags("avoid")
 
     def clean_commander(self):
         name = self.cleaned_data["commander"].strip()
@@ -59,6 +86,7 @@ class PlanForm(ThemeForm):
 
     def save(self, commit=True):
         self.instance.plan_commander = self.cleaned_data["commander"]
+        self.instance.plan_options = {k: self.cleaned_data[k] for k in self.OPTIONS if self.cleaned_data[k] not in (None, "", [])}
         return super().save(commit)
 
     def clean(self):
@@ -156,22 +184,31 @@ def deck_plan(request, pk):
     if not (deck.format.has_commander and deck.commanders()):
         return render(request, "decks/plan.html", {"deck": deck, "no_commander": True})
     if request.method == "POST":
+        if "reset" in request.POST:
+            deck.plan_options, deck.plan_commander = {}, None
+            deck.save(update_fields=["plan_options", "plan_commander"])
+            return redirect("decks:plan", pk=deck.pk)
         form = PlanForm(request.POST, instance=deck)
         if form.is_valid():
             form.save()
         else:
-            messages.error(request, " ".join(e if f in ("theme", "commander") else "Budget and price must be 0 or more, up to 999999.99."
+            messages.error(request, " ".join(e if f in ("theme", "commander", "want", "avoid", "colors") else
+                                             f"{form.fields[f].label}: {e}" if f in ("most_swaps", "top_cost") else "Budget and price must be 0 or more, up to 999999.99."
                                              for f, errors in form.errors.items() for e in errors))
         return redirect("decks:plan", pk=deck.pk)
     popular = request.GET.get("style") == "popular"
     plan = planner.Planner(deck, deck.upgrade_budget, deck.per_card_cap, own_theme=not popular,
-                           chosen=themes.find_all(deck.plan_theme)[0], commander=deck.plan_commander).run()
+                           chosen=themes.find_all(deck.plan_theme)[0], commander=deck.plan_commander, tune=deck.plan_options).run()
+    colors = deck.plan_options.get("colors", [])
     before, after = _summary(deck, plan.real_slots), _summary(deck, plan.slots_after(), plan.identity)
     gaps = find_gaps(deck, before["checks"], before["mana"])
-    ideas = planner.commander_ideas(deck, plan.chosen, [s.card for s in plan.real_slots if s.board == "main" and not is_land(s.card)]) if plan.chosen else []
+    ideas = planner.commander_ideas(deck, plan.chosen, [s.card for s in plan.real_slots if s.board == "main" and not is_land(s.card)], colors) if plan.chosen or colors else []
     return render(request, "decks/plan.html", _plan_context(deck, plan, before, after, gaps) | {
         "deck": deck, "plan": plan, "buy": True, "popular_style": popular, "form": PlanForm(instance=deck), "ideas": ideas,
         "theme_ideas": themes.for_commander([c.name for c in plan.commanders])[:12], "theme_names": themes.all_names(),
+        "tag_names": wants.all_names(), "tag_chips": wants.CHIPS, "picked_colors": [planner.COLOR_NAMES[x] for x in colors],
+        # Colors the commander can't play: another one has to lead.
+        "outside": [planner.COLOR_NAMES[x] for x in colors if x not in plan.identity],
     })
 
 

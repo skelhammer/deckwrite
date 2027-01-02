@@ -2044,6 +2044,7 @@ button.chip { border: 0; cursor: pointer; }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 @media (hover: hover) {
   .witem, .cmdideas li, .swap, .combo { transition: box-shadow var(--t); }
   .witem img, .cmdideas img, .swapcard img, .combocards img { transition: transform .2s var(--ease); }
@@ -2133,3 +2134,11 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .upmore { margin-top: 16px; } .upmore > :not(summary) { margin-top: 12px; }
 .planbar b { color: var(--gc); } .planacts .wishbtn { min-width: 0; }
 .subnav a { display: inline-flex; align-items: center; gap: 7px; } .subnav .ic { width: 16px; height: 16px; margin: 0; }
+/* ---- plan: everything to choose ---- */
+.plantune { display: grid; gap: 16px; } .plantune > *, .plantune .planthemes { margin: 0; min-width: 0; }
+.tunerow { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px 16px; align-items: end; } .tunerow label { margin: 0; min-width: 0; }
+.plantune .tunerow :is(input:not([type=checkbox], [type=hidden]), select) { width: 100%; } .plantune .tunerow .tagbox input { width: 110px; }
+.tunerow.lead { grid-template-columns: max-content minmax(0, 420px); gap: 12px 28px; } .tunerow.tags { grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+.tunerow .colors { margin: 0; padding: 0; border: 0; } .tunerow .colors legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: var(--f-sm); }
+.tunego { display: flex; gap: 10px; } .planbox > .planthemes, .planbox > .seg { margin-top: 16px; }
+@media (max-width: 760px) { .tunerow { grid-template-columns: 1fr 1fr; } .tunerow.lead, .tunerow.tags { grid-template-columns: minmax(0, 1fr); } }

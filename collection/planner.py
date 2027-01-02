@@ -22,7 +22,7 @@ from django.db.models import Count, Q, prefetch_related_objects
 
 from cards.models import Card, CardTag, Combo, ComboCard, OracleTag
 
-from . import ai, combos, edhrec, history, ownership, rules, wishlists
+from . import ai, combos, edhrec, history, ownership, rules, wants, wishlists
 from .mana import enters_tapped, mana_check, produces
 from .models import DeckSlot, WishItem
 from .roles import BY_KEY, SHOWN, card_roles, is_land, role_tags
@@ -34,6 +34,8 @@ OFF_THEME_COST = 40  # points lost by a card nothing ties to the chosen theme
 STAPLE, STAPLE_RANK = 20, 1000  # points for the most played cards of the format, down to none at this rank
 KNOWN_RANK = 3000  # a card played less than this pays the whole OFF_THEME_COST; a staple hardly any
 OBSCURE_RANK, OBSCURE = 15000, 0.3  # what its theme counts for, for a card this little played that the theme's decks don't run
+WANTED = 30  # points for a card with a tag the player asked for more of, twice at most
+LEAVING = 30  # points lost by a card in a color the player is moving away from
 ANY_TUTOR = 25  # points for finding any card: good in every deck, whatever its theme
 TYPICAL = 10  # a card is typical of a theme when its decks play it this much more than others do
 SHARED = 15  # points for each further chosen theme a card is typical of
@@ -48,6 +50,7 @@ LAND_TRIES = 3  # plans made to settle on a land count
 LAND_BUDGET = Decimal("0.35")  # at most this much of the budget goes to lands
 THEME_CARDS, THEME_LIFT = 5, 6  # a theme: a tag on at least 5 cards, 6 times as common as usual
 TRIBE_CARDS = 8
+COLOR_LEGENDS = 60  # legends looked at for commanders in chosen colors
 THEME_MAX = 30
 PER_THEME = 60  # popular cards looked at for each theme
 # Tags about how a card is worded or templated, not what a deck does.
@@ -55,6 +58,7 @@ NOT_THEMES = {"alliteration", "namesake-spell", "single-english-word-name", "fre
 PER_JOB = 40  # popular cards looked at for each job that is short
 WILDCARD_COST = {"common": 1, "uncommon": 2, "rare": 6, "mythic": 9}
 GROUPS = ("same", "land", "more", "fewer", "add", "cut")  # upgrades, better lands, more or fewer lands, open slots, too many cards
+COLOR_NAMES = {"W": "white", "U": "blue", "B": "black", "R": "red", "G": "green"}
 BASICS = {"W": "Plains", "U": "Island", "B": "Swamp", "R": "Mountain", "G": "Forest"}
 
 
@@ -134,7 +138,7 @@ def deck_themes(cards):
 
 
 class Planner:
-    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None, slots=None, owned_only=False):
+    def __init__(self, deck, budget=None, cap=None, own_theme=True, chosen=(), commander=None, slots=None, owned_only=False, tune=None):
         self.deck, self.own_theme, self.chosen, self.owned_only = deck, own_theme, list(chosen), owned_only
         self.budget = DEFAULT_BUDGET if budget is None else Decimal(budget)
         self.cap = cap
@@ -152,6 +156,12 @@ class Planner:
                           and not (s.board == DeckSlot.Board.MAIN and s.card_id == commander.pk)]
             self.slots.append(DeckSlot(deck=deck, card=commander, board=DeckSlot.Board.COMMANDER, quantity=1))
         self.identity = sorted(set().union(*(c.color_identity for c in self.commanders)))
+        # The Plan page's choices: colors to stay in, tags to favor or leave out, and limits on swaps and mana value.
+        tune = tune or {}
+        self.colors = sorted(set(tune.get("colors") or self.identity) & set(self.identity)) or self.identity
+        self.wanted = wants.tag_ids(tune.get("want", ()))
+        self.avoid = set().union(*wants.tag_ids(tune.get("avoid", ())).values())
+        self.most_swaps, self.top_cost = tune.get("most_swaps"), tune.get("top_cost")
         played = [s for s in self.slots if s.board != DeckSlot.Board.SIDEBOARD]
         # Cards the deck can't play (outside a new commander's colors, banned) go first; the rest is judged without them.
         self.must = [s.card for s in played for _ in range(s.quantity)
@@ -242,6 +252,9 @@ class Planner:
                 cards = pool.filter(pk__in=CardTag.objects.filter(tag=theme.tag).values("card"))
             for c in cards[:PER_THEME]:
                 options.setdefault(c.pk, c)
+        for tags in self.wanted.values():
+            for c in pool.filter(pk__in=CardTag.objects.filter(tag__in=tags).values("card"))[:PER_THEME]:
+                options.setdefault(c.pk, c)
         if not self.rows:
             for c in pool[:400]:
                 options.setdefault(c.pk, c)
@@ -258,6 +271,13 @@ class Planner:
         skip = set(self.deck.plan_skip)
         options = {pk: c for pk, c in options.items()
                    if pk not in in_deck and str(pk) not in skip and not c.is_basic_land and self._legal(c)}
+        if set(self.colors) != set(self.identity):
+            options = {pk: c for pk, c in options.items() if set(c.color_identity) <= set(self.colors)}
+        if self.top_cost is not None:
+            options = {pk: c for pk, c in options.items() if c.mana_value <= self.top_cost}
+        if self.avoid:
+            unwanted = set(CardTag.objects.filter(card__in=list(options), tag__in=self.avoid).values_list("card_id", flat=True))
+            options = {pk: c for pk, c in options.items() if pk not in unwanted}
         self.roles.update(card_roles(options.values()))
         if self.key == "commander" and self.bracket <= settings.COMMANDER_BRACKET_NO_MASS_LAND_DENIAL:
             options = {pk: c for pk, c in options.items() if "land-denial" not in self.roles.get(pk, ())}
@@ -319,7 +339,12 @@ class Planner:
             tags = [t.tag for t in self.themes if t.tag]
             for card_id, tag in CardTag.objects.filter(card__in=[c.pk for c in cards], tag__in=tags).values_list("card_id", "tag_id"):
                 mine[card_id].add(tag)
+        asked = defaultdict(list)
+        for name, tags in self.wanted.items():
+            for pk in CardTag.objects.filter(card__in=[c.pk for c in cards], tag__in=tags).values_list("card_id", flat=True).distinct():
+                asked[pk].append(name)
         for c in cards:
+            self.asked[c.pk] = asked[c.pk]
             row = (self.rows or {}).get(_front(c))
             rank = c.edhrec_rank or 99999
             weight = row.get("weight", 1) if row else 0
@@ -338,6 +363,7 @@ class Planner:
             general = max(0, 15 - rank / 500) + STAPLE * max(0, 1 - rank / STAPLE_RANK) + ANY_TUTOR * ("any-tutor" in self.roles.get(c.pk, ()))
             self.fit[c.pk] = (share + max(0, synergy) * 0.5 + general + theme + SHARED * both
                               - 1.5 * max(0, float(c.mana_value) - 4))
+            self.fit[c.pk] += WANTED * min(2, len(asked[c.pk])) - LEAVING * bool(set(c.color_identity) - set(self.colors))
             # For a creature type only the type itself counts, not a side theme such as lifegain.
             tribal = {t.name for t in self.chosen if t.tribe}
             on_theme = any(t.tribe or t.of not in tribal for t in themes)
@@ -436,6 +462,8 @@ class Planner:
                 why.append(f"{BY_KEY[job].label.lower()} is short: {self.count[job]} of {self.targets[job][0]}")
         if self.theme.get(card.pk):
             why.append(f"fits the deck's theme ({', '.join(self.theme[card.pk][:2])})")
+        if self.asked.get(card.pk):
+            why.append(f"you asked for more: {', '.join(self.asked[card.pk][:2]).lower()}")
         if "any-tutor" in jobs:
             why.append("finds any card in the deck")
         if not land and card.edhrec_rank and card.edhrec_rank <= STAPLE_RANK // 2:
@@ -448,6 +476,8 @@ class Planner:
         why, row = [], self.row.get(card.pk)
         if is_land(card):
             return [f"lands: {self.lands}, more than the {self.land_target} it needs"]
+        if leaving := [COLOR_NAMES[c] for c in card.color_identity if c not in self.colors]:
+            why.append(f"{' and '.join(leaving)}, which you're moving away from")
         if row and row["share"]:
             why.append(f"in {row['share']}% of {row.get('source', 'decks with this commander')}")
         elif self.rows:
@@ -474,9 +504,11 @@ class Planner:
         allowance = self.left - self.budget * LAND_BUDGET
 
         def weakest():
-            return min((c for c in self.identity if c in BASICS), key=lambda c: have.get(c, 0) / (need.get(c) or 1), default=None)
+            return min((c for c in self.colors if c in BASICS), key=lambda c: have.get(c, 0) / (need.get(c) or 1), default=None)
 
-        for _ in range(max(0, short) if short > 1 or open_slots else 0):
+        # With a limit on the swaps, lands get at most half of them.
+        most = short if self.most_swaps is None else min(short, open_slots + (self.most_swaps + 1) // 2)
+        for _ in range(max(0, most) if short > 1 or open_slots else 0):
             best, value = None, 30
             for c in self.options.values():
                 if is_land(c) and self.left - self.price[c.pk] >= allowance and self.price[c.pk] <= self.left:
@@ -494,7 +526,7 @@ class Planner:
             self.lands += 1
             for c in produces(add, self.identity):
                 have[c] = have.get(c, 0) + 1
-        for _ in range(min(5, max(0, -short - 1))):  # too many: basics of the best-covered color go first
+        for _ in range(min(5, max(0, -short - 1), self.most_swaps if self.most_swaps is not None else 5)):  # too many: basics of the best-covered color go first
             held = [(have.get(col, 0) / (need.get(col) or 1), self.deck_basics[name]) for col, name in BASICS.items()
                     if self.deck_basics.get(name) and self.deck_basics[name][1] > 1]
             if not held:
@@ -511,7 +543,7 @@ class Planner:
 
     def prepare(self):
         """Judge the deck's cards and the ones it could add, without planning any swaps."""
-        self.row, self.theme, self.fit = {}, {}, {}
+        self.row, self.theme, self.fit, self.asked = {}, {}, {}, {}
         cards = [s.card for s in self.played]
         self.roles = dict(card_roles(cards))
         self.count = Counter()
@@ -647,7 +679,10 @@ class Planner:
             if add is None:
                 break
             self._take(add, None)
-        for _ in range(MAX_REBUILD if self.chosen or self.new_commander else MAX_SWAPS):
+        most = MAX_REBUILD if self.chosen or self.new_commander or self.wanted or self.colors != self.identity else MAX_SWAPS
+        if self.most_swaps is not None:
+            most = max(0, self.most_swaps - sum(bool(s.add and s.cut) for s in self.swaps))
+        for _ in range(most):
             gain, add, cut = self._best(self._worth_adding(), self._cuttable())
             if add is None or cut is None or gain < MIN_GAIN:
                 break
@@ -775,11 +810,11 @@ class Planner:
                        for pk, n in left.items() if n > 0]
 
 
-def commander_ideas(deck, themes, cards):
+def commander_ideas(deck, themes, cards, only=()):
     """Commanders for the themes: the ones their decks use most (EDHREC), and for a creature type the legends of that
     type in the deck's colors. Each says how many of ``cards`` (the deck's nonland cards) its colors allow.
     All of them, best first, those in exactly the deck's colors before the rest: they keep every card, however few decks
-    EDHREC has for them."""
+    EDHREC has for them. With ``only``, just commanders of exactly those colors, and the most played of them whatever the theme."""
     counts = defaultdict(dict)  # name: {theme: decks}
     for theme in themes:
         try:
@@ -795,7 +830,11 @@ def commander_ideas(deck, themes, cards):
     colors = sorted(set().union(*(c.color_identity for c in deck.commanders())))
     for theme in (t for t in themes if t.tribe):
         legends = Card.objects.filter(type_line__contains="Legendary").filter(type_line__contains=theme.tribe)
-        found.update({c.pk: c for c in legends.filter(color_identity__contained_by=colors)})
+        found.update({c.pk: c for c in legends.filter(color_identity__contained_by=sorted(only) or colors)})
+    if only:
+        legends = Card.objects.filter(type_line__contains="Legendary", color_identity__contained_by=sorted(only), color_identity__len=len(only))
+        found.update({c.pk: c for c in legends.filter(edhrec_rank__isnull=False).order_by("edhrec_rank")[:COLOR_LEGENDS]})
+        found = {pk: c for pk, c in found.items() if set(c.color_identity) == set(only)}
     ideas = [c for c in found.values() if c.can_be_commander and c.pk not in now and c.legality(deck.format.legality_key) == "legal"
              and (not deck.on_arena or c.arena_rarity)]
     owned = {} if deck.on_arena else ownership.owned_counts(deck.owner, [str(c.pk) for c in ideas])

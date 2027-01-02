@@ -131,6 +131,40 @@ class PlanTests(DeckTestBase):
         swap = next(s for s in plan.swaps if s.add == self.rock)
         self.assertEqual((swap.price, swap.owned, swap.buy), (0, "spare", False))
 
+    def test_colors_tags_and_limits(self):
+        Card.objects.filter(pk=self.legend.pk).update(color_identity=["R", "G"])
+        Card.objects.filter(pk=self.rock.pk).update(color_identity=["G"])
+        self.assertIn(self.rock, self.adds(self.plan()))
+        self.assertNotIn(self.rock, self.adds(self.plan(tune={"colors": ["R"]})))
+        self.assertIn(self.rock, self.adds(self.plan(tune={"colors": ["W"]})))  # the commander can't play white
+        self.assertNotIn(self.rock, self.adds(self.plan(tune={"avoid": ["Ramp"]})))
+        self.assertNotIn(self.rock, self.adds(self.plan(tune={"top_cost": 0})))
+        swap = next(s for s in self.plan(tune={"want": ["Ramp"]}).swaps if s.add == self.rock)
+        self.assertIn("you asked for more: ramp", swap.why_add)
+
+    def test_the_page_keeps_the_choices(self):
+        Card.objects.filter(pk=self.legend.pk).update(color_identity=[])
+        url = reverse("decks:plan", args=[self.built.pk])
+        data = {"upgrade_budget": "20", "per_card_cap": "", "target_bracket": "3"}
+        page = self.client.post(url, {**data, "colors": ["W", "B"], "want": "ramp", "avoid": "Tutors", "most_swaps": "5", "top_cost": ""}, follow=True)
+        self.built.refresh_from_db()
+        self.assertEqual(self.built.plan_options, {"colors": ["W", "B"], "want": ["Ramp"], "avoid": ["Tutors"], "most_swaps": 5})
+        self.assertContains(page, "play white or black")
+        self.assertContains(self.client.post(url, {**data, "want": "zzz"}, follow=True), "No tag called")
+        self.assertContains(self.client.post(url, {**data, "most_swaps": "0"}, follow=True), "Most swaps")
+        self.client.post(url, {"reset": "1"})
+        self.built.refresh_from_db()
+        self.assertEqual((self.built.plan_options, self.built.upgrade_budget), ({}, Decimal(20)))
+
+    def test_commanders_of_the_picked_colors(self):
+        def legend(name, colors):
+            return Card.objects.create(oracle_id=uuid.uuid4(), name=name, type_line="Legendary Creature — Human", color_identity=colors,
+                                       legalities={"commander": "legal"}, edhrec_rank=1)
+        pair = legend("Pair", ["B", "W"])
+        legend("Single", ["W"])
+        legend("Triple", ["B", "R", "W"])
+        self.assertEqual([i["card"] for i in planner.commander_ideas(self.built, [], [], ["W", "B"])], [pair])
+
     def test_marks_are_respected_and_undone(self):
         url = reverse("decks:plan_mark", args=[self.built.pk])
         self.client.post(url, {"what": "skip", "card": self.rock.pk})

@@ -7,34 +7,51 @@
 {% if no_commander %}
 <p class="muted">Pick this deck's commander first.</p>
 {% else %}
-{% head "Plan" level=2 note="Set a budget, or try another commander or theme, and see which cards to buy and what they replace. Your deck stays as it is until you make the swaps." %}{% endhead %}
+{% head "Plan" level=2 note="Change anything here and see which cards to buy and what they replace. Your deck stays as it is until you make the swaps." %}{% endhead %}
 <div class="box planbox">
-<form method="post" class="planform">{% csrf_token %}
-  {% if not deck.on_arena %}<label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}</label>
-  <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}</label>{% endif %}
-  <label>Commander {{ form.commander }}</label>
-  <label>{{ form.target_bracket.label }} {{ form.target_bracket }}</label>
-  <label class="themepick" title="Also in the deck's settings">Themes {{ form.theme }}</label>
+<form method="post" class="planform plantune">{% csrf_token %}
+  <div class="tunerow">
+    {% if not deck.on_arena %}<label>{{ form.upgrade_budget.label }} {{ form.upgrade_budget }}</label>
+    <label>{{ form.per_card_cap.label }} {{ form.per_card_cap }}</label>{% endif %}
+    <label>{{ form.most_swaps.label }} {{ form.most_swaps }}</label>
+    <label>{{ form.top_cost.label }} {{ form.top_cost }}</label>
+    <label>{{ form.target_bracket.label }} {{ form.target_bracket }}</label>
+  </div>
+  <div class="tunerow lead">
+    <fieldset class="colors"><legend>Colors</legend>{% for value, label in form.colors.field.choices %}
+      <label class="pip-check" title="{{ label }}"><input type="checkbox" name="colors" value="{{ value }}" {% if value in form.colors.value %}checked{% endif %}><abbr class="ms ms-{{ value|lower }}">{{ value }}</abbr></label>{% endfor %}</fieldset>
+    <label>Commander {{ form.commander }}</label>
+  </div>
+  <div class="tunerow tags">
+    <label title="Also in the deck's settings">Themes {{ form.theme }}</label>
+    <label>More of {{ form.want }}</label>
+    <label>Don't suggest {{ form.avoid }}</label>
+  </div>
   <datalist id="theme-names">{% for n in theme_names %}<option value="{{ n }}">{% endfor %}</datalist>
+  <datalist id="tag-names">{% for n in tag_names %}<option value="{{ n }}">{% endfor %}</datalist>
   <datalist id="commander-names">{% for i in ideas %}<option value="{{ i.card.name }}">{% endfor %}</datalist>
-  <button class="btn primary" type="submit">{% icon "sync" %}Update plan</button>
-</form>
-{% if theme_ideas %}<div class="planthemes"><span class="note">Themes played with {% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
+  {% if theme_ideas %}<div class="planthemes"><span class="note">Themes played with {% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} + {% endif %}{% endfor %}:</span>
   {% for t in theme_ideas %}<button class="popchip" type="button" data-plan-set="theme" data-value="{{ t.name }}" {% if t.name in deck.theme_list %}aria-pressed="true"{% endif %}>{{ t.name }} <small>{{ t.count }}</small></button>{% endfor %}</div>{% endif %}
+  <div class="planthemes"><span class="note">More of:</span>
+    {% for t in tag_chips %}<button class="popchip" type="button" data-plan-set="want" data-value="{{ t }}" {% if t in deck.plan_options.want %}aria-pressed="true"{% endif %}>{{ t }}</button>{% endfor %}</div>
+  <div class="tunego"><button class="btn primary" type="submit">{% icon "sync" %}Update plan</button>
+    {% if deck.plan_options or deck.plan_commander %}<button class="btn" type="submit" name="reset" value="1" formnovalidate title="Clears the colors, commander to try, tags and limits. Budget, bracket and themes stay.">{% icon "undo" %}Reset</button>{% endif %}</div>
+</form>
 {% if not plan.chosen %}<div class="seg" role="group" aria-label="What to aim for">
   <a href="?" {% if not popular_style %}aria-current="true"{% endif %}>Keep this deck's theme</a>
   <a href="?style=popular" {% if popular_style %}aria-current="true"{% endif %}>Play it like most decks do</a>
 </div>{% endif %}
 </div>
-{% if ideas %}<h2 class="fmt-title">Commanders for {{ plan.chosen_names }}</h2>
+{% if outside %}<div class="notice warn"><p>{% for c in plan.commanders %}{{ c.name }}{% if not forloop.last %} and {% endif %}{% endfor %} can't play {{ outside|join:" or " }}. Try one of the commanders below to use those colors.</p></div>{% endif %}
+{% if ideas %}<h2 class="fmt-title">{% if picked_colors %}{{ picked_colors|join:"-"|capfirst }} commanders{% if plan.chosen %}, best for {{ plan.chosen_names }}{% endif %}{% else %}Commanders for {{ plan.chosen_names }}{% endif %}</h2>
 {% regroup ideas by same as groups %}{% for group in groups %}
 <p class="note">{% if group.grouper %}In your deck's colors, so every card stays. Best first.{% else %}In other colors, so some cards may have to go. Best first.{% endif %}</p>
 <ul class="cmdideas">{% for i in group.list|slice:":6" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul>
 {% if group.list|length > 6 %}<details class="cmdmore"><summary class="btn">Show all {{ group.list|length }}</summary><ul class="cmdideas">{% for i in group.list|slice:"6:" %}{% include "decks/_cmdidea.html" %}{% endfor %}</ul></details>{% endif %}{% endfor %}
-{% else %}<p class="note">Pick a theme above to see commanders that suit it, or type any commander's name.</p>{% endif %}
+{% else %}<p class="note">Pick colors or a theme above to see commanders that suit them, or type any commander's name.</p>{% endif %}
 
 {% head "The plan" level=2 %}{% endhead %}
-<p class="note">{% if plan.chosen %}Building toward {{ plan.chosen_names }}{% elif popular_style %}Playing it like most decks do{% else %}Keeping this deck's theme{% endif %}, in bracket {{ plan.bracket }}{% if not deck.target_bracket %}, where the deck is now{% endif %}.{% if plan.new_commander %} Trying {{ plan.new_commander.name }}.{% endif %}</p>
+<p class="note">{% if plan.chosen %}Building toward {{ plan.chosen_names }}{% elif popular_style %}Playing it like most decks do{% else %}Keeping this deck's theme{% endif %}, in bracket {{ plan.bracket }}{% if not deck.target_bracket %}, where the deck is now{% endif %}.{% if deck.plan_options.want %} More {{ deck.plan_options.want|join:", "|lower }}.{% endif %}{% if deck.plan_options.avoid %} No new {{ deck.plan_options.avoid|join:", "|lower }}.{% endif %}{% if plan.new_commander %} Trying {{ plan.new_commander.name }}.{% endif %}</p>
 {% if plan.offline and not gap %}<div class="notice warn"><p>EDHREC couldn't be reached, so this goes by how much cards are played in general, not with this commander.</p></div>{% endif %}
 {% if open %}<div class="notice warn"><p>{{ open }} spot{{ open|pluralize }} left open: nothing suitable fits the rest of the budget.</p></div>{% endif %}
 {% if swaps or plan.commander_swap %}
@@ -49,6 +66,6 @@
     </tbody></table>
   </div></section>
 {% include "decks/_planswaps.html" %}
-{% else %}{% blank "No clear upgrades within this budget" note="Try a higher budget, or look around yourself." %}<a class="btn primary" href="{% url 'decks:popular' deck.pk %}">Browse cards</a>{% endblank %}{% endif %}
+{% else %}{% blank "No clear upgrades with these choices" note="Try a higher budget or fewer limits, or look around yourself." %}<a class="btn primary" href="{% url 'decks:popular' deck.pk %}">Browse cards</a>{% endblank %}{% endif %}
 {% endif %}
 {% endblock %}

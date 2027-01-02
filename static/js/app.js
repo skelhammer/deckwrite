@@ -1280,7 +1280,7 @@ const tagFields = () => document.querySelectorAll("input[data-tokens]").forEach(
     if (parts.length) save(now);
   };
   box.className = "tagbox";
-  add.type = "text"; add.autocomplete = "off"; add.setAttribute("list", field.getAttribute("list")); add.setAttribute("aria-label", "Add a theme");
+  add.type = "text"; add.autocomplete = "off"; add.setAttribute("list", field.getAttribute("list")); add.setAttribute("aria-label", "Add one");
   // Its label must point at the box to type in, or a click on the label would press the first tag's remove button.
   add.id = `${field.id}_add`;
   const label = field.closest("label");
@@ -1309,7 +1309,7 @@ document.addEventListener("click", (e) => {
   if (!form) return;
   const field = form.elements[pick.dataset.planSet];
   if (!field.toggleToken) field.value = pick.dataset.value;
-  else if (!field.toggleToken(pick.dataset.value)) return window.alert(`Pick up to ${field.dataset.tokens} themes. Remove one first.`);
+  else if (!field.toggleToken(pick.dataset.value)) return window.alert(`Pick up to ${field.dataset.tokens} of these. Remove one first.`);
   form.requestSubmit();
 });
 
@@ -1330,7 +1330,7 @@ document.addEventListener("click", (e) => {
       const chip = e.target.closest("[data-set-field]");
       if (!chip) return;
       const field = form.elements[chip.dataset.setField];
-      if (!field.toggleToken(chip.dataset.value)) window.alert(`Pick up to ${field.dataset.tokens} themes. Remove one first.`);
+      if (!field.toggleToken(chip.dataset.value)) window.alert(`Pick up to ${field.dataset.tokens} of these. Remove one first.`);
     });
     form.addEventListener("change", (e) => {
       if (e.target.name !== "cover_card" || !art) return;
