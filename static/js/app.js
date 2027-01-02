@@ -628,8 +628,8 @@
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-sym]");
     if (!b) return;
-    const input = $("input", b.closest("[data-sympick]").previousElementSibling), at = input.selectionStart ?? input.value.length;
-    input.setRangeText(b.dataset.sym, at, input.selectionEnd ?? at, "end");
+    const input = $("input", b.closest("[data-sympick]").previousElementSibling), end = input.selectionEnd || input.value.length, at = input.selectionEnd ? input.selectionStart : end;
+    input.setRangeText(b.dataset.sym, at, end, "end");
     input.focus();
     input.dispatchEvent(new Event("input", { bubbles: true }));
   });
