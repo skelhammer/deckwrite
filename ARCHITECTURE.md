@@ -46,8 +46,8 @@ data/         (gitignored) downloaded bulk files and cached images
 | Source | Provides | How it is used |
 | --- | --- | --- |
 | [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) | Oracle Cards (one per card), Default Cards (every printing), Oracle Tags (Tagger tags with hierarchy) | Downloaded on sync as gzipped JSON Lines and upserted into Postgres. Supplies text, types, mana value, color identity, legalities, the `game_changer` flag, rarity, images and daily retail prices. |
-| [MTGJSON](https://mtgjson.com/downloads/all-files/) | Buylist (cash) and retail prices per provider | Phase 4: downloaded on sync for cash prices. Expect gaps for cheap cards. |
-| [Card Kingdom](https://api.cardkingdom.com/api/v2/pricelist) and [Mana Pool](https://manapool.com/api/v1/prices/singles) | Near mint prices per printing and finish | Public price lists keyed by Scryfall id, loaded into `StorePrice` at each sync (`cards/stores.py`, or `manage.py sync_stores`). Shown on card pages and wish list totals only; everything else uses the TCGplayer price. A store that fails keeps its old prices. |
+| [TCGCSV](https://tcgcsv.com/) | TCGplayer's low, mid and market prices | A free daily copy of TCGplayer's price lists, one file per set, matched by the product numbers Scryfall gives. Loaded into `TcgPrice` at most once a day, with a pause between requests (`cards/tcgplayer.py`). |
+| [Card Kingdom](https://api.cardkingdom.com/api/v2/pricelist) and [Mana Pool](https://manapool.com/api/v1/prices/singles) | Near mint prices per printing and finish, and Card Kingdom's buying prices | Public price lists keyed by Scryfall id, loaded into `StorePrice` at each sync (`cards/stores.py`, or `manage.py sync_stores`). Shown on card pages and wish list totals only; everything else uses the TCGplayer price. A store that fails keeps its old prices. |
 | [Commander Spellbook](https://commanderspellbook.com/) | Every known combo | Bulk file, downloaded on sync at most weekly and matched locally. |
 
 Rules for these sources:
@@ -81,7 +81,7 @@ flowchart LR
 | Model | Key fields | Notes |
 | --- | --- | --- |
 | `Card` | `oracle_id` (PK), name, type_line, oracle_text, mana_value, color_identity, legalities (JSON), is_game_changer, edhrec_rank, first_released_at, default_printing | One row per unique card. Trigram index on name; GIN on color identity and legalities. |
-| `Printing` | `scryfall_id` (PK), card, set_code, collector_number, rarity, released_at, images, price_retail(_foil/_etched), price_buylist(_foil), prices_as_of | Paper printings, plus `digital` ones for Arena-only cards. Prices are per printing. |
+| `Printing` | `scryfall_id` (PK), card, set_code, collector_number, rarity, released_at, images, price_retail(_foil/_etched), tcgplayer_id, prices_as_of | Paper printings, plus `digital` ones for Arena-only cards. Prices are per printing. |
 | `OracleTag`, `CardTag` | slug, aliases, parents; card, tag, weight | A tag search includes all sub-tags (`ramp` includes `mana-rock`). Names are matched ignoring spaces and dashes, so `board-wipe` finds `sweeper` through its alias. |
 | `SyncLog` | source, status, started_at, finished_at, rows_changed, message, source_versions | Drives the Settings page and the price-age footer. |
 | `FormatProfile` | slug, deck_size, deck_size_exact, copy_limit, has_commander, uses_color_identity, sideboard_size, legality_key | Commander and Standard are seeded by a migration. |
@@ -147,11 +147,10 @@ Also checked: the commander can be one (a legendary creature, or its text says s
 
 ## Pricing and selling (phase 4)
 
-- Every card shows two prices: online (retail, Scryfall) and cash (buylist, MTGJSON), each adjusted for the copy's condition and finish. Condition discounts are percentages set in Settings.
-- **Sell list:** owned cards not in any deck, above a minimum price, sorted by value, online and cash side by side so a poor cash offer is obvious. CSV export.
-- **Hunt list:** for each scanned set, commons and uncommons above a price threshold, so bulk boxes can be searched for just those cards instead of being scanned.
-- **Buy list:** cards decks need that are not owned, with prices.
-- The **keep list** (spares the suggestion engine expects to use) arrives with phase 6 and then also excludes those cards from the sell list.
+- **Prices:** each card shows TCGplayer's low, mid and market price per finish (`TcgPrice`, `cards/tcgplayer.py`), and each printing what Card Kingdom and Mana Pool ask and what Card Kingdom pays in cash (`StorePrice`). Everything that adds up values uses the market price.
+- **Worn cards** count for less, in values and in cash offers: LP 80%, MP 70%, HP 50%, DMG 30% (`collection/condition.py`; the first three are what Card Kingdom's price list averages, the last is a guess).
+- **Sell list** (`collection/selling.py`, a Collection tab): copies no paper deck plays and no wish list wants, from a minimum price, most cash first, next to the market price. It can keep one of every card, a card marked Keep is never offered, a deck's own box is used last, Sold takes copies out of the collection, and it exports to CSV. English cards only, no damaged ones, no basics.
+- **Hunting bulk:** card search by set, rarity and price finds the commons and uncommons worth pulling.
 
 ## Analysis and suggestions (phases 5–6)
 
@@ -260,7 +259,7 @@ Each phase is usable on its own.
 1. **Foundation** (done): project, data model, Scryfall sync, card search, card pages, image cache, login.
 2. **Collection and decks** (done): importers, collection and deck screens, ownership warnings, proxy flag, `serve` for phone access.
 3. **Legality** (done): format checks, Game Changer count, house-rule override, bracket settings, ban list.
-4. **Pricing and selling** (partly done): store prices, price history, alerts, wish lists and exports work. Left: buylist prices, condition discounts and the sell list.
+4. **Pricing and selling** (done): store prices, price history, alerts, wish lists, exports, buying prices, condition discounts and the sell list.
 5. **Analysis** (done): deck stats, tag themes, Commander Spellbook combos and bracket estimate.
 6. **Suggestions** (done): budget- and bracket-aware upgrades with proposed cuts; keep list.
 

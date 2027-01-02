@@ -2044,6 +2044,9 @@ button.chip { border: 0; cursor: pointer; }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 @media (hover: hover) {
   .witem, .cmdideas li, .swap, .combo { transition: box-shadow var(--t); }
   .witem img, .cmdideas img, .swapcard img, .combocards img { transition: transform .2s var(--ease); }
@@ -2175,3 +2178,20 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .sympick button { padding: 4px; border: 0; border-radius: 8px; background: none; cursor: pointer; line-height: 1; transition: background var(--t); }
 .sympick button:hover, .sympick button:focus-visible { background: var(--raise); }
 .csmore > .sympick { margin-top: 6px; }
+/* ---- TCGplayer's prices on a card, and the sell list ---- */
+.tcg { border-collapse: collapse; table-layout: fixed; width: 100%; max-width: 380px; margin: 10px 0; font-size: var(--f-sm); font-variant-numeric: tabular-nums; }
+.tcg :is(th, td) { padding: 4px 0; border: 0; background: none; text-align: right; } .tcg tr > :first-child { text-align: left; width: 34%; }
+.tcg th { font-weight: 500; color: var(--muted); } .tcg thead th { font-size: var(--f-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; } .tcg tbody tr { border-top: 1px solid var(--line); } .tcg .foil { color: #f0884a; }
+.vstores .pays :is(th, td) { padding-top: 6px; } .vstores .pays th { white-space: nowrap; }
+.sellbar { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 0 0 16px; }
+.witems.selling { grid-template-columns: 46px minmax(0, 1fr) 84px 120px auto auto; }
+.selling .sname { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; } .valhead .hero { margin-bottom: 0; }
+.selling .smarket { color: var(--muted); font-weight: 500; } .selling .scash { color: var(--ok); } .selling .scash a { color: inherit; text-decoration: none; } .selling .scash a:hover { color: var(--gold); }
+.selling .smarket::before { content: "Market"; } .selling .scash::before { content: "Cash"; } .selling .wprice::before { display: block; font-size: var(--f-xs); font-weight: 500; color: var(--muted); }
+.keptlist { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; } .keptlist li { display: inline-flex; align-items: center; gap: 4px; padding: 4px 6px 4px 12px; border-radius: 99px; background: var(--panel); box-shadow: 0 0 0 1px var(--line); }
+.keptlist a { color: inherit; text-decoration: none; } .keptlist a:hover { color: var(--gold); } .keptlist form { margin: 0; display: flex; } .keptlist button { display: flex; padding: 4px; border: 0; background: none; color: var(--muted); cursor: pointer; } .keptlist button:hover { color: var(--gold); }
+@media (max-width: 760px) {
+  .witems.selling { grid-template-columns: minmax(0, 1fr); } .selling .witem { grid-template-columns: 46px minmax(0, 1fr) auto auto; }
+  .selling .witem .wname { grid-area: 1 / 2 / 2 / 5; } .selling .witem .smarket { grid-area: 2 / 2; text-align: left; } .selling .witem .scash { grid-area: 2 / 2; text-align: left; margin-left: 84px; }
+  .selling .witem > form { grid-area: 2 / 3; } .selling .witem > .popform { grid-area: 2 / 4; }
+}

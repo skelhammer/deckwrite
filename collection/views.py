@@ -17,6 +17,7 @@ from cards.models import Card, Printing
 
 from . import binders as binder_ops
 from . import decklist, importing, manabox, values
+from .condition import worn_expr
 from .filters import SORTS, CollectionForm
 from .forms import AddCopyForm, OwnedCopyForm, UploadForm
 from .params import MAX_COPIES, as_int, as_uuid, local_next
@@ -27,14 +28,14 @@ PREVIEW_LIMIT = 300
 
 
 def unit_price_expr(prefix=""):
-    """Retail price matching each copy's finish."""
+    """Retail price matching each copy's finish, lower when it's worn."""
     p = f"{prefix}printing__"
-    return Case(
+    return worn_expr(Case(
         When(**{f"{prefix}finish": Finish.FOIL}, then=F(f"{p}price_retail_foil")),
         When(**{f"{prefix}finish": Finish.ETCHED}, then=Coalesce(f"{p}price_retail_etched", f"{p}price_retail_foil")),
         default=F(f"{p}price_retail"),
         output_field=DecimalField(max_digits=10, decimal_places=2),
-    )
+    ), prefix)
 
 
 def owned_copies(owner):

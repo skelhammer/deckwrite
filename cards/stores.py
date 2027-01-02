@@ -1,4 +1,5 @@
-"""What Card Kingdom and Mana Pool ask for each printing, next to the TCGplayer price Scryfall gives.
+"""What Card Kingdom and Mana Pool ask for each printing, next to the TCGplayer price Scryfall gives, and
+what Card Kingdom pays for it.
 
 Both stores publish their whole price list for anyone to use, keyed by Scryfall id. The lists are read as
 streams at each card-data sync. A store that can't be reached keeps the prices it had.
@@ -44,19 +45,20 @@ def _url(store, path):
 
 
 def _card_kingdom(rows):
-    """(scryfall id, name, finish, price, url) of what's in stock, near mint. Foils are entries of their own."""
+    """(scryfall id, name, finish, price, url, cash) of what's in stock or wanted, near mint. Foils are entries of their own."""
     for r in rows:
-        if r.get("qty_retail"):
+        if r.get("qty_retail") or r.get("qty_buying"):
             foil = str(r.get("is_foil")).lower() == "true"
             finish = "etched" if foil and "etched" in (r.get("variation") or "").lower() else "foil" if foil else "nonfoil"
-            yield r.get("scryfall_id"), r.get("name"), finish, _price(r.get("price_retail")), _url("cardkingdom", r.get("url"))
+            yield (r.get("scryfall_id"), r.get("name"), finish, _price(r.get("price_retail")) if r.get("qty_retail") else None,
+                   _url("cardkingdom", r.get("url")), _price(r.get("price_buy")) if r.get("qty_buying") else None)
 
 
 def _mana_pool(rows):
     """The same from Mana Pool: the cheapest near mint copy anyone there sells."""
     for r in rows:
         for finish, key in (("nonfoil", "price_cents_nm"), ("foil", "price_cents_nm_foil"), ("etched", "price_cents_nm_etched")):
-            yield r.get("scryfall_id"), r.get("name"), finish, _price(r.get(key), cents=True), _url("manapool", r.get("url"))
+            yield r.get("scryfall_id"), r.get("name"), finish, _price(r.get(key), cents=True), _url("manapool", r.get("url")), None
 
 
 READERS = {"cardkingdom": _card_kingdom, "manapool": _mana_pool}
@@ -65,20 +67,26 @@ READERS = {"cardkingdom": _card_kingdom, "manapool": _mana_pool}
 def import_prices(store, path):
     """Replace a store's prices with the ones in its file. Returns how many printings it sells."""
     paper = {str(pk) for pk in Printing.objects.filter(digital=False).values_list("pk", flat=True)}
-    found, names = defaultdict(dict), defaultdict(set)
-    for pk, name, finish, price, url in READERS[store](read_entries(path, "data")):
+    found, paid, names = defaultdict(dict), defaultdict(dict), defaultdict(set)
+    for pk, name, finish, price, url, cash in READERS[store](read_entries(path, "data")):
         if pk not in paper:
             continue
         names[pk].add(name)
         if price is not None and (finish not in found[pk] or price < found[pk][finish][0]):
             found[pk][finish] = price, url
+        if cash is not None and (finish not in paid[pk] or cash < paid[pk][finish][0]):  # two entries: don't promise the better one
+            paid[pk][finish] = cash, url
     now, rows = timezone.now(), []
-    for pk, by in found.items():
-        if not by or len(names[pk]) > 1:  # two different cards under one id: the store mixed them up
+    for pk in names:
+        by, pays = found[pk], paid[pk]
+        if not (by or pays) or len(names[pk]) > 1:  # two different cards under one id: the store mixed them up
             continue
         price, foil, etched = (by.get(f, (None, "")) for f in ("nonfoil", "foil", "etched"))
         rows.append(StorePrice(printing_id=pk, store=store, price=price[0], price_foil=foil[0], price_etched=etched[0],
-                               url=price[1] or foil[1] or etched[1], url_foil=foil[1] or etched[1], as_of=now))
+                               url=price[1] or foil[1] or etched[1] or next((u for _, u in pays.values()), ""),
+                               url_foil=foil[1] or etched[1] or next((pays[f][1] for f in ("foil", "etched") if f in pays), ""),
+                               **{k: pays[f][0] for k, f in (("cash", "nonfoil"), ("cash_foil", "foil"), ("cash_etched", "etched")) if f in pays},
+                               as_of=now))
     if not rows:
         raise RuntimeError(f"No prices found in {store}'s list")
     with transaction.atomic():
@@ -144,6 +152,8 @@ def by_printing(printings):
         link = p.buy_links.get("tcgplayer", "")
         p.stores = [{"label": "TCGplayer", "price": p.price_retail, "foil": foil, "url": link, "url_foil": link}]
         for s in sorted(sold[p.pk], key=lambda s: s.store):
+            if s.price is None and s.price_foil is None and s.price_etched is None:
+                continue  # it only buys this one
             p.stores.append({"label": s.get_store_display(), "price": s.price, "url": s.url, "url_foil": s.url_foil or s.url,
                              "foil": s.price_foil if s.price_foil is not None else s.price_etched})
         for key in ("price", "foil"):
@@ -152,3 +162,5 @@ def by_printing(printings):
                 low = min(r[key] for r in have)
                 for r in have:
                     r[f"best_{key}"] = r[key] == low
+        p.cash = next(({"label": s.get_store_display(), "price": s.cash, "foil": s.cash_foil if s.cash_foil is not None else s.cash_etched}
+                       for s in sold[p.pk] if (s.cash, s.cash_foil, s.cash_etched) != (None, None, None)), None)

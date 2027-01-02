@@ -113,11 +113,11 @@ class Printing(models.Model):
     price_retail = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_retail_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     price_retail_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    # Cash (buylist) prices arrive with the MTGJSON sync in a later phase.
     # Store pages to buy this printing: {"tcgplayer": url}
     buy_links = models.JSONField(default=dict, blank=True)
-    price_buylist = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
-    price_buylist_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    # TCGplayer's product numbers, to find its low, mid and market prices (cards/tcgplayer.py)
+    tcgplayer_id = models.PositiveIntegerField(null=True, blank=True)
+    tcgplayer_etched_id = models.PositiveIntegerField(null=True, blank=True)
     prices_as_of = models.DateTimeField(null=True, blank=True)
 
     class Meta:
@@ -362,7 +362,8 @@ class ComboCard(models.Model):
 
 
 class StorePrice(models.Model):
-    """What a store besides TCGplayer asks for a printing, near mint. Replaced at each card-data sync (cards/stores.py)."""
+    """What a store besides TCGplayer asks for a printing, near mint, and the cash it pays for one (only Card
+    Kingdom says, and only while it's buying). Replaced at each card-data sync (cards/stores.py)."""
 
     class Store(models.TextChoices):
         CARD_KINGDOM = "cardkingdom", "Card Kingdom"
@@ -373,6 +374,9 @@ class StorePrice(models.Model):
     price = models.DecimalField(max_digits=10, decimal_places=2, null=True)
     price_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
     price_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    cash = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    cash_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    cash_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True)
     url = models.CharField(max_length=300, blank=True)
     url_foil = models.CharField(max_length=300, blank=True)
     as_of = models.DateTimeField()
@@ -382,3 +386,20 @@ class StorePrice(models.Model):
 
     def __str__(self):
         return f"{self.get_store_display()}: {self.printing_id}"
+
+
+class TcgPrice(models.Model):
+    """TCGplayer's low, mid and market price of a printing in one finish. Replaced daily (cards/tcgplayer.py)."""
+
+    printing = models.ForeignKey(Printing, on_delete=models.CASCADE, related_name="tcg_prices")
+    finish = models.CharField(max_length=10)
+    low = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    mid = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    market = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    as_of = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["printing", "finish"], name="tcgprice_unique")]
+
+    def __str__(self):
+        return f"{self.printing_id} ({self.finish})"

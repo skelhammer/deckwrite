@@ -18,6 +18,7 @@
       {% if card.arena_only %}<span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}
       {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
     </div>
+    {% if tcg %}<table class="tcg"><thead><tr><th>TCGplayer</th><th>Low</th><th>Mid</th><th>Market</th></tr></thead><tbody>{% for r in tcg %}<tr><th{% if r.finish != "nonfoil" %} class="foil"{% endif %}>{{ r.label }}</th><td>{{ r.low|usd }}</td><td>{{ r.mid|usd }}</td><td><b>{{ r.market|usd }}</b></td></tr>{% endfor %}</tbody></table>{% endif %}
     {% for face in faces %}
     <section class="mface">
       {% if faces|length > 1 %}<div class="fhead"><b>{{ face.name }}</b><span class="cost">{{ face.mana_cost|mana }}</span></div>{% endif %}

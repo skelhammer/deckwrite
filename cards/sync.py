@@ -185,6 +185,8 @@ def printing_from_json(data, as_of):
         price_retail_foil=_decimal(prices.get("usd_foil")),
         price_retail_etched=_decimal(prices.get("usd_etched")),
         buy_links=_buy_links(data),
+        tcgplayer_id=data.get("tcgplayer_id"),
+        tcgplayer_etched_id=data.get("tcgplayer_etched_id"),
         prices_as_of=as_of,
     )
 
@@ -199,7 +201,7 @@ CARD_FIELDS = [
 PRINTING_FIELDS = [
     f.name
     for f in Printing._meta.concrete_fields
-    if f.name not in ("scryfall_id", "price_buylist", "price_buylist_foil")
+    if f.name != "scryfall_id"
 ]
 
 
@@ -571,6 +573,9 @@ def run_sync(sync_log, client=None, force=False, auto=False):
             from .stores import sync_stores
 
             sync_stores(progress)  # a store that fails keeps its old prices
+            from .tcgplayer import sync_tcgplayer
+
+            sync_tcgplayer(progress)  # the same
         try:  # new prices: note what everyone's collection and decks are worth now
             from collection.values import snapshot_everyone
 

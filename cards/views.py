@@ -17,7 +17,7 @@ from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
 from .icons import ICONS
-from . import backups, glossary, glossary_text, images, stores
+from . import backups, glossary, glossary_text, images, stores, tcgplayer
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, Set, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, playable, search_cards, search_printings
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
@@ -220,6 +220,7 @@ def card_context(request, card):
             OwnedCopy.objects.filter(printing__card=card).exclude(owner=request.user)
             .values("owner__username").annotate(n=Sum("quantity")).order_by("owner__username")
         ),
+        "tcg": tcgplayer.table(printing),
         "cheapest": min(prices) if prices else None,
         "tint": "gold" if len(identity) > 1 else (identity[0] if identity else "C"),
     }

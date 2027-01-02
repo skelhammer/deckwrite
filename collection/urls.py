@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import ai_views, arena_views, export, manabox_views, value_views, views, wish_views
+from . import ai_views, arena_views, export, manabox_views, sell_views, value_views, views, wish_views
 
 app_name = "collection"
 
@@ -24,6 +24,10 @@ urlpatterns = [
     path("reset/", views.collection_reset, name="reset"),
     path("warnings/", views.ownership_warnings, name="warnings"),
     path("export.csv", export.export_collection, name="export"),
+    path("selling/", sell_views.sell_list, name="selling"),
+    path("selling/export.csv", sell_views.export_sell_list, name="selling_export"),
+    path("selling/keep/<uuid:oracle_id>/", sell_views.keep, name="sell_keep"),
+    path("selling/sold/<int:pk>/", sell_views.sold, name="sell_sold"),
     path("value/", value_views.value_history, name="value"),
     path("wishlists/<int:pk>/export/", export.export_wishlist, name="wishlist_export"),
     path("ask/", ai_views.ask_page, name="ask"),

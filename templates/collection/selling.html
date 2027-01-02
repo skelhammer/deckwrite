@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% load mtg %}
+{% block title %}Sell list{% endblock %}
+{% block main_class %}page wide{% endblock %}
+{% block content %}
+{% head "Collection" %}{% if page.object_list %}<a class="btn" href="{% url 'collection:selling_export' %}?{{ query }}">{% icon "export" %}Download CSV</a>{% endif %}{% endhead %}
+{% include "collection/_tabs.html" with tab="sell" %}
+<p class="note">Cards no deck plays and no wish list wants, and what Card Kingdom pays for them in cash{% if as_of %} (prices from {{ as_of|date:"M j" }}){% endif %}. Worn cards are estimated lower. The store has the last word on price and condition.</p>
+<div class="sellbar">
+  <nav class="seg small" aria-label="Which cards"><a href="?show=spare&min={{ minimum }}"{% if show == "spare" %} aria-current="page"{% endif %}>Not in a deck</a><a href="?show=extras&min={{ minimum }}"{% if show == "extras" %} aria-current="page"{% endif %} title="Keeps one of every card">Only extra copies</a></nav>
+  <nav class="seg small" aria-label="Lowest price">{% for v, l in minimums %}<a href="?show={{ show }}&min={{ v }}"{% if minimum == v %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav>
+</div>
+{% if page.object_list %}
+<section class="valhead">
+  <div class="hero"><span class="muted small">Cash for all of it</span><b>{{ totals.cash|usd }}</b><span class="muted small">{{ totals.cards }} card{{ totals.cards|pluralize }}</span></div>
+  <div class="delta"><span class="muted small">TCGplayer market</span><b>{{ totals.worth|usd }}</b></div>
+</section>
+<ul class="witems selling">
+  {% for r in page.object_list %}{% url 'cards:detail' r.card.pk as u %}{% with p=r.copy.printing %}
+  <li class="witem">
+    <a href="{{ u }}?printing={{ p.pk }}" data-panel="{{ u }}panel/?printing={{ p.pk }}" data-name="{{ r.card.name }}"{% if p.images %} data-img="{% card_img p 'normal' 0 %}"{% endif %}{% if r.copy.finish != "nonfoil" %} data-foil="{{ r.copy.finish }}"{% endif %}>{% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="" loading="lazy" width="146" height="204">{% endif %}</a>
+    <span class="wname"><span class="sname"><a href="{{ u }}?printing={{ p.pk }}" data-panel="{{ u }}panel/?printing={{ p.pk }}" data-name="{{ r.card.name }}"{% if p.images %} data-img="{% card_img p 'normal' 0 %}"{% endif %}{% if r.copy.finish != "nonfoil" %} data-foil="{{ r.copy.finish }}"{% endif %}><b>{% if r.quantity > 1 %}{{ r.quantity }}× {% endif %}{{ r.card.name }}</b></a>{{ r.card|cost }}</span><small>{{ p|seticon }}{{ p.set_code|upper }} #{{ p.collector_number }}{% if r.copy.finish != "nonfoil" %} · {{ r.copy.get_finish_display|lower }}{% endif %}{% if r.copy.condition != "NM" %} · {{ r.copy.get_condition_display|lower }}{% endif %} · {{ r.copy.location|default:"no binder" }}</small></span>
+    <span class="wprice smarket">{{ r.worth|usd }}</span>
+    <span class="wprice scash">{% if r.url %}<a href="{{ r.url }}" target="_blank" rel="noopener noreferrer nofollow" title="See it at Card Kingdom">{{ r.cash|usd }}</a>{% else %}{{ r.cash|usd }}{% endif %}{% if r.quantity > 1 %}<small>{{ r.total|usd }} for {{ r.quantity }}</small>{% endif %}</span>
+    <form method="post" action="{% url 'collection:sell_keep' r.card.pk %}" data-live>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button class="btn sm" type="submit" title="Keep it: never offer it for sale">{% icon "shield" %}Keep</button></form>
+    {% popup "Sold" css="sm" icon="check" %}<form method="post" action="{% url 'collection:sell_sold' r.copy.pk %}" data-live>{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <label>How many did you sell?<input type="number" name="quantity" value="{{ r.quantity }}" min="1" max="{{ r.quantity }}"></label>
+        <button class="btn primary" type="submit">{% icon "check" %}Take out of my collection</button>
+      </form>{% endpopup %}
+  </li>{% endwith %}
+  {% endfor %}
+</ul>
+{% include "partials/pager.html" %}
+{% elif not priced %}{% blank "No buying prices yet" note="They arrive with the next card data sync." %}{% endblank %}
+{% else %}{% blank "Nothing to sell here" note="Try a lower price, or cards that aren't in a deck." %}{% endblank %}{% endif %}
+{% if kept %}
+<h2 class="fmt-title">Cards you're keeping</h2>
+<ul class="keptlist">{% for k in kept %}<li><a href="{% url 'cards:detail' k.card_id %}" data-panel="{% url 'cards:detail' k.card_id %}panel/">{{ k.card.name }}</a><form method="post" action="{% url 'collection:sell_keep' k.card_id %}" data-live>{% csrf_token %}<input type="hidden" name="keep" value="0"><input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit" title="Offer it for sale again" aria-label="Offer {{ k.card.name }} for sale again">{% icon "x" %}</button></form></li>{% endfor %}</ul>
+{% endif %}
+{% endblock %}

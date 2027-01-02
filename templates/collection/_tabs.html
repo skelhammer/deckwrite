@@ -1,4 +1,4 @@
 {% comment %}The collection's tabs. "tab" names the current one.{% endcomment %}
-{% url 'collection:list' as u1 %}{% url 'collection:wishlists' as u2 %}{% url 'collection:value' as u3 %}{% url 'collection:warnings' as u4 %}{% url 'collection:arena' as u5 %}{% url 'collection:ask' as u6 %}
-{% if user.is_staff %}{% tabrow "Collection" "cards" "Cards" u1 "wish" "Wish lists" u2 "value" "Value history" u3 "short" "Short cards" u4 "arena" "MTG Arena" u5 "ask" "Ask AI" u6 now=tab %}
-{% else %}{% tabrow "Collection" "cards" "Cards" u1 "wish" "Wish lists" u2 "value" "Value history" u3 "short" "Short cards" u4 "arena" "MTG Arena" u5 now=tab %}{% endif %}
+{% url 'collection:list' as u1 %}{% url 'collection:wishlists' as u2 %}{% url 'collection:value' as u3 %}{% url 'collection:warnings' as u4 %}{% url 'collection:arena' as u5 %}{% url 'collection:ask' as u6 %}{% url 'collection:selling' as u7 %}
+{% if user.is_staff %}{% tabrow "Collection" "cards" "Cards" u1 "wish" "Wish lists" u2 "value" "Value history" u3 "sell" "Sell list" u7 "short" "Short cards" u4 "arena" "MTG Arena" u5 "ask" "Ask AI" u6 now=tab %}
+{% else %}{% tabrow "Collection" "cards" "Cards" u1 "wish" "Wish lists" u2 "value" "Value history" u3 "sell" "Sell list" u7 "short" "Short cards" u4 "arena" "MTG Arena" u5 now=tab %}{% endif %}

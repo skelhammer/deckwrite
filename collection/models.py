@@ -387,3 +387,16 @@ class ManaBoxState(models.Model):
 
     def __str__(self):
         return f"ManaBox of {self.owner}"
+
+
+class KeptCard(models.Model):
+    """A card its owner never wants offered on the sell list."""
+
+    owner = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="kept_cards")
+    card = models.ForeignKey("cards.Card", on_delete=models.CASCADE, related_name="+")
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner", "card"], name="keptcard_unique")]
+
+    def __str__(self):
+        return f"{self.owner}: {self.card}"
