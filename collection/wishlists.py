@@ -70,13 +70,26 @@ def cheapest(cards):
     return best
 
 
+def cheapest_foil(cards):
+    """{card id: lowest foil or etched price over its printings}."""
+    best = {}
+    for card_id, *prices in Printing.objects.filter(card__in=cards).values_list("card_id", "price_retail_foil", "price_retail_etched"):
+        for price in prices:
+            if price is not None and (card_id not in best or price < best[card_id]):
+                best[card_id] = price
+    return best
+
+
 def priced(items, owner):
     """Annotate each item with .price (each), .total, .owned (copies of the card owned)."""
     items = list(items)
     low = cheapest([i.card_id for i in items])
+    low_foil = cheapest_foil([i.card_id for i in items if i.foil])
     owned = ownership.owned_counts(owner, [str(i.card_id) for i in items])
     for i in items:
         price = i.printing.price_for("foil" if i.foil else "nonfoil") if i.printing else None
+        if price is None and i.foil:
+            price = low_foil.get(i.card_id)
         i.price = price if price is not None else low.get(i.card_id)
         i.total = (i.price or 0) * i.quantity
         i.owned = owned.get(str(i.card_id), 0)

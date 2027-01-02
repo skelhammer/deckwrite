@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from cards import stores
 from cards.models import Card, Printing
 
 from . import binders as binder_ops
@@ -40,6 +41,7 @@ def _list_context(request, wl):
         "items": items,
         "count": sum(i.quantity for i in items),
         "total": sum(i.total for i in items),
+        "stores": stores.totals(items),
         "binder_names": binder_ops.binder_names(request.user),
         "deck_places": binder_ops.deck_places(request.user),
     }

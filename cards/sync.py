@@ -562,6 +562,9 @@ def run_sync(sync_log, client=None, force=False, auto=False):
                 sync_combos(progress)
             except Exception as exc:
                 log.warning("Combos not updated: %s", exc)
+            from .stores import sync_stores
+
+            sync_stores(progress)  # a store that fails keeps its old prices
         try:  # new prices: note what everyone's collection and decks are worth now
             from collection.values import snapshot_everyone
 

@@ -11,7 +11,7 @@ from django.utils import timezone
 from cards.models import Card, Printing, PricePoint
 
 from .models import DeckSlot, Finish, OwnedCopy, WishItem
-from .wishlists import cheapest
+from .wishlists import cheapest, cheapest_foil
 
 
 def tracked_printings():
@@ -96,10 +96,11 @@ def check_alerts(now=None):
     """Mark wish-list items whose price fell to their alert (or below). Returns how many fired."""
     now = now or timezone.now()
     items = list(WishItem.objects.filter(alert_below__isnull=False, alert_hit_at__isnull=True).select_related("printing"))
-    low = cheapest([i.card_id for i in items if not i.printing_id])
+    low = {False: cheapest([i.card_id for i in items if not i.printing_id and not i.foil]),
+           True: cheapest_foil([i.card_id for i in items if not i.printing_id and i.foil])}
     fired = 0
     for i in items:
-        price = i.printing.price_for("foil" if i.foil else "nonfoil") if i.printing else low.get(i.card_id)
+        price = i.printing.price_for("foil" if i.foil else "nonfoil") if i.printing else low[i.foil].get(i.card_id)
         if price is not None and price <= i.alert_below:
             i.alert_hit_at, i.alert_price = now, price
             i.save(update_fields=["alert_hit_at", "alert_price"])

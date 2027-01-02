@@ -47,6 +47,7 @@ data/         (gitignored) downloaded bulk files and cached images
 | --- | --- | --- |
 | [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) | Oracle Cards (one per card), Default Cards (every printing), Oracle Tags (Tagger tags with hierarchy) | Downloaded on sync as gzipped JSON Lines and upserted into Postgres. Supplies text, types, mana value, color identity, legalities, the `game_changer` flag, rarity, images and daily retail prices. |
 | [MTGJSON](https://mtgjson.com/downloads/all-files/) | Buylist (cash) and retail prices per provider | Phase 4: downloaded on sync for cash prices. Expect gaps for cheap cards. |
+| [Card Kingdom](https://api.cardkingdom.com/api/v2/pricelist) and [Mana Pool](https://manapool.com/api/v1/prices/singles) | Near mint prices per printing and finish | Public price lists keyed by Scryfall id, loaded into `StorePrice` at each sync (`cards/stores.py`, or `manage.py sync_stores`). Shown on card pages and wish list totals only; everything else uses the TCGplayer price. A store that fails keeps its old prices. |
 | [Commander Spellbook](https://commanderspellbook.com/) | Every known combo | Bulk file, downloaded on sync at most weekly and matched locally. |
 
 Rules for these sources:

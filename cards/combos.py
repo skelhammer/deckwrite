@@ -28,14 +28,14 @@ def due():
     return last is None or last < timezone.now() - REFRESH_EVERY
 
 
-def read_variants(path):
-    """Yield each entry of the file's "variants" list without holding the whole file in memory."""
+def read_entries(path, key="variants"):
+    """Yield each entry of the list under ``key`` in a JSON file without holding the whole file in memory."""
     decode = json.JSONDecoder().raw_decode
     with open(path, "rb") as probe:
         packed = probe.read(2) == b"\x1f\x8b"
     with (gzip.open if packed else open)(path, "rt", encoding="utf-8") as f:
         text = f.read(CHUNK)
-        i = text.index("[", text.index('"variants"')) + 1
+        i = text.index("[", text.index(f'"{key}"')) + 1
         while True:
             while i < len(text) and text[i] in " ,\n\r\t":
                 i += 1
@@ -46,7 +46,7 @@ def read_variants(path):
             except ValueError:  # cut off mid-entry: read on
                 more = f.read(CHUNK)
                 if not more:
-                    raise RuntimeError("The combo file ends too early")
+                    raise RuntimeError("The file ends too early")
                 text, i = text[i:] + more, 0
                 continue
             yield entry
@@ -88,7 +88,7 @@ def import_combos(path, progress=None):
     with transaction.atomic():
         ComboCard.objects.all()._raw_delete(ComboCard.objects.db)
         Combo.objects.all()._raw_delete(Combo.objects.db)
-        for v in read_variants(path):
+        for v in read_entries(path):
             found = read_combo(v, known)
             if not found:
                 continue

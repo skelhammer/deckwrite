@@ -78,6 +78,15 @@ class PriceHistoryTests(DeckTestBase):
         self.assertIsNone(item.alert_below)
         self.assertIsNone(item.alert_hit_at)
 
+    def test_a_foil_alert_waits_for_the_foil_price(self):
+        self.set_price(self.legend, Decimal("2.00"))
+        item = WishItem.objects.create(wishlist=WishList.objects.create(owner=self.user, name="Wants"), card=self.legend, foil=True, alert_below=Decimal("5"))
+        self.assertEqual(prices.check_alerts(), 0)
+        self.legend.printings.update(price_retail_foil=Decimal("4.50"))
+        self.assertEqual(prices.check_alerts(), 1)
+        item.refresh_from_db()
+        self.assertEqual(item.alert_price, Decimal("4.50"))
+
     def test_alert_needs_a_price(self):
         wl = WishList.objects.create(owner=self.user, name="Wants")
         item = WishItem.objects.create(wishlist=wl, card=self.legend)

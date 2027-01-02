@@ -17,7 +17,7 @@ from collection.forms import AddCopyForm
 from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSearch
 
 from .icons import ICONS
-from . import backups, glossary, glossary_text, images
+from . import backups, glossary, glossary_text, images, stores
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, Set, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
@@ -210,6 +210,7 @@ def detail(request, oracle_id):
     context = card_context(request, card)
     context["add_form"] = AddCopyForm(card=card) if any(not p.digital for p in context["printings"]) else None
     context.update(price_history(card, context["owned"]))
+    stores.by_printing(context["printings"])
     context["precons"] = list(
         Precon.objects.filter(cards__card=card).distinct().order_by("-released_at")[:40]
     )

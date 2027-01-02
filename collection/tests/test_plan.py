@@ -12,7 +12,7 @@ import httpx
 from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 
-from cards.combos import import_combos, read_variants
+from cards.combos import import_combos, read_entries
 from cards.models import Card, Combo, ComboCard, Printing
 from collection import combos, edhrec, planner, themes
 from collection.models import Deck, DeckSlot, DeckVersion, WishItem
@@ -61,7 +61,7 @@ class ComboTests(DeckTestBase):
             path = Path(tmp) / "x.json"
             path.write_text('{"variants": [{"id": "a", "uses": [', encoding="utf-8")
             with self.assertRaises(RuntimeError):
-                list(read_variants(path))
+                list(read_entries(path))
         self.assertEqual(Combo.objects.count(), 1)
 
     def test_in_the_deck_and_one_card_away(self):

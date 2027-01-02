@@ -503,17 +503,13 @@ form.cancel { text-align: right; margin-top: 6px; }
 .arthero .pp { width: 20px; height: 20px; font-size: var(--f-2xs); }
 .vfilter { max-width: 320px; margin-bottom: 10px; }
 .versions { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
-.version { display: grid; grid-template-columns: 64px minmax(0, 1fr) 96px 96px; gap: 14px; align-items: center; padding: 8px 14px 8px 8px; border-radius: 12px; background: var(--panel); box-shadow: var(--sh1); }
+.version { display: grid; grid-template-columns: 64px minmax(0, 1fr) 290px; gap: 14px; align-items: center; padding: 8px 14px 8px 8px; border-radius: 12px; background: var(--panel); box-shadow: var(--sh1); }
 .version.findoff { display: none; }
 .vthumb { position: relative; display: block; }
 .vthumb img { width: 64px; height: auto; border-radius: 4px; display: block; }
 .vthumb span { position: absolute; left: 3px; bottom: 3px; background: rgba(0,0,0,.75); color: #fff; font-size: 10px; padding: 0 4px; border-radius: 4px; }
 .vset b { font-weight: 600; }
 .vset small { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; color: var(--muted); font-size: var(--f-xs); margin-top: 3px; }
-.vprice { display: flex; flex-direction: column; align-items: flex-end; font-variant-numeric: tabular-nums; }
-.vprice span { font-size: var(--f-xs); font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
-.vprice.foil span { color: #f0884a; }
-.vprice b { font-size: var(--f-md); }
 
 /* ---------- binder to deck, commander picker, foils ---------- */
 .binderdeck { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 14px; margin-bottom: 16px; }
@@ -535,8 +531,7 @@ form.cancel { text-align: right; margin-top: 6px; }
 @media (max-width: 720px) {
   .collhead { grid-template-columns: 1fr; justify-items: center; }
   .binders { width: 100%; grid-template-columns: 1fr; }
-  .version { grid-template-columns: 52px minmax(0, 1fr) 72px; }
-  .version .vprice.foil { grid-column: 3; }
+  .version { grid-template-columns: 52px minmax(0, 1fr); } .vstores { grid-column: 1 / -1; }
   .vthumb img { width: 52px; }
   .arthero { min-height: 170px; }
   .arthero h1 { font-size: var(--f-2xl); }
@@ -2142,3 +2137,11 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .tunerow .colors { margin: 0; padding: 0; border: 0; } .tunerow .colors legend { margin-bottom: 6px; padding: 0; color: var(--muted); font-size: var(--f-sm); }
 .tunego { display: flex; gap: 10px; } .planbox > .planthemes, .planbox > .seg { margin-top: 16px; }
 @media (max-width: 760px) { .tunerow { grid-template-columns: 1fr 1fr; } .tunerow.lead, .tunerow.tags { grid-template-columns: minmax(0, 1fr); } }
+/* ---- what each store asks ---- */
+.vstores { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: var(--f-sm); font-variant-numeric: tabular-nums; }
+.vstores :is(th, td) { padding: 2px 0; border: 0; background: none; text-align: right; } .vstores tr > :first-child { width: 40%; text-align: left; font-weight: 500; color: var(--muted); }
+.vstores thead th { font-size: var(--f-xs); font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); } .vstores thead .foil { color: #f0884a; }
+.vstores a { color: inherit; text-decoration: none; } .vstores a:hover { color: var(--gold); } .vstores .best { color: var(--ok); font-weight: 700; }
+.wstores { list-style: none; display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; padding: 0; } .wstores li { display: grid; gap: 2px; min-width: 150px; padding: 10px 14px; border-radius: 12px; background: var(--panel); box-shadow: var(--sh1); }
+.wstores span, .wstores small { color: var(--muted); font-size: var(--f-xs); } .wstores b { font-size: var(--f-lg); font-variant-numeric: tabular-nums; }
+@media (max-width: 720px) { .wstores { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .wstores li { min-width: 0; padding: 10px; } }

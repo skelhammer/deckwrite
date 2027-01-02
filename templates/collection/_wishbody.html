@@ -1,5 +1,6 @@
 {% load mtg %}{% comment %}A wish list's cards and its add box: on its own page and on a deck's Wish list tab.{% endcomment %}
-{% if items %}<p class="note">{{ count }} card{{ count|pluralize }} · about {{ total|usd }} at the cheapest prices</p>{% endif %}
+{% if items %}<p class="note">{{ count }} card{{ count|pluralize }}{% if stores %} · at the cheapest version of each, unless you picked one{% else %} · about {{ total|usd }} at the cheapest prices{% endif %}</p>{% endif %}
+{% if stores %}<ul class="wstores">{% for s in stores %}<li><span>{{ s.label }}</span><b>{{ s.total|usd }}</b>{% if s.missing %}<small>without {{ s.missing }} card{{ s.missing|pluralize }} it doesn't have</small>{% endif %}</li>{% endfor %}</ul>{% endif %}
 <form method="post" action="{% if deck %}{% url 'collection:wishlist_add_any' %}{% else %}{% url 'collection:wishlist_add' wl.pk %}{% endif %}" class="box addcard row" data-live data-refocus="name">{% csrf_token %}{% if deck %}<input type="hidden" name="deck" value="{{ deck.pk }}">{% endif %}
   <label class="grow">Add a card{% include "partials/_suggest.html" %}</label>
   <label>Qty<input type="number" name="quantity" value="1" min="1" max="99"></label>

@@ -359,3 +359,26 @@ class ComboCard(models.Model):
     combo = models.ForeignKey(Combo, on_delete=models.CASCADE, related_name="cards")
     card = models.ForeignKey(Card, on_delete=models.CASCADE, related_name="+")
     must_be_commander = models.BooleanField(default=False)
+
+
+class StorePrice(models.Model):
+    """What a store besides TCGplayer asks for a printing, near mint. Replaced at each card-data sync (cards/stores.py)."""
+
+    class Store(models.TextChoices):
+        CARD_KINGDOM = "cardkingdom", "Card Kingdom"
+        MANA_POOL = "manapool", "Mana Pool"
+
+    printing = models.ForeignKey(Printing, on_delete=models.CASCADE, related_name="store_prices")
+    store = models.CharField(max_length=20, choices=Store.choices)
+    price = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_foil = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    price_etched = models.DecimalField(max_digits=10, decimal_places=2, null=True)
+    url = models.CharField(max_length=300, blank=True)
+    url_foil = models.CharField(max_length=300, blank=True)
+    as_of = models.DateTimeField()
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["printing", "store"], name="storeprice_unique")]
+
+    def __str__(self):
+        return f"{self.get_store_display()}: {self.printing_id}"

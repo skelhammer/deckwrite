@@ -34,11 +34,11 @@ def due():
     return last is None or last < timezone.now() - REFRESH_EVERY
 
 
-def download(dest, progress=None, url=FILES_URL, packed=False):
+def download(dest, progress=None, url=FILES_URL, packed=False, agent=None):
     """Save ``url`` to ``dest``. ``packed`` keeps a gzipped response as it was sent instead of unpacking it."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     part = dest.with_name(dest.name + ".part")
-    headers = {"User-Agent": settings.SCRYFALL_USER_AGENT}
+    headers = {"User-Agent": agent or settings.SCRYFALL_USER_AGENT}
     with httpx.stream("GET", url, headers=headers, follow_redirects=True, timeout=120) as r:
         r.raise_for_status()
         total, done = int(r.headers.get("Content-Length") or 0), 0

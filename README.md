@@ -9,7 +9,7 @@ A self-hosted Commander deck builder that knows every Magic: The Gathering card,
 - **Every card, offline.** A *Sync card data* button downloads Scryfall's daily bulk files (about 110 MB compressed) and loads roughly 36,000 cards (Arena-only ones included), 105,000 paper printings and 230,000 community tags into PostgreSQL in about a minute.
 - **Saved searches.** Keep any card search under a name and run it again in one click.
 - **Card search** by name (typo-tolerant), rules text (with "exact phrases" and -excluded words), type, colors (exactly these, these or fewer, these and more, any of these, or how many), format legality, mana value, power and toughness, price, set, rarity, artist, date, keyword, job, and Scryfall Tagger tags (e.g. `ramp`, `board-wipe`, including sub-tags). **Can be a commander** only finds ones legal in Commander, or in the commander format you pick. Open a card and flip through the results with the arrows, arrow keys or a swipe.
-- **Card pages** with Oracle text, legality, tags, official rulings and every paper printing with its TCGplayer price, links to buy it and to Scryfall, and the date of those prices.
+- **Card pages** with Oracle text, legality, tags, official rulings and every paper printing with its price at TCGplayer, Card Kingdom and Mana Pool (the lowest stands out, and each links to the store), and a link to Scryfall.
 - **Image cache.** Card images are fetched once from Scryfall's CDN and served from disk after that.
 - **Collection import from ManaBox.** Upload a CSV export (whole collection or one binder) and see what will be added, changed or removed before anything is saved. Re-importing the same file never doubles anything; rows that don't match a card can be fixed by hand, and the fix is remembered.
 - **Binders become decks.** Tick which ManaBox binders are decks during import; re-importing updates them. Or pick one of your decks for a binder (or a single deck's file) to replace; the choice is remembered, and the old list stays in the deck's History.
@@ -100,6 +100,7 @@ Tests use small made-up card data and a fake Scryfall, so they run offline.
 | [Scryfall bulk data](https://scryfall.com/docs/api/bulk-data) | Cards, printings, legality, retail prices, images, Oracle tags |
 | [MTGJSON](https://mtgjson.com/) (planned) | Cash (buylist) prices |
 | [Commander Spellbook](https://commanderspellbook.com/) | Combos |
+| [Card Kingdom](https://www.cardkingdom.com/) and [Mana Pool](https://manapool.com/) | Their own prices, next to TCGplayer's |
 
 Downloaded data stays on your machine: bulk files and cached images go in `data/`, which is gitignored, and this repository never contains Scryfall or MTGJSON data. The app identifies itself to Scryfall with a User-Agent, uses bulk files instead of thousands of API calls, and caches images locally, in line with [Scryfall's API guidelines](https://scryfall.com/docs/api). Scryfall prices are updated about once a day, so every price is shown with its sync date.
 
