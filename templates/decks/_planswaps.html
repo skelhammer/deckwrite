@@ -12,9 +12,9 @@
   <li class="swap lead">
     <div class="planpick">New commander
       <span class="grow"></span>{% if s.owned == "spare" %}<span class="chip ok">you own it</span>{% else %}<span class="chip">{% if deck.on_arena %}{{ s.add.arena_rarity }} wildcard{% else %}${{ s.price }}{% endif %}</span>{% endif %}</div>
-    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b></span></a>{% endif %}
+    {% if s.cut %}{% url 'cards:detail' s.cut.pk as uo %}<a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.cut.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Take out</small><b>{{ s.cut.name }}</b><small>{{ s.cut|cost }}</small></span></a>{% endif %}
     <span class="swaparrow" aria-hidden="true">→</span>
-    {% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add.mana_cost|mana }}</small></span></a>
+    {% url 'cards:detail' s.add.pk as ui %}<a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.add.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><small>Put in</small><b>{{ s.add.name }}</b><small>{{ s.add|cost }}</small></span></a>
   </li>
   {% endif %}{% endwith %}
   {% for s in swaps|slice:":10" %}{% include "decks/_planswap.html" %}{% endfor %}

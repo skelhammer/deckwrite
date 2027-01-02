@@ -23,14 +23,14 @@
 
 {% if alerts %}
 <h2 class="fmt-title">Price alerts</h2>
-<ul class="alertlist notice ok-box">{% for i in alerts %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a> is {{ i.alert_price|usd }} (alert at {{ i.alert_below|usd }}) · <a href="{% url 'collection:wishlist' i.wishlist_id %}">{{ i.wishlist.title }}</a></li>{% endfor %}</ul>
+<ul class="alertlist notice ok-box">{% for i in alerts %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a>{{ i.card|cost }} is {{ i.alert_price|usd }} (alert at {{ i.alert_below|usd }}) · <a href="{% url 'collection:wishlist' i.wishlist_id %}">{{ i.wishlist.title }}</a></li>{% endfor %}</ul>
 {% endif %}
 {% if movers and movers.up or movers and movers.down %}
 <div class="results-head"><h2 class="fmt-title" style="margin:0">Biggest price changes</h2>
   <nav class="seg small">{% for d, l in day_choices %}<a href="?days={{ d }}"{% if movers.days == d %} aria-current="page"{% endif %}>{{ l }}</a>{% endfor %}</nav></div>
 <div class="movers">
   {% for title, rows in mover_lists %}{% box title %}
-    <ol>{% for r in rows %}<li><span><a href="{% url 'cards:detail' r.card.pk %}" data-panel="{% url 'cards:detail' r.card.pk %}panel/">{{ r.card.name }}</a><br><small>{{ r.printing.set_code|upper }}{% if r.finish != "nonfoil" %} · {{ r.finish }}{% endif %} · {{ r.then|usd }} → {{ r.now|usd }}{% if r.quantity > 1 %} · you have {{ r.quantity }}{% endif %}</small></span>
+    <ol>{% for r in rows %}<li><span><a href="{% url 'cards:detail' r.card.pk %}" data-panel="{% url 'cards:detail' r.card.pk %}panel/">{{ r.card.name }}</a>{{ r.card|cost }}<br><small>{{ r.printing|seticon }}{{ r.printing.set_code|upper }}{% if r.finish != "nonfoil" %} · {{ r.finish }}{% endif %} · {{ r.then|usd }} → {{ r.now|usd }}{% if r.quantity > 1 %} · you have {{ r.quantity }}{% endif %}</small></span>
       <b class="{% if r.total > 0 %}up{% else %}down{% endif %}">{% if r.total > 0 %}+{% else %}−{% endif %}{{ r.total|absval|usd }}{% if r.pct is not None %}<br><small>{{ r.pct|floatformat:0 }}%</small>{% endif %}</b></li>{% empty %}<li class="muted">None.</li>{% endfor %}</ol>
   {% endbox %}{% endfor %}
 </div>

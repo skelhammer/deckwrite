@@ -37,7 +37,7 @@
 </div>
 <p class="muted small">{{ page.paginator.count }} deck{{ page.paginator.count|pluralize }}</p>
 {% if page.object_list %}
-<ul class="tiles">{% for p in page %}{% url 'decks:precon' p.pk as link %}{% tile p.name url=link art=p.cover %}<small>{{ p.kind }} · {{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"M Y" }}{% endif %}</small><small>{{ p.card_count }} cards · {% if p.owned %}you own {{ p.owned }} of {{ p.unique_cards }} <span class="xbar" style="--p: {{ p.pct }}%" aria-hidden="true"></span>{% else %}you own none yet{% endif %}</small>{% endtile %}{% endfor %}</ul>
+<ul class="tiles">{% for p in page %}{% url 'decks:precon' p.pk as link %}{% tile p.name url=link art=p.cover %}<small>{{ p.kind }} · {{ p|seticon }}{{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"M Y" }}{% endif %}</small><small>{{ p.card_count }} cards · {% if p.owned %}you own {{ p.owned }} of {{ p.unique_cards }} <span class="xbar" style="--p: {{ p.pct }}%" aria-hidden="true"></span>{% else %}you own none yet{% endif %}</small>{% endtile %}{% endfor %}</ul>
 {% include "partials/pager.html" %}
 {% else %}
 {% blank "No precon matches" note="Try another name or kind." %}{% endblank %}

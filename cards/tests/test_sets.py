@@ -124,3 +124,36 @@ class TokenImportTests(DeckTestBase):
         self.bolt.refresh_from_db()
         self.assertEqual(self.bolt.tokens, [tid])
         self.assertEqual(Token.objects.get().label, "2/2 Testling")
+
+
+class SymbolTests(DeckTestBase):
+    def test_set_icon_and_cost(self):
+        from types import SimpleNamespace as N
+
+        from cards.templatetags.mtg import cost, seticon
+
+        mark = seticon(N(set_code="SOC", rarity="mythic"))
+        self.assertIn('class="si mythic"', mark)
+        self.assertIn(reverse("cards:set_icon", args=["soc"]), mark)
+        self.assertEqual([seticon(""), seticon(None), seticon('x")<b>')], ["", "", ""])
+        self.assertEqual(cost(N(mana_cost="", card_faces=[])), "")
+        self.assertIn("cU", cost(N(mana_cost="", card_faces=[{"mana_cost": "{1}{U}"}, {"mana_cost": ""}])))
+
+    def test_missing_icons_are_downloaded_once(self):
+        import tempfile
+        from pathlib import Path
+        from unittest import mock
+
+        from cards import set_icons
+        from cards.models import Set
+
+        for code in ("soc", "psoc"):  # a set and its promos share a symbol
+            Set.objects.create(code=code, name=code, icon_url="https://svgs.scryfall.io/sets/soc.svg?1")
+        client = mock.Mock()
+        client.fetch_image.return_value = b"<svg/>"
+        with tempfile.TemporaryDirectory() as tmp, self.settings(DATA_DIR=Path(tmp)):
+            self.assertEqual([set_icons.fetch_missing(client), set_icons.fetch_missing(client)], [1, 0])
+            page = self.client.get(reverse("cards:set_icon", args=["psoc"]))
+            self.assertEqual(b"".join(page.streaming_content), b"<svg/>")
+            for close in page._resource_closers:  # page.close() would end the database connection too
+                close()

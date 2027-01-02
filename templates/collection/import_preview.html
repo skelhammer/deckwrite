@@ -72,7 +72,7 @@
       {% for r in unmatched %}
       <tr>
         <td class="muted">{{ r.line }}</td>
-        <td>{{ r.quantity }}× {{ r.name }} <span class="muted">{{ r.set_code|upper }} {{ r.collector_number }}</span></td>
+        <td>{{ r.quantity }}× {{ r.name }} <span class="muted">{{ r.set_code|seticon }}{{ r.set_code|upper }} {{ r.collector_number }}</span></td>
         <td><select name="fix_{{ r.line }}" aria-label="Card for line {{ r.line }}">
           <option value="">Skip</option>
           {% for c in r.candidates %}<option value="{{ c.printing_id }}" {% if choices.fixups|get_item:r.line == c.printing_id %}selected{% endif %}>{{ c.label }}</option>{% endfor %}

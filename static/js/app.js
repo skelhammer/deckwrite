@@ -442,6 +442,8 @@
     const img = $("[data-version-img]"), label = $("[data-version-label]");
     if (img && pick.dataset.img) img.src = pick.dataset.img;
     if (label) label.textContent = pick.dataset.label;
+    const icon = $("[data-version-icon]"), si = $(".vtset .si", pick.closest(".vtile"));
+    if (icon && si) icon.replaceChildren(si.cloneNode());
     $$(".vtile.current").forEach(r => r.classList.remove("current"));
     pick.closest(".vtile").classList.add("current");
     const dlg = pick.closest("dialog");
@@ -573,6 +575,7 @@
       if (c.img) b.querySelector("img").src = c.img;
       b.querySelector("b").textContent = c.name;
       b.querySelector("small").textContent = c.type;
+      if (c.cost) b.querySelector("b").insertAdjacentHTML("beforeend", c.cost);  // pips made by the server
       list.appendChild(b);
     });
     list.hidden = !cards.length;

@@ -2,7 +2,6 @@
 
 import re
 
-from django.conf import settings
 from django.contrib import messages
 from django.db.models import Count, Sum
 from django.http import FileResponse, Http404
@@ -14,6 +13,7 @@ from collection.models import OwnedCopy
 
 from .models import Printing, Set
 from .scryfall import ScryfallClient, ScryfallError
+from .set_icons import fetch, icon_path
 
 KINDS = {
     "main": ("Main sets", {"expansion", "core", "masters", "draft_innovation", "eternal"}),
@@ -117,19 +117,17 @@ def set_missing_to_wishlist(request, code):
 def set_icon(request, code):
     """A set's symbol, fetched once from Scryfall and kept on disk."""
     s = get_object_or_404(Set, code=code)
-    path = settings.DATA_DIR / "sets" / f"{re.sub(r'[^a-z0-9]', '_', s.code.lower())}.svg"
+    if not s.icon_url:
+        raise Http404
+    path = icon_path(s.icon_url)
     if not path.exists():
-        if not s.icon_url:
-            raise Http404
         try:
             with ScryfallClient(timeout=20) as client:
-                content = client.fetch_image(s.icon_url)
+                fetch(s.icon_url, client)
         except (ScryfallError, OSError):
             raise Http404
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(content)
     response = FileResponse(path.open("rb"), content_type="image/svg+xml")
-    # Shown in <img> tags only; if opened directly, nothing in it may run.
+    # Shown as pictures only; if opened directly, nothing in it may run.
     response["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'; sandbox"
     patch_cache_control(response, private=True, max_age=60 * 60 * 24 * 30)
     return response

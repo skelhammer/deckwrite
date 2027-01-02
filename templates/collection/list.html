@@ -161,7 +161,7 @@
     </a>
     {% if c.quantity > 1 %}<b class="pqty">×{{ c.quantity }}</b>{% endif %}
     {% if c.unit_price is not None %}<span class="pprice">{{ c.unit_price|price_tag:c.finish }}</span>{% endif %}
-    <span class="cap"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ here|urlencode }}">{{ c.printing.set_code|upper }} #{{ c.printing.collector_number }} · {{ c.condition }}</a>{% if c.location and not binder %} · {% include "collection/_where.html" with loc=c.location %}{% endif %}</span>
+    <span class="cap"><a href="{% url 'collection:copy_edit' c.pk %}?next={{ here|urlencode }}">{{ c.printing|seticon }}{{ c.printing.set_code|upper }} #{{ c.printing.collector_number }} · {{ c.condition }}</a>{% if c.location and not binder %} · {% include "collection/_where.html" with loc=c.location %}{% endif %}</span>
   </li>
   {% endfor %}
 </ul>
@@ -176,13 +176,13 @@
   {% for c in page %}
     <tr>
       <td class="sel"><input type="checkbox" name="copy" value="{{ c.pk }}" form="bulk" aria-label="Select {{ c.printing.card.name }}"></td>
-      <td>{% url 'cards:detail' c.printing.card_id as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/?printing={{ c.printing_id }}" data-owned="{{ c.pk }}" data-name="{{ c.printing.card.name }}"{% if c.finish != "nonfoil" %} data-foil="{{ c.finish }}"{% endif %}{% if c.printing.images %} data-img="{% card_img c.printing 'normal' 0 %}"{% endif %}>{{ c.printing.card.name }}</a>{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
+      <td>{% url 'cards:detail' c.printing.card_id as detail_url %}<a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/?printing={{ c.printing_id }}" data-owned="{{ c.pk }}" data-name="{{ c.printing.card.name }}"{% if c.finish != "nonfoil" %} data-foil="{{ c.finish }}"{% endif %}{% if c.printing.images %} data-img="{% card_img c.printing 'normal' 0 %}"{% endif %}>{{ c.printing.card.name }}</a>{{ c.printing.card|cost }}{% if c.finish != "nonfoil" %} <span class="badge foil">{{ c.get_finish_display }}</span>{% endif %}{% if c.language != "en" %} <span class="badge">{{ c.language|upper }}</span>{% endif %}</td>
       <td class="num">
         <form method="post" action="{% url 'collection:copy_step' c.pk %}" class="stepper" data-live>{% csrf_token %}<input type="hidden" name="next" value="{{ here }}">
           <button type="submit" name="delta" value="-1" aria-label="One fewer {{ c.printing.card.name }}">−</button><b>{{ c.quantity }}</b><button type="submit" name="delta" value="1" aria-label="One more {{ c.printing.card.name }}">+</button>
         </form>
       </td>
-      <td><span title="{{ c.printing.set_name }}">{{ c.printing.set_code|upper }}</span> <span class="muted">#{{ c.printing.collector_number }}</span></td>
+      <td><span title="{{ c.printing.set_name }}">{{ c.printing|seticon }}{{ c.printing.set_code|upper }}</span> <span class="muted">#{{ c.printing.collector_number }}</span></td>
       <td class="hide-sm">{{ c.condition }}</td>
       {% if not binder %}<td class="hide-sm"><a class="muted" href="?location={{ c.location|default:'-'|urlencode }}">{% if c.location %}{% include "collection/_where.html" with loc=c.location %}{% else %}—{% endif %}</a></td>{% endif %}
       <td class="num">{{ c.unit_price|usd }}</td>

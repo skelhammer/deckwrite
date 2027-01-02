@@ -562,6 +562,12 @@ def run_sync(sync_log, client=None, force=False, auto=False):
                 sync_combos(progress)
             except Exception as exc:
                 log.warning("Combos not updated: %s", exc)
+            try:
+                from .set_icons import fetch_missing
+
+                fetch_missing(client, progress)
+            except Exception as exc:
+                log.warning("Set icons not downloaded: %s", exc)
             from .stores import sync_stores
 
             sync_stores(progress)  # a store that fails keeps its old prices

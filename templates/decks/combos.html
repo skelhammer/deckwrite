@@ -1,4 +1,4 @@
-{% extends "decks/_frame.html" %}
+{% extends "decks/_frame.html" %}{% load mtg %}
 {% block title %}{{ deck.name }}: combos{% endblock %}
 {% block deck_tabs %}{% include "decks/_tabs.html" with tab="combos" %}{% endblock %}
 {% block deck_body %}
@@ -19,7 +19,7 @@
 <div class="combogrid">
 {% for n in near %}
 <section class="combogroup">
-  <h3>Add {{ n.card.name }} {% if n.owned %}<span class="chip ok">you own it</span>{% elif n.price %}<span class="chip">${{ n.price }}</span>{% endif %}</h3>
+  <h3>Add {{ n.card.name }}{{ n.card|cost }} {% if n.owned %}<span class="chip ok">you own it</span>{% elif n.price %}<span class="chip">${{ n.price }}</span>{% endif %}</h3>
   <ul class="combos">{% for f in n.found %}{% include "decks/_combo.html" %}{% endfor %}</ul>
 </section>
 {% empty %}<p class="muted">None.</p>
@@ -31,7 +31,7 @@
 <div class="combogrid">
 {% for n in maybe %}
 <section class="combogroup">
-  <h3>Add {{ n.card.name }} {% if n.owned %}<span class="chip ok">you own it</span>{% elif n.price %}<span class="chip">${{ n.price }}</span>{% endif %}</h3>
+  <h3>Add {{ n.card.name }}{{ n.card|cost }} {% if n.owned %}<span class="chip ok">you own it</span>{% elif n.price %}<span class="chip">${{ n.price }}</span>{% endif %}</h3>
   <ul class="combos">{% for f in n.found %}{% include "decks/_combo.html" %}{% endfor %}</ul>
 </section>
 {% endfor %}

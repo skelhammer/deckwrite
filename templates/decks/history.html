@@ -15,8 +15,8 @@
   <li class="ventry">
     {% if e.added or e.removed %}
     <div class="vdiff">
-      {% for a in e.added %}<span class="vadd">+{{ a.n }} {% if a.card %}{% url 'cards:detail' a.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ a.card.name }}</a>{% else %}a removed card{% endif %}{% if a.board %} <small>({{ a.board }})</small>{% endif %}</span>{% endfor %}
-      {% for r in e.removed %}<span class="vdel">−{{ r.n }} {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ r.card.name }}</a>{% else %}a removed card{% endif %}{% if r.board %} <small>({{ r.board }})</small>{% endif %}</span>{% endfor %}
+      {% for a in e.added %}<span class="vadd">+{{ a.n }} {% if a.card %}{% url 'cards:detail' a.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ a.card.name }}</a>{{ a.card|cost }}{% else %}a removed card{% endif %}{% if a.board %} <small>({{ a.board }})</small>{% endif %}</span>{% endfor %}
+      {% for r in e.removed %}<span class="vdel">−{{ r.n }} {% if r.card %}{% url 'cards:detail' r.card.pk as u %}<a href="{{ u }}" data-panel="{{ u }}panel/">{{ r.card.name }}</a>{{ r.card|cost }}{% else %}a removed card{% endif %}{% if r.board %} <small>({{ r.board }})</small>{% endif %}</span>{% endfor %}
     </div>
     {% endif %}
     <div class="vhead">

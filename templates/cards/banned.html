@@ -19,7 +19,7 @@
 <section class="notice {% if show == 'gc' %}warn{% else %}bad{% endif %} inyourdecks">
   <p><b>{% if show == "gc" %}Game Changers in your {{ profile.name }} decks{% else %}Not legal and in your {{ profile.name }} decks{% endif %}</b></p>
   <ul class="rlist">
-    {% for e in in_decks %}<li class="lvl-{% if show == 'gc' %}warn{% else %}bad{% endif %}">{% url 'cards:detail' e.card.pk as detail_url %}<b><a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/">{{ e.card.name }}</a></b><span>{% for d in e.decks %}<a href="{% url 'decks:view' d.deck.pk %}">{{ d.deck.name }}</a>{% if d.house_rule %} (house rule){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></li>{% endfor %}
+    {% for e in in_decks %}<li class="lvl-{% if show == 'gc' %}warn{% else %}bad{% endif %}">{% url 'cards:detail' e.card.pk as detail_url %}<b><a href="{{ detail_url }}" data-panel="{{ detail_url }}panel/">{{ e.card.name }}</a>{{ e.card|cost }}</b><span>{% for d in e.decks %}<a href="{% url 'decks:view' d.deck.pk %}">{{ d.deck.name }}</a>{% if d.house_rule %} (house rule){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</span></li>{% endfor %}
   </ul>
 </section>
 {% elif show == "banned" %}

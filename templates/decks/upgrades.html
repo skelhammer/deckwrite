@@ -13,9 +13,9 @@
   {% for s in swaps %}
   <li class="swap">
     {% url 'cards:detail' s.out.pk as uo %}{% url 'cards:detail' s.in.pk as ui %}
-    <a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.out.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.out.name }}</b><small>rank {{ s.out_rank|default:"unranked" }} · {{ s.out.mana_cost|mana }}</small></span></a>
+    <a class="swapcard out" href="{{ uo }}" data-panel="{{ uo }}panel/">{% card_img s.out.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.out.name }}</b><small>rank {{ s.out_rank|default:"unranked" }} · {{ s.out|cost }}</small></span></a>
     <span class="swaparrow" aria-label="could become">→</span>
-    <a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.in.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.in.name }}</b><small>rank {{ s.in_rank }} · {{ s.in.mana_cost|mana }}</small></span></a>
+    <a class="swapcard in" href="{{ ui }}" data-panel="{{ ui }}panel/">{% card_img s.in.default_printing "normal" as src %}{% if src %}<img src="{{ src }}" alt="" loading="lazy" width="244" height="340">{% endif %}<span><b>{{ s.in.name }}</b><small>rank {{ s.in_rank }} · {{ s.in|cost }}</small></span></a>
     <div class="swapinfo">
       {% if s.spare > 0 %}<span class="ok">you have {{ s.spare }} spare</span>{% else %}<span class="warn">all yours are in {{ s.decks|join:", " }}</span>{% endif %}
     </div>

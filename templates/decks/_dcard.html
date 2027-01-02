@@ -5,10 +5,10 @@
   <span class="dc-main">
     <span class="dc-name">{{ slot.card.name }}</span>{% if slot.tags %}
     <span class="dc-tags">{% for t in slot.tags %}<i>{{ t }}</i>{% endfor %}</span>{% endif %}
-    <span class="dc-sub"><span class="rar {{ slot.rarity }}" aria-hidden="true"></span>{% if slot.printing %}{{ slot.printing.set_code|upper }} #{{ slot.printing.collector_number }}{% endif %}<span class="dc-type"> · {{ slot.card.type_line }}</span></span>
+    <span class="dc-sub">{% if slot.printing %}{{ slot.printing|seticon }}{{ slot.printing.set_code|upper }} #{{ slot.printing.collector_number }}{% endif %}<span class="dc-type"> · {{ slot.card.type_line }}</span></span>
   </span>
   <span class="dc-badges">{% include "decks/_status.html" %}{% if slot.card.is_game_changer and deck.format.legality_key == 'commander' %}<span class="badge gc" title="Game Changer: counts toward the deck's bracket">GC</span>{% endif %}{% if slot.allowed %}<span class="badge" title="Not legal, but your group allows it">house rule</span>{% elif slot.illegal %}<span class="badge miss" title="Breaks this format's rules: see Info">rules</span>{% endif %}{% if deck.on_arena and not slot.card.arena_rarity %}<span class="badge miss">not on Arena</span>{% endif %}</span>
-  <span class="dc-cost">{{ slot.card.mana_cost|mana }}</span>
+  <span class="dc-cost">{{ slot.card|cost }}{{ slot.printing|seticon }}</span>
   <span class="dc-price">{% if slot.price is not None %}{{ slot.price|price_tag:slot.foil }}{% endif %}</span>
 </a>
 <div class="dc-edit">

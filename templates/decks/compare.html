@@ -47,9 +47,9 @@
 </table>
 
 <div class="cmpcards">
-  <section><h2 class="fmt-title">Only in {{ left.deck.name }} · {{ only_a|length }}</h2><ul class="plain">{% for s in only_a %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a></li>{% endfor %}</ul></section>
-  <section><h2 class="fmt-title">In both · {{ both|length }}</h2><ul class="plain">{% for s in both %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a></li>{% endfor %}</ul></section>
-  <section><h2 class="fmt-title">Only in {{ right.deck.name }} · {{ only_b|length }}</h2><ul class="plain">{% for s in only_b %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a></li>{% endfor %}</ul></section>
+  <section><h2 class="fmt-title">Only in {{ left.deck.name }} · {{ only_a|length }}</h2><ul class="plain">{% for s in only_a %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a>{{ s.card|cost }}</li>{% endfor %}</ul></section>
+  <section><h2 class="fmt-title">In both · {{ both|length }}</h2><ul class="plain">{% for s in both %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a>{{ s.card|cost }}</li>{% endfor %}</ul></section>
+  <section><h2 class="fmt-title">Only in {{ right.deck.name }} · {{ only_b|length }}</h2><ul class="plain">{% for s in only_b %}{% url 'cards:detail' s.card_id as u %}<li><a href="{{ u }}" data-panel="{{ u }}panel/">{{ s.card.name }}</a>{{ s.card|cost }}</li>{% endfor %}</ul></section>
 </div>
 {% elif decks|length < 2 %}
 {% blank "You need two decks to compare" %}<a class="btn primary" href="{% url 'decks:build' %}">{% icon "plus" %}New deck</a>{% endblank %}

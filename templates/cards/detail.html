@@ -19,7 +19,7 @@
     {% if card.arena_rarity %}<p class="note arena-line"><span class="badge arena">Arena</span> {{ card.arena_rarity|capfirst }} on Arena{% if arena_count %} · <b>you have {{ arena_count }}</b>{% endif %}</p>{% endif %}
     {% if owned %}
     <p><strong>{{ owned_total }}</strong> cop{{ owned_total|pluralize:"y,ies" }}</p>
-    <ul class="plain">{% for o in owned %}<li><a href="{% url 'collection:copy_edit' o.pk %}?next={{ request.path|urlencode }}">{{ o.quantity }}× {{ o.printing.set_code|upper }} #{{ o.printing.collector_number }}</a> · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {% include "collection/_where.html" with loc=o.location %}{% endif %}</li>{% endfor %}</ul>
+    <ul class="plain">{% for o in owned %}<li><a href="{% url 'collection:copy_edit' o.pk %}?next={{ request.path|urlencode }}">{{ o.quantity }}× {{ o.printing|seticon }}{{ o.printing.set_code|upper }} #{{ o.printing.collector_number }}</a> · {{ o.get_condition_display }}{% if o.finish != "nonfoil" %} · {{ o.get_finish_display }}{% endif %}{% if o.location %} · {% include "collection/_where.html" with loc=o.location %}{% endif %}</li>{% endfor %}</ul>
     {% else %}<p class="muted">None yet.</p>{% endif %}
     {% if add_form %}
     <details class="addcopy">
@@ -56,7 +56,7 @@
 </div>
 {% if price_printing and not card.arena_only %}
 <section class="panel pricehist">
-  <h2>Price history <span class="muted small">{{ price_printing.set_code|upper }} #{{ price_printing.collector_number }}{% if price_finish != "nonfoil" %} · {{ price_finish }}{% endif %}</span>
+  <h2>Price history <span class="muted small">{{ price_printing|seticon }}{{ price_printing.set_code|upper }} #{{ price_printing.collector_number }}{% if price_finish != "nonfoil" %} · {{ price_finish }}{% endif %}</span>
   {% if price_change %}<span class="delta small {% if price_change.amount > 0 %}up{% elif price_change.amount < 0 %}down{% endif %}">{% if price_change.amount > 0 %}▲ +{% elif price_change.amount < 0 %}▼ −{% endif %}{{ price_change.amount|absval|usd }}{% if price_change.pct is not None %} ({{ price_change.pct|floatformat:1 }}%){% endif %} since {{ price_change.since|date:"M j" }}</span>{% endif %}</h2>
   {% if price_chart %}{% include "partials/_linechart.html" with chart=price_chart label="Price" %}
   {% elif price_points %}<p class="note">Price history started {{ price_printing.price_points.first.day|date:"M j" }}. A point is added at each card-data sync; the chart appears with the second.</p>
@@ -66,7 +66,7 @@
 {% if precons %}
 <section class="panel">
   <h2>In precon decks <span class="muted small">{{ precons|length }}</span></h2>
-  <ul class="inprecons">{% for p in precons %}<li><a href="{% url 'decks:precon' p.pk %}">{{ p.name }}</a> <span class="muted small">{{ p.kind }} · {{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}</span></li>{% endfor %}</ul>
+  <ul class="inprecons">{% for p in precons %}<li><a href="{% url 'decks:precon' p.pk %}">{{ p.name }}</a> <span class="muted small">{{ p.kind }} · {{ p|seticon }}{{ p.set_code|upper }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}</span></li>{% endfor %}</ul>
 </section>
 {% endif %}
 {% if rulings %}
@@ -83,7 +83,7 @@
     {% for p in printings %}
     <li class="version" data-find="{{ p.set_name|lower }} {{ p.set_code }}">
       <a class="vthumb" href="{% card_img p 'large' 0 %}" target="_blank" rel="noopener" title="Open a large picture">{% if p.images %}<img src="{% card_img p 'small' 0 %}" alt="{{ p.set_name }}" loading="lazy" width="146" height="204">{% endif %}<span>#{{ p.collector_number }}</span></a>
-      <div class="vset"><b>{{ p.set_name }}</b> <span class="muted">{{ p.set_code|upper }}</span><small><span class="rar {{ p.rarity }}"></span>{{ p.get_rarity_display }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}{% with n=owned_by_printing|get_item:p.pk %}{% if n %} · <span class="badge own">you own {{ n }}</span>{% endif %}{% endwith %}</small>
+      <div class="vset">{{ p|seticon }}<b>{{ p.set_name }}</b> <span class="muted">{{ p.set_code|upper }}</span><small>{{ p.get_rarity_display }}{% if p.released_at %} · {{ p.released_at|date:"Y" }}{% endif %}{% with n=owned_by_printing|get_item:p.pk %}{% if n %} · <span class="badge own">you own {{ n }}</span>{% endif %}{% endwith %}</small>
         <small class="stores"><a href="{{ p.scryfall_url }}" target="_blank" rel="noopener noreferrer">Scryfall ↗</a></small></div>
       <table class="vstores"><thead><tr><th></th><th>Normal</th><th class="foil">Foil</th></tr></thead><tbody>{% for s in p.stores %}
         <tr><th>{{ s.label }}</th><td{% if s.best_price %} class="best"{% endif %}>{% if s.url and s.price is not None %}<a href="{{ s.url }}" target="_blank" rel="noopener noreferrer nofollow">{{ s.price|usd }}</a>{% else %}{{ s.price|usd }}{% endif %}</td><td{% if s.best_foil %} class="best"{% endif %}>{% if s.url_foil and s.foil is not None %}<a href="{{ s.url_foil }}" target="_blank" rel="noopener noreferrer nofollow">{{ s.foil|usd }}</a>{% else %}{{ s.foil|usd }}{% endif %}</td></tr>{% endfor %}</tbody></table>

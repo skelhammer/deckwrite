@@ -16,6 +16,7 @@ action, finish, next), "pick" (fills the edit form's version field), or "show" (
       {% if price is not None %}<span class="pprice vtprice">{{ price|price_tag:finish }}</span>{% endif %}
     </button>
     {% if mode == "post" %}</form>{% endif %}
+    <span class="vtset">{{ p|seticon }}{{ p.set_code|upper }} #{{ p.collector_number }}</span>
   </li>
   {% endwith %}{% endfor %}
 </ul>

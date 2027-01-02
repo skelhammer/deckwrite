@@ -64,7 +64,7 @@
       <ul class="hneeds">
         {% if pending %}<li><a href="{% url 'collection:import_preview' pending.pk %}">Finish your import</a><small>{{ pending.filename|default:"Your last upload" }} hasn't been applied.</small></li>{% endif %}
         {% if short %}<li><a href="{% url 'collection:warnings' %}">{{ short|length }} card{{ short|length|pluralize }} short</a><small>In more decks than you own copies of.</small></li>{% endif %}
-        {% for i in alerts|slice:":4" %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a><small>Dropped to {{ i.alert_price|usd }}, on {{ i.wishlist.title }}.</small></li>{% endfor %}
+        {% for i in alerts|slice:":4" %}<li><a href="{% url 'cards:detail' i.card_id %}">{{ i.card.name }}</a>{{ i.card|cost }}<small>Dropped to {{ i.alert_price|usd }}, on {{ i.wishlist.title }}.</small></li>{% endfor %}
       </ul>
     </section>
     {% endif %}

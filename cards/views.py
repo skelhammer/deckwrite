@@ -21,7 +21,7 @@ from . import backups, glossary, glossary_text, images, stores
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, Set, SyncLog, Token
 from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
-from .templatetags.mtg import TYPE_GLYPH, card_img
+from .templatetags.mtg import TYPE_GLYPH, card_img, cost
 
 PAGE_SIZE = 60
 
@@ -345,7 +345,7 @@ def autocomplete(request):
     return JsonResponse({
         "names": [c.name for c in cards],
         "cards": [
-            {"id": str(c.pk), "name": c.name, "type": c.type_line, "img": card_img(c.default_printing, "small", 0)}
+            {"id": str(c.pk), "name": c.name, "type": c.type_line, "cost": cost(c), "img": card_img(c.default_printing, "small", 0)}
             for c in cards
         ],
     })

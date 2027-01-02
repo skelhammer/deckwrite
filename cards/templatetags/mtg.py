@@ -50,6 +50,33 @@ def mana(text):
     return mark_safe(SYMBOL.sub(_symbol, escape(text)))
 
 
+@register.filter
+def cost(card):
+    """A card's mana cost after its name: the front face's when the card has two. Nothing for a land."""
+    faces = getattr(card, "card_faces", None) or [{}]
+    text = getattr(card, "mana_cost", "") or faces[0].get("mana_cost", "")
+    return mark_safe(f'<span class="mcost">{mana(text)}</span>') if text else ""
+
+
+@register.filter
+def pips(colors):
+    """Several colors in a row, in the usual order."""
+    return mark_safe("".join(pip(c) for c in "WUBRGC" if c in (colors or ())))
+
+
+@register.filter
+def seticon(item):
+    """The symbol of a printing's set in its rarity's color, or of a set code or precon in the color of the text."""
+    from django.urls import reverse
+
+    code = str(item if isinstance(item, str) else getattr(item, "set_code", "")).lower()
+    if not re.fullmatch(r"[a-z0-9_]{2,10}", code):
+        return ""
+    rarity = getattr(item, "rarity", "")
+    title = f' title="{escape(rarity.capitalize())}"' if rarity else ""
+    return mark_safe(f'<i class="si {escape(rarity)}" style="--si:url({reverse("cards:set_icon", args=[code])})"{title} aria-hidden="true"></i>')
+
+
 def _loyalty(match):
     """A planeswalker ability's cost, on its arrow-shaped shield."""
     sign, n = match.groups()
