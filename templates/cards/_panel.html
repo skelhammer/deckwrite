@@ -18,7 +18,6 @@
       {% if card.arena_only %}<span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}
       {% if card.is_reserved %}<span class="badge">Reserved List</span>{% endif %}
     </div>
-    {% if tcg %}<table class="tcg"><thead><tr><th>TCGplayer</th><th>Low</th><th>Mid</th><th>Market</th></tr></thead><tbody>{% for r in tcg %}<tr><th{% if r.finish != "nonfoil" %} class="foil"{% endif %}>{{ r.label }}</th><td>{{ r.low|usd }}</td><td>{{ r.mid|usd }}</td><td><b>{{ r.market|usd }}</b></td></tr>{% endfor %}</tbody></table>{% endif %}
     {% for face in faces %}
     <section class="mface">
       {% if faces|length > 1 %}<div class="fhead"><b>{{ face.name }}</b><span class="cost">{{ face.mana_cost|mana }}</span></div>{% endif %}
@@ -28,6 +27,7 @@
       {% elif face.loyalty %}<div class="mstat"><span>{{ "planeswalker"|typeicon }}<b>{{ face.loyalty }}</b><small>Starting loyalty</small></span></div>{% endif %}
     </section>
     {% endfor %}
+    {% if tcg %}<table class="tcg"><thead><tr><th>TCGplayer</th><th>Low</th><th>Mid</th><th>Market</th></tr></thead><tbody>{% for r in tcg %}<tr><th{% if r.finish != "nonfoil" %} class="foil"{% endif %}>{{ r.label }}</th><td>{{ r.low|usd }}</td><td>{{ r.mid|usd }}</td><td><b>{{ r.market|usd }}</b></td></tr>{% endfor %}</tbody></table>{% endif %}
     <ul class="legal" aria-label="Legality">
       {% for profile, status in formats %}<li class="lg-{{ status }}" title="{{ status|legality_label }} in {{ profile.name }}">{{ profile.name }}{% if status != "legal" %} <strong>{{ status|legality_label }}</strong>{% endif %}</li>{% endfor %}
     </ul>
