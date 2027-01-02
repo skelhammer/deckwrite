@@ -220,7 +220,6 @@ def card_context(request, card):
             .values("owner__username").annotate(n=Sum("quantity")).order_by("owner__username")
         ),
         "tcg": tcgplayer.table(printing),
-        "cheapest": tcgplayer.lowest(printings),
         "tint": "gold" if len(identity) > 1 else (identity[0] if identity else "C"),
     }
 

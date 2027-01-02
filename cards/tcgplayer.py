@@ -93,8 +93,3 @@ def table(printing):
         if p or market is not None:
             rows.append({"label": label, "finish": finish, "low": p and p.low, "mid": p and p.mid, "market": market})
     return rows
-
-
-def lowest(printings):
-    """The cheapest market price of these printings, in any finish (as card search counts it). Not the low: that's often a worn copy or a teaser listing."""
-    return min((x for p in printings for x in (p.price_retail, p.price_retail_foil, p.price_retail_etched) if x is not None), default=None)
