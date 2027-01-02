@@ -624,6 +624,16 @@
     $$(".suggest-list").forEach(l => { if (!l.closest(".suggest").contains(e.target)) l.hidden = true; });
   });
 
+  /* Mana symbols beside a text box: each puts its code where the cursor is. */
+  document.addEventListener("click", e => {
+    const b = e.target.closest && e.target.closest("[data-sym]");
+    if (!b) return;
+    const input = $("input", b.closest("[data-sympick]").previousElementSibling), at = input.selectionStart ?? input.value.length;
+    input.setRangeText(b.dataset.sym, at, input.selectionEnd ?? at, "end");
+    input.focus();
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
   /* Search pages: results follow the filters as they change. Without script they're plain forms. */
   if (window.fetch && window.DOMParser && window.AbortController) {
     let timer, request;

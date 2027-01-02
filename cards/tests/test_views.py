@@ -9,7 +9,7 @@ from cards.templatetags.mtg import mana, rules, typeicon
 from cards import images
 from cards.models import Card, SyncLog
 from cards.scryfall import ScryfallClient
-from cards.search import CardSearchForm, find_tag, search_cards
+from cards.search import CardSearchForm, find_tag, cost_symbols, search_cards
 from cards.sync import SyncAlreadyRunning
 
 from . import factories as f
@@ -46,6 +46,58 @@ class SearchTests(LoadedTestCase):
 
     def test_color_identity_within(self):
         self.assertEqual(set(self.names(colors=["R"])), {"Test Bolt", "Test Rock", "Arena Only Thing"})  # colorless fits anywhere
+
+    def test_mana_cost(self):
+        self.assertEqual(cost_symbols("2bb"), ["2", "B", "B"])
+        self.assertEqual(cost_symbols("{10}{B/R} {x}"), ["10", "B/R", "X"])
+        self.assertEqual(cost_symbols("bolt"), [])
+        costs = {"Test Bolt": "{2}{R}{R}", "Test Rock": "{1}{R}", "Testa, the Unifier": "{R} // {R}{R}"}
+        for name, cost in costs.items():
+            Card.objects.filter(name=name).update(mana_cost=cost)
+        among = lambda **data: {n for n in self.names(**data) if n in costs}  # noqa: E731
+        self.assertEqual(among(cost="RR"), {"Test Bolt"})  # the back's cost isn't added to the front's
+        self.assertEqual(among(cost="R"), set(costs))
+        self.assertEqual(among(cost="R", cost_exact=True), {"Testa, the Unifier"})
+        self.assertEqual(among(cost="R2R", cost_exact=True), {"Test Bolt"})
+
+    def test_legality_keywords_layout_and_comparison(self):
+        Card.objects.filter(name="Test Bolt").update(legalities={"commander": "banned"}, keywords=["Flying", "Haste"], layout="transform", power="3", toughness="1")
+        Card.objects.filter(name="Test Rock").update(keywords=["Flying"], power="1", toughness="1")
+        self.assertIn("Test Bolt", self.names(format="commander", status="banned"))
+        self.assertEqual(self.names(keyword="flying, haste"), ["Test Bolt"])
+        self.assertEqual(self.names(keyword="flying, -haste"), ["Test Rock"])
+        self.assertEqual(self.names(shape="double", keyword="haste", versus="power"), ["Test Bolt"])
+        self.assertEqual(self.names(keyword="flying", versus="even"), ["Test Rock"])
+
+    def test_commas_between_types_and_phrases(self):
+        Card.objects.filter(name="Test Bolt").update(type_line="Legendary Creature — Elf", oracle_text="Flying\nWhen it enters, draw a card.")
+        self.assertEqual(self.names(type="Legendary, Creature, Elf"), ["Test Bolt"])
+        self.assertEqual(self.names(text="draw a card, flying"), ["Test Bolt"])
+        self.assertNotIn("Test Bolt", self.names(text="draw a card, -flying"))
+
+    def test_every_printing_on_its_own_and_set_modes(self):
+        bolt = Card.objects.get(name="Test Bolt")
+        codes = sorted(bolt.printings.values_list("set_code", flat=True))
+        self.assertGreater(len(codes), 1)
+        page = self.client.get(reverse("cards:search"), {"q": "test bolt", "each": "on", "odd": "on"})
+        shown = [c for c in page.context["page"] if c.name == "Test Bolt"]
+        self.assertEqual(sorted(c.default_printing.set_code for c in shown), codes)
+        self.assertContains(page, f"?printing={shown[0].shown}")
+        self.assertNotIn("Test Bolt", self.names(set=codes[0], setmode="not"))
+        first = bolt.printings.filter(released_at=bolt.first_released_at).first()
+        self.assertIn("Test Bolt", self.names(set=first.set_code, setmode="first"))
+        later = bolt.printings.exclude(released_at=bolt.first_released_at).first()
+        self.assertNotIn("Test Bolt", self.names(set=later.set_code, setmode="first"))
+
+    def test_cards_no_format_allows_are_hidden_with_a_way_to_see_them(self):
+        Card.objects.filter(name="Test Rock").update(legalities={"commander": "not_legal"})
+        Card.objects.filter(name="Test Bolt").update(legalities={"commander": "banned"})
+        page = self.client.get(reverse("cards:search"), {"q": "test"})
+        self.assertNotIn("Test Rock", [c.name for c in page.context["page"]])
+        self.assertIn("Test Bolt", [c.name for c in page.context["page"]])
+        self.assertContains(page, "odd=on")
+        page = self.client.get(reverse("cards:search"), {"q": "test", "odd": "on"})
+        self.assertIn("Test Rock", [c.name for c in page.context["page"]])
 
     def test_format_and_tag_filters(self):
         self.assertNotIn("Testa, the Unifier", self.names(format="commander"))

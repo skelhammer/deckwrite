@@ -11,7 +11,9 @@
     <button class="btn primary" type="submit">{% icon "search" %}Search</button>
   </div>
   <div class="csfields" id="cardFilters" aria-label="Filters">
-    <label>Legal in{{ form.format }}</label>
+    <fieldset class="cstwo"><legend>Format</legend>
+      <select name="status" aria-label="Legal, banned or restricted">{% for v, l in form.status.field.choices %}<option value="{{ v }}"{% if v == form.status.value|default:'' %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+      <select name="format" aria-label="Format">{% for v, l in form.formats %}<option value="{{ v }}"{% if v == form.format.value|default:'' %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></fieldset>
     <label class="check">{{ form.commander }} {{ form.commander.label }}</label>
 
     <div class="cscolors">
@@ -36,12 +38,16 @@
       <legend>That is also</legend>
       {% for v, l in form.also.field.choices %}<label class="kchip"><input type="checkbox" name="also" value="{{ v }}"{% if v in form.also.value %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}
     </fieldset>
-    <label>Creature type or other type words<input type="text" name="type" list="type-options" value="{{ form.type.value|default:'' }}" placeholder="e.g. vampire, equipment"></label>
-    <label title="Put a phrase in quotes to find it word for word. A minus in front leaves cards with that word out.">Rules text<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder='"draw a card" -opponent'></label>
+    <label>Creature type or other type words<input type="text" name="type" list="type-options" value="{{ form.type.value|default:'' }}" placeholder="e.g. vampire, -human"></label>
+    <label title="Separate phrases with commas. A minus in front leaves cards with it out.">Rules text<input type="text" name="text" value="{{ form.text.value|default:'' }}" placeholder="draw a card, flying"></label>
+    <span class="sympick" data-sympick>{% for s in form.symbols.text %}<button type="button" data-sym="{{ s }}" aria-label="Add {{ s }}">{{ s|mana }}</button>{% endfor %}</span>
     <label>What it does{{ form.role }}</label>
 
     <details class="csmore"{% if groups.size %} open{% endif %}>
-      <summary>Mana value, power, toughness</summary>
+      <summary>Mana cost, power, toughness</summary>
+      <label title="Cards whose cost has at least these symbols. Use braces for hybrid ones: {B/R}">Mana cost<input type="text" name="cost" value="{{ form.cost.value|default:'' }}" placeholder="e.g. 2BB" autocomplete="off"></label>
+      <span class="sympick" data-sympick>{% for s in form.symbols.cost %}<button type="button" data-sym="{{ s }}" aria-label="Add {{ s }}">{{ s|mana }}</button>{% endfor %}</span>
+      <label class="check">{{ form.cost_exact }} {{ form.cost_exact.label }}</label>
       <fieldset class="cstwo"><legend>Mana value</legend>
         <input type="number" name="mv_min" min="0" value="{{ form.mv_min.value|default_if_none:'' }}" aria-label="Lowest mana value" placeholder="from">
         <input type="number" name="mv_max" min="0" value="{{ form.mv_max.value|default_if_none:'' }}" aria-label="Highest mana value" placeholder="to"></fieldset>
@@ -51,6 +57,10 @@
       <fieldset class="cstwo"><legend>Toughness</legend>
         <input type="number" name="tough_min" value="{{ form.tough_min.value|default_if_none:'' }}" aria-label="Lowest toughness" placeholder="from">
         <input type="number" name="tough_max" value="{{ form.tough_max.value|default_if_none:'' }}" aria-label="Highest toughness" placeholder="to"></fieldset>
+      <label>{{ form.versus.label }}{{ form.versus }}</label>
+      <fieldset class="cstwo"><legend>Loyalty</legend>
+        <input type="number" name="loyal_min" value="{{ form.loyal_min.value|default_if_none:'' }}" aria-label="Lowest loyalty" placeholder="from">
+        <input type="number" name="loyal_max" value="{{ form.loyal_max.value|default_if_none:'' }}" aria-label="Highest loyalty" placeholder="to"></fieldset>
       <label>{{ form.produces.label }}{{ form.produces }}</label>
     </details>
     <details class="csmore"{% if groups.price %} open{% endif %}>
@@ -66,17 +76,25 @@
     <details class="csmore"{% if groups.print %} open{% endif %}>
       <summary>Set, rarity, artist, date</summary>
       <label>{{ form.set.label }}<input type="text" name="set" list="set-options" value="{{ form.set.value|default:'' }}" placeholder="name or code"></label>
-      <label>{{ form.rarity.label }}{{ form.rarity }}</label>
+      <label>{{ form.setmode.label }}{{ form.setmode }}</label>
+      <label>{{ form.number.label }}<input type="text" name="number" value="{{ form.number.value|default:'' }}" placeholder="e.g. 141"></label>
+      <fieldset class="cskinds"><legend>Rarity</legend>
+        {% for v, l in form.rarity.field.choices %}<label class="kchip"><input type="checkbox" name="rarity" value="{{ v }}"{% if v in form.rarity.value %} checked{% endif %}><span>{{ l }}</span></label>{% endfor %}</fieldset>
+      <label>{{ form.finish.label }}{{ form.finish }}</label>
       <label>{{ form.artist.label }}<input type="text" name="artist" value="{{ form.artist.value|default:'' }}" placeholder="e.g. Rebecca Guay"></label>
       <label>{{ form.since.label }}{{ form.since }}</label>
       <label>{{ form.until.label }}{{ form.until }}</label>
+      <label class="check" title="Each version of a card on its own, with its own price">{{ form.each }} {{ form.each.label }}</label>
       <label class="check">{{ form.reserved }} {{ form.reserved.label }}</label>
     </details>
     <details class="csmore"{% if groups.more %} open{% endif %}>
-      <summary>Keyword, tag, Game Changers</summary>
-      <label>{{ form.keyword.label }}<input type="text" name="keyword" list="keyword-options" value="{{ form.keyword.value|default:'' }}" placeholder="e.g. flying"></label>
-      <label>{{ form.tag.label }}<input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. mana-rock"></label>
+      <summary>Keywords, tags, layout</summary>
+      <label title="Separate several with commas. A minus in front leaves cards with it out.">Keywords<input type="text" name="keyword" list="keyword-options" value="{{ form.keyword.value|default:'' }}" placeholder="flying, -defender"></label>
+      <label title="Separate several with commas. A minus in front leaves cards with it out.">Tags<input type="text" name="tag" list="tag-options" value="{{ form.tag.value|default:'' }}" placeholder="e.g. mana-rock"></label>
+      <label>{{ form.shape.label }}{{ form.shape }}</label>
+      <label class="check">{{ form.vanilla }} {{ form.vanilla.label }}</label>
       <label class="check">{{ form.game_changer }} {{ form.game_changer.label }}</label>
+      <label class="check" title="Planes, schemes, joke cards and the like">{{ form.odd }} {{ form.odd.label }}</label>
     </details>
     <a class="btn sm" href="{% url 'cards:search' %}">{% icon "x" %}Clear all</a>
   </div>
@@ -89,11 +107,11 @@
 </form>
 
 <section class="csresults" id="cardResults" aria-label="Results" data-hearts="{{ form.deck.value|default:'' }}">
-{% if form.tag.errors %}<p class="notice warn">{{ form.tag.errors.0 }}</p>{% endif %}
+{% for e in form.problems %}<p class="notice warn">{{ e }}</p>{% endfor %}
 {% if page is not None %}
-{% if chips %}<div class="cschips">{% for c in chips %}<a class="chip" href="?{{ c.query }}" title="Remove this filter">{{ c.label }} <span aria-hidden="true">×</span></a>{% endfor %}</div>{% endif %}
+{% if chips %}<div class="cschips">{% for c in chips %}<a class="chip" href="?{{ c.query }}" title="Remove this filter">{{ c.label|mana }} <span aria-hidden="true">×</span></a>{% endfor %}</div>{% endif %}
 <div class="results-head">
-  <span><b>{{ page.paginator.count|floatformat:"0g" }} card{{ page.paginator.count|pluralize }}</b>
+  <span><b>{{ page.paginator.count|floatformat:"0g" }} {% if form.each.value %}printing{% else %}card{% endif %}{{ page.paginator.count|pluralize }}</b>
     <details class="popform inline"><summary class="linkbtn">Save this search</summary>
       <form method="post" action="{% url 'cards:search_save' %}" class="popbody">{% csrf_token %}<input type="hidden" name="query" value="{{ query }}"><input name="name" maxlength="80" required placeholder="Name it" aria-label="Name for this search"><button class="btn primary" type="submit">Save</button></form>
     </details></span>
@@ -108,14 +126,15 @@
   </span>
 </div>
 {% if hint %}<p class="cshint">These have “{{ form.q.value }}” in the name. <a href="?{{ hint.query }}">Show every {{ hint.kind }} instead</a></p>{% endif %}
+{% if hidden %}<p class="cshint">{{ hidden|floatformat:"0g" }} more {{ hidden|pluralize:"isn't,aren't" }} allowed in any format (planes, schemes, joke cards). <a href="?{{ query }}&amp;odd=on">Show {{ hidden|pluralize:"it,them" }}</a></p>{% endif %}
 {% if not page.paginator.count %}{% blank "No cards match" note="Try removing a filter." %}{% endblank %}{% endif %}
 {% if view != "grid" %}
-<ul class="witems cardrows{% if view == "compact" %} compact{% endif %}">{% for card in page %}{% include "cards/_cardrow.html" with own=owned|get_item:card.pk price=card.cheapest %}{% endfor %}</ul>
+<ul class="witems cardrows{% if view == "compact" %} compact{% endif %}">{% for card in page %}{% include "cards/_cardrow.html" with own=card.own price=card.cheapest %}{% endfor %}</ul>
 {% else %}
-<ul class="cardgrid hearts">{% for card in page %}{% cardpic card own=owned|get_item:card.pk price=card.cheapest %}{{ card.name }}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}{% endcardpic %}{% endfor %}</ul>
+<ul class="cardgrid hearts">{% for card in page %}{% cardpic card own=card.own price=card.cheapest %}{{ card.name }}{% if card.shown %} <small class="muted">{{ card.default_printing|seticon }}{{ card.default_printing.set_code|upper }} #{{ card.default_printing.collector_number }}</small>{% endif %}{% if card.is_game_changer %} <span class="badge gc" title="Game Changer">GC</span>{% endif %}{% if card.arena_only %} <span class="badge arena" title="Only on MTG Arena, never printed on paper">Arena only</span>{% endif %}{% endcardpic %}{% endfor %}</ul>
 {% endif %}
 {% include "partials/pager.html" %}
-{% elif not form.tag.errors %}
+{% elif not form.problems %}
 {% if saved %}<h2 class="fmt-title">Saved searches</h2>
 <div class="saved">{% for s in saved %}<span class="chip savedchip"><a href="?{{ s.query }}">{{ s.name }}</a><form method="post" action="{% url 'cards:search_forget' s.pk %}" data-confirm="Forget the saved search {{ s.name }}?">{% csrf_token %}<button type="submit" aria-label="Forget {{ s.name }}" title="Forget">×</button></form></span>{% endfor %}</div>{% endif %}
 {% if decks %}<h2 class="fmt-title">Find cards for a deck</h2>

@@ -2042,6 +2042,8 @@ button.chip { border: 0; cursor: pointer; }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 :is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
+:is(.foot, .ename, .vadd, .vdel, .cap, .savedchip, .row-item b, .hgrade small, .notice.warn) a:hover { color: var(--gold); }
 @media (hover: hover) {
   .witem, .cmdideas li, .swap, .combo { transition: box-shadow var(--t); }
   .witem img, .cmdideas img, .swapcard img, .combocards img { transition: transform .2s var(--ease); }
@@ -2167,3 +2169,9 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .mbstep { margin-top: 1rem; }
 .mbn { width: 3rem; white-space: nowrap; }
 .mbsync details.changes { margin-top: .75rem; }
+
+/* Mana symbols to click beside a search box */
+.sympick { display: flex; flex-wrap: wrap; gap: 4px; margin-top: -8px; }
+.sympick button { padding: 4px; border: 0; border-radius: 8px; background: none; cursor: pointer; line-height: 1; transition: background var(--t); }
+.sympick button:hover, .sympick button:focus-visible { background: var(--raise); }
+.csmore > .sympick { margin-top: 6px; }

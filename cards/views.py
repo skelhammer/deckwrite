@@ -19,7 +19,7 @@ from collection.models import Deck, DeckSlot, FormatProfile, OwnedCopy, SavedSea
 from .icons import ICONS
 from . import backups, glossary, glossary_text, images, stores
 from .models import COLORS, Card, CardTag, OracleTag, Precon, Printing, Set, SyncLog, Token
-from .search import CardSearchForm, popular_tags, rank_by_name, search_cards
+from .search import CardSearchForm, popular_tags, rank_by_name, playable, search_cards, search_printings
 from .sync import SyncAlreadyRunning, running_sync, start_sync_in_background
 from .templatetags.mtg import TYPE_GLYPH, card_img, cost
 
@@ -48,21 +48,41 @@ def _type_hint(form, query):
     return {"kind": kind, "query": query.urlencode()}
 
 
+def _as_card(printing):
+    """A printing's card, shown as that printing."""
+    card = printing.card
+    card.default_printing, card.shown, card.cheapest = printing, printing.pk, printing.cheapest
+    return card
+
+
 def search(request):
     from collection.themes import creature_kinds
 
     form = CardSearchForm(request.GET or None, owner=request.user)
     query = request.GET.copy()
     query.pop("page", None)
-    page, owned, chips, hint = None, {}, [], None
+    page, chips, hint, hidden = None, [], None, 0
     if form.is_bound and form.is_valid() and form.has_criteria():
-        paginator = Paginator(search_cards(form.cleaned_data, owner=request.user), PAGE_SIZE)
+        data, each = form.cleaned_data, form.cleaned_data["each"]
+        # A price limit is the printing's own when they're listed one by one.
+        found = search_cards({**data, "min_price": None, "max_price": None} if each else data, owner=request.user)
+        if not data["odd"]:
+            allowed = playable(found)
+            hidden = found.count() - allowed.count()
+            found = allowed
+        paginator = Paginator(search_printings(data, found) if each else found, PAGE_SIZE)
         page = paginator.get_page(request.GET.get("page"))
-        owned = dict(
-            OwnedCopy.objects.filter(owner=request.user, printing__card__in=[c.pk for c in page])
-            .values_list("printing__card")
-            .annotate(n=Sum("quantity"))
-        )
+        if each:
+            page.object_list = [_as_card(p) for p in page.object_list]
+        mine = OwnedCopy.objects.filter(owner=request.user)
+        if each:
+            counts = dict(mine.filter(printing__in=[c.shown for c in page]).values_list("printing").annotate(n=Sum("quantity")))
+            for card in page:
+                card.own = counts.get(card.shown)
+        else:
+            owned = dict(mine.filter(printing__card__in=[c.pk for c in page]).values_list("printing__card").annotate(n=Sum("quantity")))
+            for card in page:
+                card.own = owned.get(card.pk)
         for key, label in form.active():
             rest = query.copy()
             rest.pop(key, None)
@@ -71,9 +91,9 @@ def search(request):
     context = {
         "form": form,
         "page": page,
-        "owned": owned,
         "chips": chips,
         "hint": hint,
+        "hidden": hidden,
         "query": query.urlencode(),
         "view": request.GET.get("view") if request.GET.get("view") in ("list", "compact") else "grid",
         "tag_options": popular_tags(),

@@ -175,7 +175,7 @@ def cardpic(content, card, printing=None, own=None, qty=1, price=None, finish="n
     src = card_img(printing, "normal", 0)
     pic = format_html('<img src="{}" alt="{}" loading="lazy" width="244" height="340">', src, card.name) if src else format_html('<span class="noimg">{}</span>', card.name)
     url = reverse("cards:detail", args=[card.pk])
-    href = format_html('href="{}" data-panel="{}panel/"', url, url) if link else mark_safe('href="#"')
+    href = format_html('href="{}" data-panel="{}panel/{}"', url, url, f"?printing={card.shown}" if getattr(card, "shown", None) else "") if link else mark_safe('href="#"')
     foil = finish != "nonfoil"
     glow = format_html(' class="foilfx{}" data-foil="{}"', " etched" if finish == "etched" else "", finish) if foil else ""
     return format_html(
