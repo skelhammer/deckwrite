@@ -108,7 +108,12 @@ class TcgplayerTests(DeckTestBase):
         p = Printing.objects.get(pk=p.pk)
         self.assertEqual([(r["label"], r["low"], r["mid"], r["market"]) for r in tcgplayer.table(p)],
                          [("Normal", D("1"), D("2"), D("1.5")), ("Foil", D("1"), D("2"), D("7.00"))])
-        self.assertContains(self.client.get(reverse("cards:detail", args=[self.bolt.pk])), "<th>Mid</th>")
+        page = self.client.get(reverse("cards:detail", args=[self.bolt.pk]))
+        self.assertContains(page, "<th>Mid</th>")
+        self.assertEqual(page.context["cheapest"], D("1"))  # the low, not the market price
+        TcgPrice.objects.update(low=D("0.10"), market=D("5"))
+        self.assertNotEqual(tcgplayer.lowest([p]), D("0.10"))  # a junk listing
+        TcgPrice.objects.update(low=D("1"), market=D("1.50"))
         with self.assertLogs("cards.tcgplayer", "WARNING"):  # one set failing keeps the rest
             self.assertEqual(tcgplayer.sync_tcgplayer(client=self.client_for("2027-01-02T20:05:48+0000", down=True), pause=0), 2)
         self.assertEqual(TcgPrice.objects.count(), 2)

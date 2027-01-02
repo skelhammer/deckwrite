@@ -197,7 +197,6 @@ def card_context(request, card):
         .select_related("printing")
         .order_by("printing__set_code")
     )
-    prices = [p.price_retail for p in printings if p.price_retail is not None]
     identity = [c for c in COLORS if c in card.color_identity]
     return {
         "card": card,
@@ -221,7 +220,7 @@ def card_context(request, card):
             .values("owner__username").annotate(n=Sum("quantity")).order_by("owner__username")
         ),
         "tcg": tcgplayer.table(printing),
-        "cheapest": min(prices) if prices else None,
+        "cheapest": tcgplayer.lowest(printings),
         "tint": "gold" if len(identity) > 1 else (identity[0] if identity else "C"),
     }
 
