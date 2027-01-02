@@ -2152,7 +2152,7 @@ td.cost { display: table-cell; vertical-align: middle; white-space: nowrap; }
 .si.common { background: var(--text); } .si.uncommon { background: linear-gradient(100deg, #7d8894, #c3c9cf 50%, #7d8894); } .si.rare { background: linear-gradient(100deg, #a8863f, #e6c775 50%, #a8863f); }
 .si.mythic { background: linear-gradient(100deg, #d0361a, #f58d1e 50%, #d0361a); } .si:is(.special, .bonus) { background: linear-gradient(100deg, #8a45a0, #c9a2ce 50%, #8a45a0); }
 :root[data-theme="light"] .si.uncommon { background: linear-gradient(100deg, #5a6572, #8a929a 50%, #5a6572); } :root[data-theme="light"] .si.rare { background: linear-gradient(100deg, #876a3b, #b8944f 50%, #876a3b); }
-.sopt .mcost { display: inline-flex; flex-direction: row; } .chip > .si { margin-right: 0; } .vset > .si { width: 1.6em; height: 1.4em; vertical-align: -.35em; }
+:root .mcost { display: inline-flex; flex-flow: row nowrap; width: auto; } .chip > .si { margin-right: 0; } .vset > .si { width: 1.6em; height: 1.4em; vertical-align: -.35em; }
 .mcost { display: inline-flex; gap: 2px; align-items: center; margin-left: 7px; vertical-align: middle; white-space: nowrap; } :is(.cost, .rcost, .dc-cost, .swapcard small, .swapnew) .mcost { margin-left: 0; } .sopt b .mcost { margin-left: 8px; } .sopt i:is(.pp, .pp *) { width: 16px; height: 16px; border-radius: 50%; }
 .dc-cost .si { margin: 0 0 0 8px; } .deck-mode-list .dc-cost { display: flex; align-items: center; } .deck-mode-list .dc-cost .si { order: -1; margin: 0 8px 0 0; } .deck-mode-grid .dc-sub { gap: 0; }
 .vtset { display: block; margin-top: 5px; text-align: center; font-size: var(--f-xs); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
