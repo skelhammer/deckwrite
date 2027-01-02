@@ -260,13 +260,13 @@ Each phase is usable on its own.
 1. **Foundation** (done): project, data model, Scryfall sync, card search, card pages, image cache, login.
 2. **Collection and decks** (done): importers, collection and deck screens, ownership warnings, proxy flag, `serve` for phone access.
 3. **Legality** (done): format checks, Game Changer count, house-rule override, bracket settings, ban list.
-4. **Pricing and selling:** MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
-5. **Analysis:** deck stats, tag themes, Commander Spellbook combos and bracket estimate.
-6. **Suggestions:** budget- and bracket-aware upgrades with proposed cuts; keep list.
+4. **Pricing and selling** (partly done): store prices, price history, alerts, wish lists and exports work. Left: buylist prices, condition discounts and the sell list.
+5. **Analysis** (done): deck stats, tag themes, Commander Spellbook combos and bracket estimate.
+6. **Suggestions** (done): budget- and bracket-aware upgrades with proposed cuts; keep list.
 
 Done means every deck owned is in the app, legal or flagged, and the sell list can be trusted.
 
-**Later:** a second player's login; an in-app card scanner (phone photo, read the name, match the printing against Scryfall images); price alerts for buy-list cards; a game log to track balance between decks; scheduled `pg_dump` backups; competitive Standard suggestions from tournament data.
+**Later:** a self-contained Android app; an in-app card scanner (phone photo, read the name, match the printing against Scryfall images); a game log to track balance between decks; competitive Standard suggestions from tournament data.
 
 ## Privacy
 

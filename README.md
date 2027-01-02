@@ -1,8 +1,8 @@
 # Deckwrite
 
-A self-hosted Commander deck builder that knows every Magic: The Gathering card, tracks the cards you own, and (in later phases) checks legality and suggests budget upgrades that fit each deck. It runs on your own computer, works offline after a sync, and costs nothing to operate: all card data comes from free bulk downloads.
+A self-hosted Commander deck builder that knows every Magic: The Gathering card, tracks the cards you own, checks legality, and suggests budget upgrades that fit each deck. It runs on your own computer, works offline after a sync, and costs nothing to operate: all card data comes from free bulk downloads.
 
-> Status: **Phase 2 of 6** (collection and decks). Card data, search, collection import and decks work. Legality checks, pricing and suggestions come next. See [Roadmap](#roadmap), and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and the design decisions.
+> Status: in daily use. Collection, decks, legality, combos and upgrade suggestions work; selling is the main piece left. See [Roadmap](#roadmap), and [ARCHITECTURE.md](ARCHITECTURE.md) for how it works and the design decisions.
 
 ## Features so far
 
@@ -111,10 +111,10 @@ This project is unofficial Fan Content permitted under the Wizards of the Coast 
 
 1. **Foundation** (done): Django project, PostgreSQL, data model, Scryfall sync, card search.
 2. **Collection and decks** (done): ManaBox CSV import with a preview and re-import sync (binders can become decks), decklist paste, phone upload page, collection and deck screens, ownership warnings, proxy flag.
-3. **Legality**: Commander and Standard format profiles; banned, color identity, duplicate and Game Changer checks; house-rule override.
-4. **Pricing and selling**: MTGJSON cash prices, condition discounts, sell / hunt / buy lists, CSV export.
-5. **Analysis**: deck stats, themes from tags, Commander Spellbook combos and bracket estimate.
-6. **Suggestions**: budget-filtered, bracket-aware upgrades labeled owned / new / buy, each with a proposed cut; keep list.
+3. **Legality** (done): Commander and Standard format profiles; banned, color identity, duplicate and Game Changer checks; house-rule override.
+4. **Pricing and selling** (partly done): store prices, price history, alerts, wish lists and exports work. Left: what stores pay for your cards, lower values for worn cards, and a sell list.
+5. **Analysis** (done): deck stats, themes from tags, Commander Spellbook combos and bracket estimate.
+6. **Suggestions** (done): budget-filtered, bracket-aware upgrades labeled owned / new / buy, each with a proposed cut; keep list.
 
 ## License
 
